@@ -1,7 +1,8 @@
 // Los demás pescadores: personajes 3D en su barca, con caña, sedal, boya y pez propios.
 import * as THREE from '../vendor/three.module.min.js';
 import { boat } from './scenery.js';
-import { dressAngler, dressBoat } from './looks.js';
+import { dressBoat } from './looks.js';
+import { buildPerson, skinMat } from './person.js';
 import { readLook } from './style.js';
 import { fishKey, VARIANTS } from './variants.js';
 import { buildBobber } from './gear3d.js';
@@ -18,14 +19,17 @@ const tube = (pts, r, n = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurv
 const lathe = p => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), 20);
 
 // Mira hacia +z, sentado en la bancada. Torso y brazos son piezas aparte para poder animarlos.
-export function angler(color, av, beard, st = {}) {
-  const root = new THREE.Group(), legs = new Geo(), up = new Geo(), arm = new Geo();
-  dressAngler(st, color, av, beard, legs, up, arm); root.add(mesh(legs));
-  const T = new THREE.Group(); T.position.y = .42; root.add(T); T.add(mesh(up));
-  const A = new THREE.Group(); A.position.set(0, .54, .02); T.add(A); A.add(mesh(arm));
+// hq: detalle para verlo de cerca; rest: manos sobre las piernas en vez de en la caña.
+export function angler(color, av, beard, st = {}, o = { hq: false }) {
+  const root = new THREE.Group(), P = buildPerson(st, color, av, beard, o), mt = skinMat(); root.add(P.L.mesh(mt));
+  const T = new THREE.Group(); T.position.y = .42; root.add(T); T.add(P.U.mesh(mt));
+  const A = new THREE.Group(); A.position.set(0, .54, .02); T.add(A); A.add(P.A.mesh(mt));
+  // Cabeza: gira por el cuello; los párpados son una pieza aparte para que parpadee.
+  const N = new THREE.Group(), K = new THREE.Group(), lid = P.Lid.mesh(mt), eyes = P.E.mesh(mt); N.position.set(0, .6, -.02); K.position.set(0, .19, .02); K.scale.set(1.16, 1.12, 1.12); T.add(N); N.add(K); eyes.position.set(0, .008, .0585); lid.position.copy(eyes.position); K.add(P.N.mesh(mt), eyes, lid);
+  const life = t => { const b = (t * .27 + .3) % 1; lid.rotation.x = b < .035 ? .72 * Math.sin(b / .035 * Math.PI) : 0; N.rotation.y = Math.sin(t * .31) * .16 + Math.sin(t * .83) * .05; N.rotation.x = Math.sin(t * .47) * .035; eyes.rotation.y = 0; };
   // Caña en cuatro tramos encadenados para que se arquee
   const R = new THREE.Group(); R.position.set(0, -.14, .36); R.rotation.x = .85; A.add(R); const mat = new THREE.MeshStandardMaterial({ color: 0x1d2a33, roughness: .35, metalness: .3 }), seg = []; let p = R; for (let i = 0; i < 4; i++) { const g = new THREE.Group(), L = .62, m = new THREE.Mesh(new THREE.CylinderGeometry(.013 - i * .0025, .0155 - i * .0025, L, 7), mat); m.position.y = L / 2; g.add(m); if (i) g.position.y = L; p.add(g); seg.push(g); p = g; } const tip = new THREE.Object3D(); tip.position.y = .62; p.add(tip); const reel = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .05, 16).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: .3, metalness: .6 })); reel.position.set(0, .12, .06); seg[0].add(reel);
-  return { root, T, A, R, seg, tip, reel };
+  return { root, T, A, R, N, life, seg, tip, reel };
 }
 
 export class Boats {
@@ -54,7 +58,7 @@ export class Boats {
       q.g.position.set(c.x, .02 + Math.sin(t * .8 + q.k) * .03, c.z); q.g.rotation.set(0, c.a, Math.sin(t * .7 + q.k * 2) * .025); const A = q.act; if (q.props) for (const p of q.props) p.rotation.z += dt * (1 + (q.row || 0) * 34);
       // postura: brazos (pitch), torso (lean) y arco de la caña
       let pitch = 0, lean = Math.sin(t * 1.1 + q.k) * .015, bend = .05; if (A === 'cast') { const u = q.t; pitch = u < .45 ? -1.15 * sm(0, .45, u) : u < .72 ? lerp(-1.15, .6, sm(.45, .7, u)) : lerp(.6, 0, sm(.8, 1.7, u)); bend = u < .45 ? 0 : u < .7 ? -.35 : .08; lean += u < .45 ? -.12 : u < .8 ? .14 : 0; } else if (A === 'bite') { bend = .2 + Math.sin(t * 28) * .06; pitch = .05; } else if (A === 'fight') { const u = Math.sin(t * 1.7 + q.k) * .5 + .5; pitch = -.35 - u * .3; lean = -.16 - u * .12; bend = .42 + u * .14 + Math.sin(t * 23) * .02; m.reel.rotation.x += dt * 11; } else if (A === 'got') { pitch = q.t < .5 ? -.7 : -.95; lean = -.2 + Math.abs(Math.sin(q.t * 7)) * .1 * Math.max(0, 1 - q.t / 2.4); bend = .15; } else if (q.row > .05 && !q.props) { lean += Math.sin(t * 4.4) * .16 * q.row; pitch += Math.cos(t * 4.4) * .18 * q.row; }
-      m.A.rotation.x += (pitch - m.A.rotation.x) * e(A === 'cast' ? 20 : 8); m.T.rotation.x += (lean - m.T.rotation.x) * e(8); m.T.rotation.y = q.tg && A !== 'aim' ? clamp(Math.atan2(-q.tg.x, -q.tg.z), -.6, .6) : 0; q.bend += (bend - q.bend) * e(10); m.seg.forEach((g, i) => { if (i) g.rotation.x = q.bend * (.35 + i * .2); });
+      m.A.rotation.x += (pitch - m.A.rotation.x) * e(A === 'cast' ? 20 : 8); m.T.rotation.x += (lean - m.T.rotation.x) * e(8); m.T.rotation.y = q.tg && A !== 'aim' ? clamp(Math.atan2(-q.tg.x, -q.tg.z), -.6, .6) : 0; m.life(q.t); q.bend += (bend - q.bend) * e(10); m.seg.forEach((g, i) => { if (i) g.rotation.x = q.bend * (.35 + i * .2); });
       const flying = A === 'cast' && q.t < 1.55, show = q.g.visible && q.tg && (A === 'cast' ? q.t > .62 : ['bite', 'fight'].includes(A) || A === 'got' && q.t < 1.9); q.line.visible = !!show; q.bob.visible = !!show && ['cast', 'bite'].includes(A);
       if (show) {
         q.g.updateMatrixWorld(true); m.tip.getWorldPosition(a); const p = this.end(q); b.set(p.x, .04, p.z); if (flying) { const k = clamp((q.t - .62) / .93); b.lerpVectors(a, V(p.x, .04, p.z), k); b.y += Math.sin(k * Math.PI) * 2.6; } else if (A === 'cast' && !q.splashed) { q.splashed = true; w.spl.burst(p.x, p.z, 26, 2.2, .7, .07); w.water.ring(p.x, p.z, t, 1.2); }

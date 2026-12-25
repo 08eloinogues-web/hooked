@@ -1,4 +1,4 @@
-// Ropa, barcas y cañas personalizadas en 3D. Con todo «Original» (0) el resultado es el de siempre.
+// Barcas y cañas personalizadas en 3D. Con todo «Original» (0) el resultado es el de siempre.
 import * as THREE from '../vendor/three.module.min.js';
 import { Geo, M, canvas, tex, clamp, lerp, sm, noise, rng } from './util.js';
 import { boat, lantern } from './scenery.js';
@@ -9,46 +9,6 @@ export const rgb = c => new THREE.Color(c).toArray();
 const V = p => new THREE.Vector3(...p), tube = (pts, r, n = 10, k = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(V)), n, r, k), lathe = (p, a = 0, l = Math.PI * 2, n = 24) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n, a, l), sph = (r, a = 18, b = 12, ...x) => new THREE.SphereGeometry(r, a, b, ...x), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const TORSO = [[0, 0], [.2, .01], [.24, .12], [.235, .3], [.27, .5], [.2, .62], [.085, .68], [0, .69]], waist = y => { for (let i = 1; i < TORSO.length; i++) if (y <= TORSO[i][1]) { const [a, b] = [TORSO[i - 1], TORSO[i]]; return lerp(a[0], b[0], (y - a[1]) / (b[1] - a[1])); } return 0; };
 const dim = (c, k) => c.map(x => x * k), GOLD = [.85, .55, .12], INK = [.03, .05, .07];
-
-// Piernas, tronco y brazos de un pescador sentado que mira a +z.
-export function dressAngler(st, color, [, skin, hair, hat], beard, legs, up, arm) {
-  const H = (k, d) => hexOf(st, k) || d, sk = rgb(H('pi', skin)), hr = rgb(H('pe', hair)), go = st.go || 0, ch = st.ch || 0, pa = st.pa || 0, bo = st.bo || 0, ac = st.ac || 0, ba = st.ba ? [0, 0, 1, 2, 3][st.ba] : beard ? 1 : 0;
-  const cl = rgb(H('chc', [color, color, '#1c2f55', '#f4c430', color][ch])), pn = st.pac ? rgb(hexOf(st, 'pac')) : pa === 2 ? rgb('#5d6b3c') : INK, bt = rgb(H('boc', ['', '#2f7d46', '#e8e8ea'][bo] || '#6b5846')), cream = [.72, .66, .54], sleeve = ch === 1 || ch === 2 ? cream : cl;
-  for (const s of [1, -1]) {
-    if (pa === 1) { legs.add(tube([[s * .11, .48, .02], [s * .13, .5, .2], [s * .14, .485, .33]], .096), M(), pn); legs.add(tube([[s * .135, .5, .3], [s * .14, .48, .4], [s * .14, .14, .46]], .066), M(), sk); } else legs.add(tube([[s * .11, .48, .02], [s * .14, .5, .38], [s * .14, .14, .46]], .085), M(), pn);
-    if (!bo) legs.add(new THREE.CapsuleGeometry(.07, .13, 4, 10), M(s * .14, .09, .53, Math.PI / 2, 0, 0), st.boc ? bt : [.16, .1, .06]);
-    else if (bo === 1) { legs.add(lathe([[0, .02], [.092, .02], [.09, .2], [.104, .33], [.112, .34], [.112, .37], [.088, .37]]), M(s * .14, 0, .455), bt); legs.add(new THREE.CapsuleGeometry(.078, .14, 5, 12), M(s * .14, .085, .54, Math.PI / 2, 0, 0), bt); legs.add(box(.17, .03, .32), M(s * .14, .015, .53), dim(bt, .35)); }
-    else { legs.add(new THREE.CapsuleGeometry(.068, .14, 5, 12), M(s * .14, .1, .54, Math.PI / 2, 0, 0), bt); legs.add(box(.15, .04, .32), M(s * .14, .03, .54), [.9, .9, .9]); legs.add(new THREE.TorusGeometry(.066, .02, 8, 18), M(s * .14, .17, .47, Math.PI / 2, 0, 0), dim(bt, .7)); for (let i = 0; i < 3; i++) legs.add(box(.07, .008, .012), M(s * .14, .165 - i * .012, .53 + i * .035), [.2, .2, .22]); }
-  }
-  up.add(lathe(TORSO, 0, Math.PI * 2, 20), M(), ch === 1 || ch === 2 ? cream : cl); if (ch !== 3) up.add(new THREE.TorusGeometry(.1, .035, 8, 20), M(0, .66, 0, Math.PI / 2, 0, 0), dim(ch === 1 ? cream : cl, .6));
-  if (ch === 1) { up.add(lathe([.03, .12, .2, .3, .4, .5, .57].map(y => [waist(y) + .022, y]), .3, Math.PI * 2 - .6), M(), cl); for (const s of [1, -1]) { for (const y of [.2, .38]) { up.add(box(.1, .09, .035), M(s * .145, y, .222 + (y - .2) * .1, -.05, s * .55, 0), dim(cl, .8)); up.add(box(.104, .025, .04), M(s * .146, y + .04, .226 + (y - .2) * .1, -.05, s * .55, 0), dim(cl, .6)); } up.add(tube([[s * .075, .03, .25], [s * .072, .3, .25], [s * .09, .56, .25]], .009), M(), GOLD); } }
-  if (ch === 2) for (let y = .07; y < .58; y += .085) up.add(lathe([[waist(y) + .004, y], [waist(y + .034) + .004, y + .034]]), M(), cl);
-  if (ch === 3) { up.add(lathe([[.3, -.05], [.285, .1], [.262, .3], [.292, .48], [.24, .6], [.13, .67]]), M(), cl); up.add(new THREE.TorusGeometry(.13, .055, 10, 24), M(0, .67, -.03, Math.PI / 2 - .25, 0, 0), dim(cl, .88)); up.add(box(.022, .56, .02), M(0, .28, .285, -.02, 0, 0), dim(cl, .6)); for (let i = 0; i < 4; i++) up.add(sph(.017, 10, 8), M(.03, .1 + i * .13, .285 + i * .003), INK); }
-  if (ch === 4) for (let i = 0; i < 6; i++) { const y = .06 + i * .095; up.add(new THREE.TorusGeometry(waist(y) - .012, .058, 10, 28), M(0, y, 0, Math.PI / 2, 0, 0), dim(cl, i % 2 ? .92 : 1)); }
-  if (pa === 2) { up.add(lathe([.0, .1, .2, .3, .38].map(y => [waist(y) + .016, y]), -.85, 1.7), M(), pn); up.add(lathe([.0, .06, .13].map(y => [waist(y) + .014, y])), M(), pn); for (const s of [1, -1]) { up.add(tube([[s * .15, .37, .2], [s * .15, .56, .2], [s * .13, .665, .06], [s * .1, .5, -.25], [s * .06, .12, -.255]], .017, 16), M(), dim(pn, .8)); up.add(box(.04, .04, .015), M(s * .15, .37, .222), GOLD); } }
-  // Cabeza
-  up.add(sph(.135, 22, 18).scale(.92, 1.1, 1), M(0, .83, 0), sk); up.add(sph(.142, 20, 14, 0, 6.3, 0, go === 5 ? 1.95 : 1.75).scale(.95, go === 5 ? 1.12 : 1.06, 1.02), M(0, .84, -.018, -.42, 0, 0), hr); up.add(sph(.024, 10, 8), M(0, .82, .135), sk);
-  for (const s of [1, -1]) { up.add(sph(.015, 8, 8), M(s * .046, .852, .122), INK); up.add(sph(.03, 10, 8).scale(.5, 1, .8), M(s * .126, .83, 0), sk); }
-  if (ba === 1 || ba === 2) up.add(sph(.112, 18, 12, 0, 6.3, 1.6, 1.6).scale(.98, 1.15, 1), M(0, .8, .035), hr); if (ba === 2) up.add(sph(.1, 18, 12).scale(.85, 1.35, .6), M(0, .7, .085, -.15, 0, 0), hr); if (ba >= 2) for (const s of [1, -1]) up.add(new THREE.CapsuleGeometry(.014, .045, 4, 8), M(s * .03, .792, .133, 0, 0, s * 1.2), hr);
-  if (!ba && !beard || ba === 3) up.add(tube([[-.028, .775, .125], [0, .768, .131], [.028, .775, .125]], .005), M(), dim(sk, .45));
-  const ht = rgb(H('goc', [hat, hat, hat, '#dcb868', '#f2f4f3', hat][go]));
-  if (go === 0) { up.add(lathe([[0, .17], [.1, .16], [.145, .06], [.15, 0], [.27, -.035], [.275, -.05], [0, -.03]], 0, Math.PI * 2, 20), M(0, .91, 0), ht); up.add(new THREE.CylinderGeometry(.149, .152, .03, 24), M(0, .925, 0), dim(ht, .45)); }
-  if (go === 1) { up.add(sph(.153, 24, 14, 0, 6.3, 0, 1.55).scale(1, 1.02, 1.05), M(0, .872, -.008, -.1, 0, 0), ht); up.add(new THREE.CylinderGeometry(.115, .118, .014, 26).scale(1, 1, 1.25), M(0, .888, .145, .12, 0, 0), dim(ht, .7)); up.add(sph(.014, 8, 8), M(0, 1.03, -.02), dim(ht, .6)); up.add(new THREE.CylinderGeometry(.036, .036, .012, 20), M(0, .95, .148, 1.2, 0, 0), [.9, .9, .86]); }
-  if (go === 2) { up.add(sph(.155, 24, 16, 0, 6.3, 0, 1.6).scale(1, 1.2, 1.03), M(0, .885, -.01), ht); up.add(new THREE.TorusGeometry(.146, .032, 10, 30), M(0, .898, -.005, Math.PI / 2, 0, 0), dim(ht, .72)); up.add(sph(.045, 14, 12), M(0, 1.085, -.01), [.88, .87, .83]); for (let i = 0; i < 12; i++) up.add(new THREE.CapsuleGeometry(.007, .05, 3, 6), M(Math.sin(i * .5236) * .177, .898, Math.cos(i * .5236) * .177 - .005), dim(ht, .55)); }
-  if (go === 3) { up.add(lathe([[0, .16], [.11, .155], [.142, .1], [.15, 0], [.3, -.02], [.37, .012], [.372, 0], [.3, -.035], [0, -.02]], 0, Math.PI * 2, 34), M(0, .915, 0, -.06, 0, 0), ht); up.add(new THREE.CylinderGeometry(.149, .153, .038, 26), M(0, .94, 0, -.06, 0, 0), [.5, .05, .04]); for (const r of [.2, .26, .32]) up.add(new THREE.TorusGeometry(r, .003, 5, 36), M(0, .9, 0, Math.PI / 2 - .06, 0, 0), dim(ht, .6)); }
-  if (go === 4) { up.add(lathe([[0, .13], [.15, .125], [.185, .09], [.17, .05], [.148, .03]], 0, Math.PI * 2, 30), M(0, .905, 0, -.08, 0, 0), ht); up.add(new THREE.CylinderGeometry(.15, .15, .05, 28), M(0, .915, 0), INK); up.add(new THREE.CylinderGeometry(.12, .124, .012, 26).scale(1, 1, 1.05), M(0, .89, .1, .28, 0, 0), INK); up.add(new THREE.TorusGeometry(.024, .008, 8, 20), M(0, .935, .15), GOLD); up.add(tube([[-.12, .905, .1], [0, .9, .155], [.12, .905, .1]], .007, 14), M(), GOLD); }
-  // Accesorio
-  if (ac === 1) { for (const s of [1, -1]) { up.add(sph(.034, 14, 10).scale(1, .78, .4), M(s * .047, .852, .131, 0, s * .2, 0), [.01, .012, .016]); up.add(tube([[s * .078, .857, .122], [s * .118, .857, .06], [s * .128, .85, -.01]], .006), M(), GOLD); } up.add(tube([[-.02, .86, .138], [0, .864, .141], [.02, .86, .138]], .006), M(), GOLD); }
-  if (ac === 2) { const c = [.62, .05, .04]; up.add(new THREE.TorusGeometry(.115, .046, 12, 28), M(0, .665, .01, Math.PI / 2, 0, 0), c); up.add(tube([[.08, .65, .1], [.13, .5, .29], [.12, .3, .285]], .036, 12), M(), c); for (const y of [.33, .4, .47]) up.add(new THREE.TorusGeometry(.038, .01, 8, 18), M(.125, y, .29, Math.PI / 2, 0, 0), [.9, .86, .76]); }
-  if (ac === 3) { up.add(sph(.034, 14, 10).scale(1, 1, .35), M(.047, .85, .129, 0, .2, 0), [.01, .01, .012]); up.add(new THREE.TorusGeometry(.138, .006, 6, 34), M(0, .862, 0, Math.PI / 2, .22, 0), [.01, .01, .012]); }
-  if (ac === 4) { const c = rgb('#8a5a2c'); up.add(new THREE.CapsuleGeometry(.15, .2, 6, 18).scale(1.1, 1, .7), M(0, .32, -.31), c); up.add(new THREE.CapsuleGeometry(.08, .1, 5, 14).scale(1.2, 1, .6), M(0, .25, -.42), dim(c, .75)); up.add(new THREE.CylinderGeometry(.055, .055, .34, 16), M(0, .55, -.3, 0, 0, Math.PI / 2), rgb('#4e7a5a')); for (const s of [1, -1]) up.add(tube([[s * .13, .55, -.22], [s * .15, .66, 0], [s * .17, .45, .235], [s * .2, .2, .15], [s * .15, .14, -.2]], .02, 18), M(), dim(c, .7)); }
-  if (ac === 5) for (let i = 0; i < 22; i++) { const a = i / 21 * 2 - 1; up.add(new THREE.TorusGeometry(.017, .006, 6, 12), M(Math.sin(a * 1.6) * .13, .66 - (1 - a * a) * .2, .1 + (1 - a * a) * .165, 0, i % 2 ? 1.2 : 0, a), GOLD); } if (ac === 5) up.add(sph(.032, 12, 10).scale(1, 1.3, .5), M(0, .435, .285), GOLD);
-  for (const s of [1, -1]) {
-    arm.add(tube([[s * .23, 0, 0], [s * .29, -.18, .16], [s * .07, -.14, .42]], ch === 3 ? .072 : .058), M(), sleeve); arm.add(sph(.06, 10, 8), M(s * .06, -.14, .44), sk);
-    if (ch === 2) for (const [x, y, z] of [[.255, -.06, .045], [.285, -.13, .1], [.25, -.185, .23], [.16, -.165, .34]]) arm.add(sph(.064, 12, 8).scale(1, .32, 1), M(s * x, y, z, .7, 0, s * .4), cl); if (ch === 4) for (const [x, y, z] of [[.24, -.02, .01], [.28, -.1, .08], [.27, -.17, .17], [.2, -.175, .28], [.12, -.155, .37]]) arm.add(sph(.082, 14, 10), M(s * x, y, z), cl);
-  }
-  return { sleeve };
-}
 
 // --- Barca. Las mismas curvas del casco que dibuja scenery.js.
 const L = 4.4, prof = t => (t < .55 ? lerp(.56, .82, sm(0, .5, t)) : .82 * Math.pow(Math.max(0, 1 - ((t - .55) / .45) ** 2.4), .8) + .004), sheer = t => .52 + .34 * Math.pow(Math.abs(t - .38) / .62, 2.4);

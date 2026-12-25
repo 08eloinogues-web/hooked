@@ -7,7 +7,7 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 - **Licencias:** three.js, React, htm y ws (MIT/Apache-2.0); Montserrat (SIL OFL).
 - **Nombre del juego:** constante `NAME` de `js/data.js` y etiqueta `<title>` de `index.html`. El guardado y las invitaciones antiguas siguen valiendo.
 - **Peces y equipo:** `needs` en `js/data.js` marca la caña, el sedal o el señuelo mínimos para que pique una especie.
-- **Personalización y cabaña:** catálogo y precios en `js/style.js` (solo estética), modelos en `js/looks.js` y `js/house.js`, pantallas en `js/homeui.js`.
+- **Personalización y cabaña:** catálogo y precios en `js/style.js` (solo estética), personas en `js/person.js` (cabeza, manos y telas generadas por código), barcas y cañas en `js/looks.js`, cabaña en `js/house.js`, pantallas en `js/homeui.js`.
 - **Ejemplares extraordinarios:** gigantes, albinos, cromáticos y con aura mítica en `js/variants.js`; en línea los sortea el servidor.
 
 ## En línea
