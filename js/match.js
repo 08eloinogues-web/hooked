@@ -3,7 +3,7 @@ import { SPECIES, ZONES, speciesById } from './data.js';
 
 export const MAX_PLAYERS = 12, SIZES = [2, 4, 6, 8, 12], FREE_MAX = 8;
 export const PHRASES = ['¡Buen pez!', '¡Qué captura!', '¡Es legendario!', '¡Voy a por ti!', '¡Revancha!', '¡Por los pelos!'];
-export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^HOOKED/, '').slice(0, 4);
+export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(HONDO|HOOKED)/, '').slice(0, 4);
 const RP = [10, 20, 40, 80, 160, 300];
 export const fishPoints = c => { const p = speciesById[c.id], k = (c.cm - p.cm[0]) / (p.cm[1] - p.cm[0]); return Math.round(RP[p.rarity] * (0.75 + 0.5 * Math.max(0, Math.min(1, k)))); };
 
@@ -32,8 +32,8 @@ const num = (x, max) => { x = +x; return Number.isFinite(x) ? Math.max(0, Math.m
 export const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g, '').trim().slice(0, 16) || 'Pescador';
 // Lo que llega de otro navegador no es de fiar: se limita a la forma y a los rangos esperados.
 export function cleanTally(t) {
-  const o = newTally(); if (!t || typeof t !== 'object') return o; o.n = Math.floor(num(t.n, 200)); o.pts = Math.round(num(t.pts, 60000)); o.best = num(t.best, 6000); o.perf = Math.floor(num(t.perf, 1400)); o.limp = Math.floor(num(t.limp, 200)); o.obj = Math.round(num(t.obj, 20000)); o.kg = num(t.kg, 1e6); o.top = Math.floor(num(t.top, 5));
-  o.sp = Array.isArray(t.sp) ? [...new Set(t.sp.filter(x => typeof x === 'string' && Object.hasOwn(speciesById, x)))] : []; if (t.last && Object.hasOwn(speciesById, t.last.id)) o.last = { id: t.last.id, kg: num(t.last.kg, 6000), k: Math.floor(num(t.last.k, 200)) }; return o;
+  const o = newTally(); if (!t || typeof t !== 'object') return o; o.n = Math.floor(num(t.n, 200)); o.pts = Math.round(num(t.pts, 60000)); o.best = num(t.best, 12000); o.perf = Math.floor(num(t.perf, 1400)); o.limp = Math.floor(num(t.limp, 200)); o.obj = Math.round(num(t.obj, 20000)); o.kg = num(t.kg, 1e6); o.top = Math.floor(num(t.top, 5));
+  o.sp = Array.isArray(t.sp) ? [...new Set(t.sp.filter(x => typeof x === 'string' && Object.hasOwn(speciesById, x)))] : []; if (t.last && Object.hasOwn(speciesById, t.last.id)) o.last = { id: t.last.id, kg: num(t.last.kg, 12000), k: Math.floor(num(t.last.k, 200)) }; return o;
 }
 export const cleanRoom = (s, name) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g, '').trim().slice(0, 24) || `Sala de ${name}`;
 export const defaultCfg = () => ({ mode: 'libre', rounds: 3, mins: 3, zone: 'sorpresa', olas: true });
@@ -43,8 +43,8 @@ export function makePlan(cfg, rnd = Math.random) {
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const ids = Object.keys(CHALLENGES), solo = shuffle(ids.filter(i => !isTeam(i))), team = shuffle(ids.filter(isTeam)), zones = shuffle(ZONES.map(z => z.id)), out = [];
   for (let i = 0; i < cfg.rounds; i++) {
-    const zone = cfg.zone === 'sorpresa' ? zones[i % 4] : cfg.zone, ch = cfg.mode === 'equipo' ? team[i % team.length] : solo[i % solo.length], r = { ch, zone, hour: [7, 12, 18.4, 22][Math.floor(rnd() * 4)], weather: ['sol', 'sol', 'lluvia', 'niebla'][Math.floor(rnd() * 4)] };
-    if (ch === 'busca') { const l = SPECIES.filter(p => !p.event && p.zones.includes(zone) && p.rarity <= 1); r.target = l[Math.floor(rnd() * l.length)].id; }
+    const zone = cfg.zone === 'sorpresa' ? zones[i % zones.length] : cfg.zone, ch = cfg.mode === 'equipo' ? team[i % team.length] : solo[i % solo.length], r = { ch, zone, hour: [7, 12, 18.4, 22][Math.floor(rnd() * 4)], weather: ['sol', 'sol', 'lluvia', 'niebla'][Math.floor(rnd() * 4)] };
+    if (ch === 'busca') { const l = SPECIES.filter(p => !p.event && p.zones.includes(zone) && p.rarity <= 1 && !p.needs?.line); r.target = l[Math.floor(rnd() * l.length)].id; }
     out.push(r);
   }
   return out;

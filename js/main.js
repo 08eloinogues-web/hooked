@@ -6,7 +6,7 @@ import { Studio } from './studio.js';
 import { Audio2 } from './audio.js';
 import { mount, AV } from './ui.js';
 import { Online } from './online.js';
-import { RARITY, GEAR, zoneById } from './data.js';
+import { NAME, RARITY, GEAR, zoneById } from './data.js';
 
 const $ = id => document.getElementById(id), ui = $('ui');
 let storage; try { storage = window.localStorage; storage.getItem('x'); } catch { const m = {}; storage = { getItem: k => m[k] ?? null, setItem() { throw 0; } }; }
@@ -80,4 +80,4 @@ app.bindCanvas($('world'));
 addEventListener('keydown', e => { const tag = document.activeElement?.tagName; if ((tag === 'INPUT' && document.activeElement.type === 'text') || tag === 'TEXTAREA' || document.activeElement?.id === 'pname') { if (e.code === 'Escape') document.activeElement.blur(); return; } keys[e.code] = true; const fishing = app.screen === 'pesca'; if (e.code === 'Escape') { app.back(); return; } if (app.screen === 'titulo') { if (['Space', 'Enter'].includes(e.code) && app.ready && !e.repeat) { e.preventDefault(); app.enter(); } return; } if (app.online.ask) return; if (e.code === 'KeyE' && fishing && app.online.playing) app.online.wave(); if (fishing && (e.code === 'Space' || e.code === 'Enter')) { if (e.code === 'Enter' && app.G.state === 'result' && tag === 'BUTTON') return; e.preventDefault(); if (!e.repeat) app.act(); return; } if (fishing && app.G.state !== 'result') { if (e.code === 'KeyQ' && app.G.state === 'aim') app.nextLure(); if (e.code.startsWith('Arrow')) e.preventDefault(); return; } const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (m && !(document.activeElement?.type === 'range' && m[0])) { e.preventDefault(); app.move(...m); } });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space' && app.screen === 'pesca') e.preventDefault(); }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 addEventListener('resize', () => { if (app.world) { app.resize(); app.bump(); } }); addEventListener('pagehide', () => app.store.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) { app.store.save(); app.audio.c?.suspend?.(); } else if (app.audio.c) app.audio.c.resume(); });
-app.boot().catch(e => { console.error(e); ui.innerHTML = '<div class="boot"><h1 class="logo">HOOKED.</h1><p>No se pudo iniciar el gráfico 3D. Activa WebGL 2 o prueba con otro navegador.</p></div>'; });
+app.boot().catch(e => { console.error(e); ui.innerHTML = '<div class="boot"><h1 class="logo">' + NAME + '.</h1><p>No se pudo iniciar el gráfico 3D. Activa WebGL 2 o prueba con otro navegador.</p></div>'; });

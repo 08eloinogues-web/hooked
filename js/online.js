@@ -6,7 +6,7 @@ import { Net, cleanCode, cleanName, newId, newKey } from './net.js';
 import { Boats } from './boats.js';
 import { lendGear, LENT_SPEED } from './lend.js';
 import { canMove, toWorld, ROW, TURN, YAW } from './nav.js';
-import { speciesById, RARITY, zoneById } from './data.js';
+import { NAME, speciesById, RARITY, zoneById } from './data.js';
 
 // Partida en memoria: nunca toca el guardado del jugador.
 class MatchStore extends Store {
@@ -27,7 +27,7 @@ export class Online {
   }
   get on() { return this.status !== 'off'; } get me() { return this.st?.players[this.id]; } get isHost() { return this.st?.host === this.id; }
   get round() { return this.st?.plan[this.st.round]; } get ch() { return this.round && CHALLENGES[this.round.ch]; } get playing() { return this.on && !!this.st && this.st.phase !== 'sala'; }
-  get free() { return this.on && this.st?.phase === 'libre' ? this.st.free : null; } get tally() { return this.me?.cur || newTally(); } get code() { return `HOOKED-${this.st.code}`; }
+  get free() { return this.on && this.st?.phase === 'libre' ? this.st.free : null; } get tally() { return this.me?.cur || newTally(); } get code() { return `${NAME}-${this.st.code}`; }
   left() { return this.endAt == null ? 0 : Math.max(0, (this.endAt - Date.now()) / 1000); }
   link() { return `${location.origin}${location.pathname}?sala=${this.st.code}`; }
   gear() { const s = this.app.main.s, eq = this.st && this.playing && !this.free ? this.app.store.s.equip : s.equip; return { equip: eq, gear: s.gear, wear: s.wear[s.equip.line] || 0 }; }
@@ -41,7 +41,7 @@ export class Online {
   refresh() { if (this.status === 'conectado') this.net.send({ t: 'list' }); }
   who(name) { const a = this.app; a.main.s.name = cleanName(name); a.main.commit(); this.err = null; this.st = null; this.key = ''; this.waves = 0; this.rewarded = null; this.busy = true; if (!this.net) this.connect(); a.bump(); return { name0: a.main.s.name, av: a.main.s.avatar, gear: this.gear() }; }
   create(name, o) { const w = this.who(name); this.net?.send({ t: 'create', ...w, name: o.name, pub: o.pub, max: o.max, cfg: { mode: o.mode, zone: o.zone } }); }
-  join(name, code) { code = cleanCode(code); if (code.length !== 4) { this.err = 'El código tiene 4 letras o números después de HOOKED-.'; this.app.bump(); return; } const w = this.who(name); this.net?.send({ t: 'join', ...w, code }); }
+  join(name, code) { code = cleanCode(code); if (code.length !== 4) { this.err = 'El código tiene 4 letras o números después de ' + NAME + '-.'; this.app.bump(); return; } const w = this.who(name); this.net?.send({ t: 'join', ...w, code }); }
   leave() { this.net?.leave(); }
   ended(why) {
     const a = this.app, was = !!this.st; this.net = null; this.status = 'off'; this.busy = false; this.st = null; this.ask = this.panel = false; this.endAt = null; this.boats.clear(); this.says = {}; this.at = {}; a.G.remote = null; this.pend = null; if (why) this.err = WHY[why] || WHY.perdida;
@@ -125,6 +125,6 @@ export class Online {
     if (this.st.phase === 'ronda' && G.state === 'result' && G.t > 2.6) a.keep(false); if (!a.wipe) { const at = F ? id => this.at[id] : null; this.boats.set(a.world, Object.values(this.st.players).filter(p => p.id !== this.id && p.on).sort((x, y) => x.ord - y.ord), this.AV, at); this.boats.update(t, dt, at); }
   }
   beat() { if (this.status === 'conectado' && this.app.screen === 'amigos' && Date.now() - (this.lsAt || 0) > 3000) { this.lsAt = Date.now(); this.refresh(); } if (!this.on || !this.st) return; const n = Date.now(); for (const k in this.says) if (this.says[k].until < n) delete this.says[k]; if (['cuenta', 'ronda', 'tabla'].includes(this.st.phase)) { const l = Math.ceil(this.left()); if (l !== this.lastL) { this.lastL = l; if (l > 0 && l <= (this.st.phase === 'cuenta' ? 3 : this.st.phase === 'ronda' ? 10 : 0)) this.app.audio.play('nibble'); } } this.app.bump(); }
-  invited(ok) { const t = `Ven a pescar conmigo en HOOKED. Entra aquí: ${this.link()} (código ${this.code})`; if (ok && navigator.share) navigator.share({ title: 'HOOKED.', text: t }).catch(() => {}); else this.app.copy(ok ? t : this.code, ok ? 'Invitación copiada' : 'Código copiado'); }
+  invited(ok) { const t = `Ven a pescar conmigo en ${NAME}. Entra aquí: ${this.link()} (código ${this.code})`; if (ok && navigator.share) navigator.share({ title: NAME + '.', text: t }).catch(() => {}); else this.app.copy(ok ? t : this.code, ok ? 'Invitación copiada' : 'Código copiado'); }
 }
 export { totalRank, isTeam, fmt };

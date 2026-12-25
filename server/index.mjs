@@ -1,4 +1,4 @@
-// Servidor de HOOKED: entrega el juego y dirige las salas en tiempo real.
+// Servidor de HONDO: entrega el juego y dirige las salas en tiempo real.
 // Los clientes solo piden cosas; las salas, los códigos, las picadas, los peces y las capturas se deciden aquí.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer } from 'ws';
@@ -69,7 +69,7 @@ class Live {
       case 'land': { if (f?.st !== 'lucha' || f.hits < f.need || n - f.th < f.need * 160) { send(p.c, { t: 'no' }); return; } p.f = null; const c = { id: f.fish.id, kg: f.fish.kg, cm: f.fish.cm, clean: f.miss === 0 }, r = this.room.caught(id, c); if (!r) return; if (c.clean && this.s.phase === 'ronda' && this.s.cfg.olas && this.s.cfg.mode === 'comp') p.waves = Math.min(2, (p.waves || 0) + 1); this.cast({ t: 'got', id, sp: c.id, kg: c.kg, cm: c.cm, rec: r.rec }); this.newHot(p); this.push(); return; }
     }
   }
-  bites(n) { for (const [id, p] of this.P) { const f = p.f; if (!f || !p.c) continue; if (f.st === 'espera' && n >= f.bite && this.fishing) { const e = this.scene, st = this.stats(p), sp = pickSpecies({ zone: e.zone, when: whenOf(e.hour), weather: e.weather, luck: luckOf(st, f.r, f.hot), lure: p.store.s.equip.lure }, rnd), z = rollFish(sp, f.hot, rnd); f.st = 'pica'; f.tb = n; f.fish = { id: sp.id, ...z }; f.need = needOf(sp, z.k, st.power); f.hits = f.miss = f.perf = 0; send(p.c, { t: 'pica', f: f.fish }); this.act(id, 'bite'); } else if (f.st === 'pica' && n - f.tb > 9000) { p.f = null; send(p.c, { t: 'tarde' }); this.newHot(p); this.act(id, 'lost', {}); } } }
+  bites(n) { for (const [id, p] of this.P) { const f = p.f; if (!f || !p.c) continue; if (f.st === 'espera' && n >= f.bite && this.fishing) { const e = this.scene, st = this.stats(p), sp = pickSpecies({ zone: e.zone, when: whenOf(e.hour), weather: e.weather, luck: luckOf(st, f.r, f.hot), lure: p.store.s.equip.lure, equip: { ...p.store.s.equip, lent: p.lent } }, rnd), z = rollFish(sp, f.hot, rnd); f.st = 'pica'; f.tb = n; f.fish = { id: sp.id, ...z }; f.need = needOf(sp, z.k, st.power); f.hits = f.miss = f.perf = 0; send(p.c, { t: 'pica', f: f.fish }); this.act(id, 'bite'); } else if (f.st === 'pica' && n - f.tb > 9000) { p.f = null; send(p.c, { t: 'tarde' }); this.newHot(p); this.act(id, 'lost', {}); } } }
   move(p, m) {
     if (this.s.phase !== 'libre' || !p.at) return; const x = num(m.x, -80, 80), z = num(m.z, -80, 80), a = num(m.a, -YAW, YAW), n = Date.now(); if (x == null || z == null || a == null) return; const d = Math.hypot(x - p.at.x, z - p.at.z), max = Math.min(6, ROW * 1.35 * (n - p.mv) / 1000 + .6);
     if (p.f || d > max || !canMove(this.s.free.zone, p.at, x, z, a, this.others(p))) { send(p.c, { t: 'sitio', at: p.at }); return; } p.at = { x, z, a }; p.mv = n; this.moved = true;
@@ -124,4 +124,4 @@ export function start(port = +process.env.PORT || 8080, host) {
   const t = setInterval(() => { const n = Date.now(); for (const r of rooms.values()) try { r.tick(n); } catch (e) { console.error('sala', r.code, e); r.close('fallo'); } for (const c of socks) if (n - c.rx > LIMIT.beat) c.ws.terminate(); if (tries.size > 5000) tries.clear(); }, 100);
   srv.on('close', () => clearInterval(t)); return new Promise(ok => srv.listen(port, host, () => ok({ srv, wss, port: srv.address().port })));
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) { const { port, srv, wss } = await start(); console.log(`HOOKED en http://localhost:${port}`); process.on('SIGTERM', () => { for (const r of [...rooms.values()]) r.close('reinicio'); wss.close(); srv.close(); setTimeout(() => process.exit(0), 500); }); }
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const { port, srv, wss } = await start(); console.log(`HONDO en http://localhost:${port}`); process.on('SIGTERM', () => { for (const r of [...rooms.values()]) r.close('reinicio'); wss.close(); srv.close(); setTimeout(() => process.exit(0), 500); }); }

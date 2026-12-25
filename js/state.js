@@ -88,8 +88,8 @@ export class Store {
   }
   addLoss() { this.s.stats.lost++; this.s.stats.streak = 0; this.commit(); }
   addHit(perfect) { this.s.stats.hits++; if (perfect) { this.s.stats.perfect++; this.track('perfect', 1); } }
-  export() { return 'HOOKED1.' + btoa(unescape(encodeURIComponent(JSON.stringify(this.s)))); }
-  import(code) { try { const c = code.trim(); if (!c.startsWith('HOOKED1.')) return false; const raw = JSON.parse(decodeURIComponent(escape(atob(c.slice(8))))); if (!isObj(raw) || raw.v !== 1) return false; this.s = sanitize(raw); this.refreshDaily(); this.commit(); return true; } catch { return false; } }
+  export() { return 'HONDO1.' + btoa(unescape(encodeURIComponent(JSON.stringify(this.s)))); }
+  import(code) { try { const c = code.trim(); const m = /^(HONDO|HOOKED)1\./.exec(c); if (!m) return false; const raw = JSON.parse(decodeURIComponent(escape(atob(c.slice(m[0].length))))); if (!isObj(raw) || raw.v !== 1) return false; this.s = sanitize(raw); this.refreshDaily(); this.commit(); return true; } catch { return false; } }
   reset() { const keep = this.s.settings; this.s = fresh(); this.s.settings = keep; this.refreshDaily(); this.commit(); }
 }
 export const totalSpecies = SPECIES.length;

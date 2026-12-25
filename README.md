@@ -1,10 +1,12 @@
-# HOOKED. — One more cast.
+# HONDO. — One more cast.
 
 Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilación.
 
 - **Jugar en local:** `npm install` y `npm start`; abrir `http://localhost:8080`. Sirve el juego y las salas.
 - **Código:** `js/data.js` (especies, equipo, zonas, pez contra sedal), `js/fishing.js` (mecánica), `js/state.js` (progreso y guardado), `js/world.js` + `sky.js` + `scenery.js` (mundo y cámara), `js/fish.js` + `gear3d.js` (modelos), `js/studio.js` (visor 3D), `js/audio.js` (sonido), `js/ui.js` (React), `js/main.js` (arranque y controles).
 - **Licencias:** three.js, React, htm y ws (MIT/Apache-2.0); Montserrat (SIL OFL).
+- **Nombre del juego:** constante `NAME` de `js/data.js` y etiqueta `<title>` de `index.html`. El guardado y las invitaciones antiguas siguen valiendo.
+- **Peces y equipo:** `needs` en `js/data.js` marca la caña, el sedal o el señuelo mínimos para que pique una especie.
 
 ## En línea
 
@@ -18,4 +20,4 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 ## Pruebas
 
-`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` y `node test/online.cjs <libre|zonas|comp> <dir>`.
+`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`.

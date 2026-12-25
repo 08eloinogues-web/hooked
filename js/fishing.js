@@ -1,5 +1,5 @@
 // Lógica de pesca sin dependencias gráficas: lanzamiento, picada, precisión, tensión y captura.
-import { pullOf, forceOf, loadOf, tensionState, RARITY, SPECIES, speciesById, zoneById, currentEvent } from './data.js';
+import { lacks, pullOf, forceOf, loadOf, tensionState, RARITY, SPECIES, speciesById, zoneById, currentEvent } from './data.js';
 
 export const CAST_RELEASE = 0.62, CAST_TIME = 1.55, LAND_TIME = 2.3;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k;
@@ -7,7 +7,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + 
 export function pickSpecies(ctx, rnd = Math.random) {
   const ev = currentEvent(), luck = ctx.luck; let tot = 0; const list = [];
   for (const sp of SPECIES) {
-    const isEv = sp.event && sp.event === ev.id; if (!isEv && !sp.zones.includes(ctx.zone)) continue;
+    const isEv = sp.event && sp.event === ev.id; if (!isEv && !sp.zones.includes(ctx.zone)) continue; if (lacks(sp, ctx.equip).length) continue;
     let w = isEv ? 2.2 : RARITY[sp.rarity].weight; w *= 1 + luck * 0.012 * sp.rarity;
     if (sp.lures.includes(ctx.lure)) w *= 2.1; if (sp.when === ctx.when) w *= 1.6; if (sp.weather === ctx.weather) w *= 1.35;
     tot += w; list.push([sp, w]);
@@ -61,7 +61,7 @@ export class Fishing {
   bite(sent) {
     const st = this.store.stats(), luck = luckOf(st, this.target.r, this.hotIn); this.sent = sent;
     const first = !this.store.s.tutorial;
-    this.sp = sent ? speciesById[sent.id] : first ? speciesById.perca : pickSpecies({ ...this.env, luck, lure: this.store.s.equip.lure }, this.rnd);
+    this.sp = sent ? speciesById[sent.id] : first ? speciesById.perca : pickSpecies({ ...this.env, luck, lure: this.store.s.equip.lure, equip: this.store.s.equip }, this.rnd);
     this.window = (first ? 3.2 : 1.7 - this.sp.speed * 0.5) * (1 + st.window / 100); this.go('bite'); this.on('bite');
   }
   hook() {

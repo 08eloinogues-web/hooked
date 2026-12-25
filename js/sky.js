@@ -24,7 +24,11 @@ export function palette(h, zone, wet, fog) {
   const P = { top: m(1), mid: m(2), hor: m(3), sun: m(4), sunI: m(5), amb: m(6), ambI: m(7), stars: m(8), cloud: m(9), cover: .46 };
   if (zone === 'costa') { P.top.lerp(new THREE.Color('#1480cc'), .2 * (1 - P.stars)); P.ambI *= 1.1; }
   if (zone === 'abismo') { const d = .78; P.top.lerp(new THREE.Color('#030818'), d); P.mid.lerp(new THREE.Color('#0a2048'), d); P.hor.lerp(new THREE.Color('#15486c'), d); P.sun.lerp(new THREE.Color('#8fd0ff'), .8); P.sunI = lerp(P.sunI, 1.1, .8); P.amb.lerp(new THREE.Color('#3f74b0'), .8); P.ambI = .95; P.stars = Math.max(P.stars, .75); P.cloud.lerp(new THREE.Color('#16305a'), .85); P.aurora = 1; }
-  const g = new THREE.Color().copy(P.hor).lerp(P.mid, .5), l = g.r * .3 + g.g * .5 + g.b * .2, grey = new THREE.Color(l * .92, l, l * 1.1), w = Math.max(wet * .72, fog * .6); for (const c of ['top', 'mid', 'hor', 'cloud']) P[c].lerp(grey, w); P.sunI *= 1 - w * .72; P.stars *= 1 - w; P.cover = lerp(P.cover, .2, Math.max(wet, fog * .5)); P.fog = lerp(.0017, .014, fog) + wet * .0035; P.wet = wet;
+  const mixP = (o, d) => { for (const k in o) P[k].lerp(new THREE.Color(o[k]), d); };
+  if (zone === 'manglar') { mixP({ mid: '#a8b878', hor: '#efd98c' }, .34 * (1 - P.stars)); mixP({ amb: '#a8c088' }, .4); }
+  if (zone === 'fiordo') { mixP({ top: '#2c63a6', mid: '#a8c8e4', hor: '#e2ecf6' }, .3 * (1 - P.stars)); mixP({ amb: '#a4c4ea' }, .4); P.aurora = P.stars * .62; }
+  if (zone === 'volcan') { mixP({ top: '#160b16' }, .74); mixP({ mid: '#46191f' }, .72); mixP({ hor: '#c24c1c' }, .62); mixP({ cloud: '#4a2828' }, .72); mixP({ sun: '#ff9a5a' }, .55); mixP({ amb: '#a06a62' }, .6); P.sunI *= .72; P.stars *= .45; }
+  const g = new THREE.Color().copy(P.hor).lerp(P.mid, .5), l = g.r * .3 + g.g * .5 + g.b * .2, grey = new THREE.Color(l * .92, l, l * 1.1), w = Math.max(wet * .72, fog * .6); for (const c of ['top', 'mid', 'hor', 'cloud']) P[c].lerp(grey, w); P.sunI *= 1 - w * .72; P.stars *= 1 - w; P.cover = lerp(P.cover, .2, Math.max(wet, fog * .5)); P.fog = lerp(.0017, .014, fog) + wet * .0035 + ({ manglar: .0032, volcan: .0002 }[zone] || 0); P.wet = wet;
   const night = h < 5.4 || h > 20.4 || zone === 'abismo', ang = (h - 6) / 12 * Math.PI, s = Math.sin(ang), dir = night ? new THREE.Vector3(.34, .42, -.8) : new THREE.Vector3(Math.cos(ang) * .52, Math.max(s, .0) * .95 + .055, lerp(-.8, .55, sm(.35, .85, s))); P.dir = dir.normalize(); P.night = night ? 1 : 0;
   if (h > 19.4 && h <= 20.4) P.sunI *= lerp(1, .5, sm(19.4, 20.4, h)); P.fogC = P.hor.clone().lerp(P.mid, .6).lerp(P.top, .14); return P;
 }
@@ -54,6 +58,9 @@ export class Sky {
 }
 
 export const WATER = {
+  manglar: { deep: '#142614', shal: '#66762e', wave: .32, flow: [.01, .0], scale: 1.1, choppy: .6 },
+  fiordo: { deep: '#062840', shal: '#3c90a6', wave: .58, flow: [.0, .04], scale: .9, choppy: .9 },
+  volcan: { deep: '#0a1113', shal: '#34584c', wave: .5, flow: [.02, .02], scale: .95, choppy: .8 },
   lago: { deep: '#062b3a', shal: '#2a7a70', wave: .42, flow: [.0, .0], scale: 1, choppy: .75 },
   rio: { deep: '#0a3a44', shal: '#4f9c88', wave: .95, flow: [.1, .55], scale: 1.25, choppy: 1.1 },
   costa: { deep: '#056a94', shal: '#35dcd0', wave: .95, flow: [.05, .1], scale: .8, choppy: 1 },
