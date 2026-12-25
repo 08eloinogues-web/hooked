@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset=utf8><base href="../"><body style="margin:0;background:#000"><script type="module">
+// Primeros planos: test/gear.html#rod | reel | lure | rig
+import * as THREE from '../vendor/three.module.min.js';import {Studio} from '../js/studio.js';import {Rod,buildItem,buildRig,buildReel,buildBobber} from '../js/gear3d.js';import {GEAR} from '../js/data.js';
+window.err=[];addEventListener('error',e=>err.push(e.message));
+try{const cv=document.createElement('canvas'),st=new Studio(cv),W=1400,H=900,r=st.r;r.setSize(W,H,false);const s=new THREE.Scene(),c=new THREE.PerspectiveCamera(26,W/H,.01,50);s.background=new THREE.Color(0x27333c);s.environment=st.env||st.scene?.environment;s.environmentIntensity=.8;const l=new THREE.DirectionalLight(0xfff0dc,2.6);l.position.set(2,3,4);s.add(l,new THREE.HemisphereLight(0xbcd8ff,0x40342a,.7));
+const R=GEAR.filter(g=>g.slot==='rod').map(g=>g.id),E=GEAR.filter(g=>g.slot==='reel').map(g=>g.id),L=GEAR.filter(g=>g.slot==='lure').map(g=>g.id),h=location.hash.slice(1);let tri=0;
+if(h==='rod'){R.slice(0,5).forEach((id,i)=>{const o=new Rod(id,E[i%E.length],'nailon',2.9,null);o.g.position.set((i-2)*.19,-.02,0);o.g.rotation.y=.75;s.add(o.g)});c.position.set(0,.1,2.2);c.lookAt(0,.05,0)}
+if(h==='guide'){R.slice(0,5).forEach((id,i)=>{const o=new Rod(id,E[i],'nailon',2.9,null);o.g.position.set((i-2)*.13,-.95,0);o.g.rotation.y=.9;s.add(o.g)});c.position.set(0,.1,1.5);c.lookAt(0,.05,0)}
+if(h==='reel'){E.slice(0,6).forEach((id,i)=>{const o=buildReel(id,'nailon');o.position.set((i%3-1)*.24,(i/3|0)*-.19+.1,-.06);o.rotation.y=i%2?.9:-.9;s.add(o)});c.position.set(0,.06,1);c.lookAt(0,0,0)}
+if(h==='lure'){L.forEach((id,i)=>{const o=buildItem(id);o.position.set((i%5-2)*1.75,i<5?.9:-1.6,0);o.rotation.y=.25;s.add(o)});c.position.set(0,.2,11.5);c.lookAt(0,.15,0)}
+if(h==='rig'){L.slice(0,5).forEach((id,i)=>{const b=buildBobber(1.9),o=buildRig(id);b.add(o);b.position.set((i-2)*.55,.35,0);s.add(b)});c.position.set(0,0,3.2);c.lookAt(0,-.05,0)}
+r.render(s,c);window.info=r.info.render.triangles;const i=new Image();i.src=cv.toDataURL('image/jpeg',.93);document.body.append(i)}catch(e){err.push(e.stack)}document.title='listo'</script>

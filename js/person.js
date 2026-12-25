@@ -44,20 +44,20 @@ class Body {
   mesh(mat) { const m = new THREE.Mesh(this.g.build(), mat); m.castShadow = true; return m; }
 }
 // Malla de (n+1)×(k+1) puntos con normales suaves; wrap une la costura.
-function sheet(n, k, f, wrap) {
+export function sheet(n, k, f, wrap) {
   const p = [], u = [], ix = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= k; j++) { const q = f(i / n, j / k); p.push(q[0], q[1], q[2]); u.push(q[3] ?? j / k, q[4] ?? i / n); } for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = i * (k + 1) + j; ix.push(a, a + 1, a + k + 2, a, a + k + 2, a + k + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals();
   if (wrap) { const N = g.attributes.normal; for (let i = 0; i <= n; i++) { const a = i * (k + 1), b = a + k, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); } } return g;
 }
 // Tubo de sección elíptica a lo largo de puntos [x, y, z, rx, rz]. El ángulo 0 mira hacia ref.
-function limb(pts, n, k, o = {}) {
+export function limb(pts, n, k, o = {}) {
   const C = new THREE.CatmullRomCurve3(pts.map(p => V(p[0], p[1], p[2]))), R = new THREE.CatmullRomCurve3(pts.map(p => V(p[3], p[4] ?? p[3], 0))), L = C.getLength(), rings = [], ref = V(...(o.ref || [0, 0, 1])), cap = o.cap ?? 3, a0 = o.a0 ?? -Math.PI, a1 = o.a1 ?? Math.PI, full = a1 - a0 > 6.28, c = V(), T = V(), prev = ref.clone();
   const T1 = []; for (let i = 0; i <= n; i++) T1.push([i / n, 1, 0]); if (cap & 1) T1.unshift([0, .02, -.75], [0, .55, -.62], [0, .87, -.3]); if (cap & 2) T1.push([1, .87, .3], [1, .55, .62], [1, .02, .75]);
   for (const [t, q, off] of T1) { C.getPoint(t, c); C.getTangent(t, T); const Y = prev.clone().addScaledVector(T, -prev.dot(T)).normalize(), X = V().crossVectors(Y, T).normalize(); if (!o.fix) prev.copy(Y); const r = R.getPoint(t); rings.push({ c: c.clone().addScaledVector(T, off * Math.min(r.x, r.y)), X: X.negate(), Y, r, t, q }); }
   const m = rings.length - 1; return sheet(m, k, (i, j) => { const g = rings[Math.round(i * m)], a = lerp(a0, a1, j), d = o.d ? o.d(g.t, a) * g.q : 0, rx = g.r.x * g.q + d, rz = g.r.y * g.q + d, e = o.e || 1, sx = Math.sin(a), cz = Math.cos(a), x = Math.sign(sx) * Math.abs(sx) ** e * rx, z = Math.sign(cz) * Math.abs(cz) ** e * rz; return [g.c.x + g.X.x * x + g.Y.x * z, g.c.y + g.X.y * x + g.Y.y * z, g.c.z + g.X.z * x + g.Y.z * z, a * (g.r.x + g.r.y) / 2, g.t * L]; }, full);
 }
-const cord = (pts, r, n = 14, k = 7, cap = 3) => limb(pts.map(p => [...p, r]), n, k, { cap });
-const ball = (x, y, z, n = 16) => { const g = new THREE.SphereGeometry(1, n, Math.ceil(n * .7)); g.scale(x, y, z); return g; };
+export const cord = (pts, r, n = 14, k = 7, cap = 3) => limb(pts.map(p => [...p, r]), n, k, { cap });
+export const ball = (x, y, z, n = 16) => { const g = new THREE.SphereGeometry(1, n, Math.ceil(n * .7)); g.scale(x, y, z); return g; };
 // Bulto de esquinas suaves: bolsillos, hebillas, mochila.
 const pouch = (w, h, d, e = .38, n = 18) => sheet(Math.ceil(n * .7), n, (i, j) => { const a = (i - .5) * Math.PI, b = j * 2 * Math.PI, s = (x, q) => Math.sign(x) * Math.abs(x) ** q; return [w / 2 * s(Math.cos(a), e) * s(Math.sin(b), e), h / 2 * s(Math.sin(a), e), d / 2 * s(Math.cos(a), e) * s(Math.cos(b), e), j * (w + d) * 2, i * h]; }, true);
 const line = (A, y) => { if (y <= A[0][0]) return A[0]; for (let i = 1; i < A.length; i++) if (y <= A[i][0]) { const k = (y - A[i - 1][0]) / (A[i][0] - A[i - 1][0]); return A[i].map((x, j) => lerp(A[i - 1][j], x, k)); } return A[A.length - 1]; }, soft = (A, y, h = .005) => { let s = null; for (let i = -2; i < 3; i++) { const q = line(A, y + i * h); s = s ? s.map((x, j) => x + q[j]) : [...q]; } return s.map(x => x / 5); };
