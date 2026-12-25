@@ -2,7 +2,7 @@
 // Los clientes solo piden cosas; las salas, los códigos, las picadas, los peces y las capturas se deciden aquí.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer } from 'ws';
-import { Room, cleanName, cleanRoom, cleanCode, cleanCfg, PHRASES, SIZES } from '../js/match.js';
+import { Room, cleanName, cleanRoom, cleanCode, cleanCfg, PHRASES, SIZES, TRICKS, TRICK_MAX, TRICK_REST } from '../js/match.js';
 import { Store } from '../js/state.js';
 import { pickSpecies, rollFish, needOf, luckOf, waitOf, makeHot, isHot, whenOf, CAST_TIME } from '../js/fishing.js';
 import { zoneById, gearById } from '../js/data.js';
@@ -58,7 +58,16 @@ class Live {
   stats(p) { const t = p.store.stats(); if (p.lent) t.speed += LENT_SPEED; return t; }
   others(p) { return [...this.P.values()].filter(q => q !== p && q.c && q.at).map(q => q.at); }
   place(p) { p.at = null; p.at = spawnFor(this.s.free.zone, this.others(p)); p.mv = Date.now(); }
-  newHot(p) { p.hot = makeHot(this.stats(p).range, rnd, this.stats(p).spots); send(p.c, { t: 'hot', hot: p.hot }); }
+  newHot(p) { p.hot = makeHot(this.stats(p).range, rnd, this.stats(p).spots); send(p.c, { t: 'hot', hot: p.hot }); this.charge(p); }
+  // Cargas de trastadas y escudo: solo los ve su dueño.
+  get pranks() { return this.s.cfg.tretas && this.s.cfg.mode === 'comp'; }
+  charge(p, x) { if (this.pranks) send(p.c, { t: 'car', n: p.car ??= 1, sh: !!p.sh, ...x }); }
+  prank(id, p, m, n) {
+    const k = typeof m.k === 'string' && Object.hasOwn(TRICKS, m.k) ? m.k : null, T = TRICKS[k]; if (!T || !this.pranks || this.s.phase !== 'ronda' || (p.car || 0) < T.cost || n - (p.tr || 0) < 1200) return;
+    if (T.self) { if (p.sh) return; p.sh = true; p.car -= T.cost; p.tr = n; this.charge(p); return; }
+    const q = typeof m.to === 'string' ? this.P.get(m.to) : null; if (!q?.c || q === p) return; if (n - (q.hurt || 0) < TRICK_REST) { this.charge(p, { busy: true }); return; }
+    const back = !!q.sh; p.car -= T.cost; p.tr = q.hurt = n; if (back) { q.sh = false; this.charge(q); } this.charge(p); this.cast({ t: 'tre', k, from: id, to: m.to, back });
+  }
   begin() { for (const p of this.P.values()) { p.f = null; this.gear(p); p.at = null; } for (const id of this.P.keys()) if (!this.s.players[id]) this.P.delete(id); if (this.s.phase === 'libre') for (const p of this.P.values()) if (p.c) this.place(p); for (const p of this.P.values()) this.newHot(p); this.push(); }
   drop(id, forever) { const p = this.P.get(id); if (!p) return; if (p.c) p.c.live = null; p.c = null; p.f = null; p.gone = Date.now(); this.room.leave(id, forever); if (!this.s.players[id]) this.P.delete(id); if (forever && id === this.s.host) this.heir(); if (!this.room.online().length) this.empty = Date.now(); this.push(); }
   heir() { const n = this.room.online().filter(p => p.id !== this.s.host).sort((a, b) => a.ord - b.ord)[0]; if (n) { this.s.host = n.id; this.dirty = true; } }
@@ -77,7 +86,7 @@ class Live {
       case 'miss': if (f?.st === 'lucha') f.miss++; return;
       case 'lost': if (f && f.st !== 'espera') { p.f = null; this.newHot(p); this.act(id, 'lost', { snap: m.snap === true }); } return;
       // Solo cuenta si el servidor puso ese pez en el anzuelo y la lucha pudo completarse en ese tiempo.
-      case 'land': { if (f?.st !== 'lucha' || f.hits < f.need || n - f.th < f.need * 160) { send(p.c, { t: 'no' }); return; } p.f = null; const c = { id: f.fish.id, kg: f.fish.kg, cm: f.fish.cm, clean: f.miss === 0 }, r = this.room.caught(id, c); if (!r) return; if (c.clean && this.s.phase === 'ronda' && this.s.cfg.olas && this.s.cfg.mode === 'comp') p.waves = Math.min(2, (p.waves || 0) + 1); this.cast({ t: 'got', id, sp: c.id, kg: c.kg, cm: c.cm, rec: r.rec }); this.newHot(p); this.push(); return; }
+      case 'land': { if (f?.st !== 'lucha' || f.hits < f.need || n - f.th < f.need * 160) { send(p.c, { t: 'no' }); return; } p.f = null; const c = { id: f.fish.id, kg: f.fish.kg, cm: f.fish.cm, clean: f.miss === 0 }, r = this.room.caught(id, c); if (!r) return; if (c.clean && this.s.phase === 'ronda' && this.s.cfg.olas && this.s.cfg.mode === 'comp') p.waves = Math.min(2, (p.waves || 0) + 1); if (this.s.phase === 'ronda') p.car = Math.min(TRICK_MAX, (p.car || 0) + 1); this.cast({ t: 'got', id, sp: c.id, kg: c.kg, cm: c.cm, rec: r.rec }); this.newHot(p); this.push(); return; }
     }
   }
   bites(n) { for (const [id, p] of this.P) { const f = p.f; if (!f || !p.c) continue; if (f.st === 'espera' && n >= f.bite && this.fishing) { const e = this.scene, st = this.stats(p), sp = pickSpecies({ zone: e.zone, when: whenOf(e.hour), weather: e.weather, luck: luckOf(st, f.r, f.hot, { when: whenOf(e.hour), weather: e.weather }), lure: p.store.s.equip.lure, equip: { ...p.store.s.equip, lent: p.lent } }, rnd), z = rollFish(sp, f.hot, rnd); f.st = 'pica'; f.tb = n; f.fish = { id: sp.id, ...z }; f.need = needOf(sp, z.k, st.power); f.hits = f.miss = f.perf = 0; send(p.c, { t: 'pica', f: f.fish }); this.act(id, 'bite'); } else if (f.st === 'pica' && n - f.tb > 9000) { p.f = null; send(p.c, { t: 'tarde' }); this.newHot(p); this.act(id, 'lost', {}); } } }
@@ -90,9 +99,10 @@ class Live {
     if (m.t === 'mv') this.move(p, m); else if (m.t === 're') { if (Number.isInteger(m.i) && PHRASES[m.i] && n - (p.re || 0) > 700) { p.re = n; this.cast({ t: 're', id, i: m.i }); } }
     else if (m.t === 'gear') { if (!p.f) { this.gear(p, m.gear); } }
     else if (m.t === 'ola') { if (!p.waves || n - (p.ola || 0) < 4000) return; const to = R.wave(id); if (to) { p.waves--; p.ola = n; this.cast({ t: 'ola', from: id, to }); } }
+    else if (m.t === 'tre') this.prank(id, p, m, n);
     else if (m.t === 'bye') { send(c, { t: 'fuera', why: null }); this.drop(id, true); }
     else if (host && m.t === 'cfg') { R.setCfg(m.c); if (typeof m.pub === 'boolean') s.pub = m.pub; this.push(); }
-    else if (host && m.t === 'start') { if (R.start(n, rnd)) { for (const q of this.P.values()) q.waves = 0; this.begin(); } }
+    else if (host && m.t === 'start') { if (R.start(n, rnd)) { for (const q of this.P.values()) { q.waves = 0; q.car = 1; q.sh = false; } this.begin(); } }
     else if (host && m.t === 'lobby') { if (['fin', 'libre'].includes(s.phase)) { R.lobby(); this.begin(); } }
     else if (host && m.t === 'zone') { if (Object.hasOwn(zoneById, m.zone) && n - (this.zoned || 0) > 3000 && R.scene(m.zone)) { this.zoned = n; this.begin(); } }
     else if (host && m.t === 'kick') { const q = this.P.get(m.id); if (R.kick(id, m.id)) { this.banned.add(m.id); if (q) { this.banned.add(q.hash); if (q.c) { q.c.live = null; send(q.c, { t: 'fuera', why: 'expulsado' }); } this.P.delete(m.id); } this.push(); } }
@@ -101,7 +111,7 @@ class Live {
   tick(n) {
     const s = this.s, dt = (n - this.last) / 1000, was = s.phase + s.round; this.last = n;
     if (s.phase === 'libre') { s.free.hour = (s.free.hour + dt * 24 / 840) % 24; if ((this.nextW -= dt) < 0) { const r = rnd(); s.free.weather = r < .55 ? 'sol' : r < .8 ? 'lluvia' : 'niebla'; this.nextW = 70 + rnd() * 90; this.dirty = true; } }
-    if (this.room.tick(n)) { if (s.phase + s.round !== was && ['cuenta', 'ronda'].includes(s.phase)) for (const p of this.P.values()) { p.f = null; if (s.phase === 'cuenta') p.waves = 0; this.newHot(p); } this.push(); } this.bites(n);
+    if (this.room.tick(n)) { if (s.phase + s.round !== was && ['cuenta', 'ronda'].includes(s.phase)) for (const p of this.P.values()) { p.f = null; if (s.phase === 'cuenta') { p.waves = 0; p.car = 1; p.sh = false; } this.newHot(p); } this.push(); } this.bites(n);
     if (this.moved) { this.moved = false; this.cast({ t: 'pos', p: this.pos() }); }
     for (const [id, p] of this.P) if (!p.c && n - p.gone > LIMIT.absent) { this.P.delete(id); delete s.players[id]; this.dirty = true; }
     const h = this.P.get(s.host); if (!h?.c && n - (h?.gone || 0) > LIMIT.host) this.heir();

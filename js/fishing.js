@@ -65,6 +65,7 @@ export class Fishing {
     this.window = (first ? 3.2 : 1.7 - this.sp.speed * 0.5) * (1 + st.window / 100); this.go('bite'); this.on('bite');
   }
   hook() {
+    if (this.boot) { this.boot = false; this.reason = 'boot'; this.store.addLoss(); this.go('lost'); this.on('boot'); return; }
     const st = this.store.stats(), sp = this.sp, diff = zoneById[this.env.zone].diff, { cm, kg, k } = this.sent || rollFish(sp, this.hotIn, this.rnd);
     const resist = clamp(sp.resist + k * 0.1, 0, 1);
     const f = this.fight = {

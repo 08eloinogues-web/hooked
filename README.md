@@ -14,6 +14,7 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 - Reglas compartidas por juego y servidor: `js/match.js` (salas y retos), `js/nav.js` (agua navegable), `js/lend.js` (equipo prestado de las competiciones).
 - Cliente: `js/net.js` (conexión y reconexión), `js/online.js`, `js/onlineui.js`, `js/boats.js` (personajes).
 - El progreso se guarda en el dispositivo de cada persona: el servidor comprueba que el equipo declarado existe y es posible, no que se haya comprado. El pulso de la lucha se juega en el dispositivo; el servidor exige que haya tiempo y aciertos suficientes.
+- Trastadas de la competición: reglas en `js/match.js` (`TRICKS`), turnos, descanso de la víctima y escudo en el servidor, efectos en `js/tricks.js`. Se apagan en los ajustes de la sala.
 - Las salas viven en la memoria de un solo proceso: si el servidor se reinicia, se cierran.
 - La etiqueta `hooked-server` de `index.html` indica el servidor: vacía, el mismo sitio; `wss://…/ws`, otro; `off`, sin modo en línea.
 - Con `hooked-server` en `off`, la etiqueta `hooked-web` (dirección `https://…`) hace que «Jugar con amigos» abra la web que sí tiene servidor.
@@ -25,4 +26,4 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 ## Pruebas
 
-`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`.
+`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`.

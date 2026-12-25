@@ -1,8 +1,9 @@
 // Salas con amigos: une la red, las reglas y el juego. En competición se pesca con un equipo prestado e igual para todos;
 // en la pesca libre, con el equipo propio y guardando el progreso personal.
 import { Store } from './state.js';
-import { CHALLENGES, PHRASES, newTally, isTeam, totalRank, fmt } from './match.js';
+import { CHALLENGES, TRICKS, roundRank, PHRASES, newTally, isTeam, totalRank, fmt } from './match.js';
 import { Net, cleanCode, cleanName, newId, newKey } from './net.js';
+import { Pranks } from './tricks.js';
 import { Boats } from './boats.js';
 import { lendGear, LENT_SPEED } from './lend.js';
 import { canMove, toWorld, ROW, TURN, YAW } from './nav.js';
@@ -22,7 +23,7 @@ const session = { get(k) { try { return sessionStorage.getItem(k); } catch { ret
 
 export class Online {
   constructor(app) {
-    this.app = app; this.st = null; this.status = 'off'; this.boats = new Boats(); this.says = {}; this.at = {}; this.rooms = null; this.ctl = [0, 0]; this.kc = [0, 0]; this.pc = [0, 0]; this.vel = [0, 0]; this.invite = cleanCode(new URLSearchParams(location.search).get('sala')); if (this.invite.length !== 4) this.invite = '';
+    this.app = app; this.st = null; this.status = 'off'; this.boats = new Boats(); this.pranks = new Pranks(app); this.car = 0; this.shield = false; this.says = {}; this.at = {}; this.rooms = null; this.ctl = [0, 0]; this.kc = [0, 0]; this.pc = [0, 0]; this.vel = [0, 0]; this.invite = cleanCode(new URLSearchParams(location.search).get('sala')); if (this.invite.length !== 4) this.invite = '';
     this.id = session.get('hooked.id'); this.key_ = session.get('hooked.key'); if (!/^j[a-z0-9]{8,30}$/.test(this.id || '') || !/^[a-z0-9]{20,60}$/.test(this.key_ || '')) { this.id = newId(); this.key_ = newKey(); session.set('hooked.id', this.id); session.set('hooked.key', this.key_); } setInterval(() => this.beat(), 250);
   }
   get on() { return this.status !== 'off'; } get me() { return this.st?.players[this.id]; } get isHost() { return this.st?.host === this.id; }
@@ -44,7 +45,7 @@ export class Online {
   join(name, code) { code = cleanCode(code); if (code.length !== 4) { this.err = 'El código tiene 4 letras o números después de ' + NAME + '-.'; this.app.bump(); return; } const w = this.who(name); this.net?.send({ t: 'join', ...w, code }); }
   leave() { this.net?.leave(); }
   ended(why) {
-    const a = this.app, was = !!this.st; this.net = null; this.status = 'off'; this.busy = false; this.st = null; this.ask = this.panel = false; this.endAt = null; this.boats.clear(); this.says = {}; this.at = {}; a.G.remote = null; this.pend = null; if (why) this.err = WHY[why] || WHY.perdida;
+    const a = this.app, was = !!this.st; this.net = null; this.status = 'off'; this.busy = false; this.st = null; this.ask = this.panel = this.tre = false; this.pranks.clear(); this.endAt = null; this.boats.clear(); this.says = {}; this.at = {}; a.G.remote = null; this.pend = null; if (why) this.err = WHY[why] || WHY.perdida;
     if (was) { a.G.stop(); a.world.endLeap(); a.world.aboard(false); if (a.store !== a.main) a.swap(a.main); this.zone(a.main.s.zone); a.world.hour = a.main.s.clock; a.world.setWeather('sol'); a.nextW = 70; a.studio.hide(); document.getElementById('studio').hidden = true; a.gear(); a.screen = why ? 'amigos' : 'menu'; } a.bump();
   }
   // Tras recuperar la conexión, el lance que esperaba en el servidor ya no existe.
@@ -70,7 +71,7 @@ export class Online {
       a.world.hour = F.hour; a.world.setWeather(F.weather); a.world.aboard(true); if (this.at[this.id]) this.warp(this.at[this.id]); a.gear(); a.screen = 'pesca'; a.syncEnv(); if (a.G.state === 'idle') { a.G.start(); a.audio.play('level'); } return;
     }
     a.world.aboard(false); if (a.store === a.main) { a.swap(new MatchStore(a.main)); a.store.onCatch = c => this.caught(c); a.studio.hide(); document.getElementById('studio').hidden = true; a.gear(); }
-    const r = this.round, rk = `${s.match}.${s.round}`; if (rk !== this.roundKey) { this.roundKey = rk; this.waves = 0; this.pull = 0; }
+    const r = this.round, rk = `${s.match}.${s.round}`; if (rk !== this.roundKey) { this.roundKey = rk; this.waves = 0; this.pull = 0; this.tre = false; this.pranks.clear(); }
     if (['cuenta', 'ronda', 'gracia'].includes(s.phase)) { if (a.world.zone !== r.zone || this.loading) { this.zone(r.zone); if (s.phase !== 'cuenta') return; } if (a.store.s.zone !== r.zone || a.store.s.clock !== r.hour) { a.store.s.zone = r.zone; a.store.s.clock = a.world.hour = r.hour; } a.world.setWeather(r.weather); }
     if (s.phase === 'cuenta') { a.G.stop(); this.pend = null; a.world.endLeap(); this.closeCatch(); a.screen = 'cuenta'; }
     else if (s.phase === 'ronda') { if (fresh || a.screen !== 'pesca') { if (fresh) a.audio.play('level'); this.closeCatch(); a.screen = 'pesca'; if (a.G.state === 'idle') a.G.start(); } }
@@ -82,13 +83,24 @@ export class Online {
   reward() { const s = this.st, k = s.code + s.match; if (this.rewarded === k) return; this.rewarded = k; this.prize = 100 + this.me.pts * 40; this.app.main.give(this.prize, 0); this.app.main.commit(); }
   caught(c) { if (c.clean && this.st.cfg.olas && this.st.cfg.mode === 'comp') this.waves = Math.min(2, this.waves + 1); }
   wave() { if (!this.waves || this.st?.phase !== 'ronda' || Date.now() - (this.wavedAt || 0) < 4200) return; this.waves--; this.wavedAt = Date.now(); this.net.send({ t: 'ola' }); this.app.audio.play('leap'); this.app.bump(); }
+  get canPrank() { const s = this.st; return s?.phase === 'ronda' && s.cfg.tretas && s.cfg.mode === 'comp'; }
+  // Rivales de mejor a peor en la ronda; el primero es la víctima por defecto.
+  get rivals() { return !this.round ? [] : roundRank(this.st).map(r => r.p).filter(p => p.id !== this.id && p.on); }
+  get victim() { const R = this.rivals; return R.find(p => p.id === this.vic) || R[0]; }
+  prank(k, to) { const T = TRICKS[k]; if (!T || !this.canPrank || this.car < T.cost || T.self && this.shield || !T.self && !to) { this.app.audio.play('deny'); return; } this.net.send({ t: 'tre', k, to }); this.tre = false; this.app.audio.play(T.self ? 'buy' : 'leap'); this.app.bump(); }
+  pranked(m, name) {
+    const a = this.app, T = TRICKS[m.k], who = m.back ? m.from : m.to; if (!T) return; this.say(who, `¡${T.name}!`);
+    if (who === this.id) { this.pranks.hit(m.k); a.store.toast(m.back ? `¡${name(m.to)} tenía escudo! ${T.name} vuelve a ti` : `${name(m.from)} te lanza: ${T.name}`, 'bad'); }
+    else if (m.back) a.store.toast(m.to === this.id ? `Tu escudo devuelve ${T.name} a ${name(m.from)}` : `El escudo de ${name(m.to)} devuelve ${T.name} a ${name(m.from)}`, m.to === this.id ? 'good' : '');
+    else a.store.toast(m.from === this.id ? `${T.name} para ${name(m.to)}` : `${name(m.from)} lanza ${T.name} a ${name(m.to)}`, m.from === this.id ? 'good' : ''); a.bump();
+  }
   react(i) { if (Date.now() - (this.reAt || 0) < 900) return; this.reAt = Date.now(); this.net.send({ t: 're', i }); }
   say(id, text) { this.says[id] = { text, until: Date.now() + 3200 }; }
 
   // --- avisos del juego hacia el servidor
   game(e, d) {
     if (!this.on || !this.app.G.remote) return; const G = this.app.G, n = this.net;
-    if (e === 'cast') { this.pend = null; n.send({ t: 'cast', x: +G.target.x.toFixed(3), z: +G.target.z.toFixed(3) }); } else if (e === 'early') n.send({ t: 'early' }); else if (e === 'retrieve') n.send({ t: 'reel' }); else if (e === 'hook') n.send({ t: 'hook' }); else if (e === 'hit') n.send({ t: 'hit', p: d.perfect }); else if (e === 'miss') n.send({ t: 'miss' }); else if (e === 'snap') n.send({ t: 'lost', snap: true }); else if (e === 'escape') n.send({ t: 'lost' }); else if (e === 'state' && d === 'landing') n.send({ t: 'land' });
+    if (e === 'cast') { this.pend = null; n.send({ t: 'cast', x: +G.target.x.toFixed(3), z: +G.target.z.toFixed(3) }); } else if (e === 'early') n.send({ t: 'early' }); else if (e === 'retrieve') n.send({ t: 'reel' }); else if (e === 'hook') n.send({ t: 'hook' }); else if (e === 'hit') n.send({ t: 'hit', p: d.perfect }); else if (e === 'miss') n.send({ t: 'miss' }); else if (e === 'snap') n.send({ t: 'lost', snap: true }); else if (e === 'escape' || e === 'boot') n.send({ t: 'lost' }); else if (e === 'state' && d === 'landing') n.send({ t: 'land' });
   }
   msg(m) {
     const a = this.app, G = a.G; if (m.t === 'st') { this.state(m.s, m.pos); return; } if (m.t === 'list') { this.rooms = m.rooms; a.bump(); return; } if (m.t === 'error') { this.busy = false; this.err = WHY[m.why] || WHY.servidor; a.bump(); return; }
@@ -103,6 +115,8 @@ export class Online {
       case 'act': if (m.id !== this.id) this.boats.act(m.id, m.a, m); break;
       case 'got': { const sp = speciesById[m.sp]; if (!sp) break; const big = sp.rarity >= 3; if (m.id !== this.id) { this.boats.caught(m.id, { id: sp.id, cm: m.cm }); this.say(m.id, sp.name); if (big || m.rec) a.store.toast(`${name(m.id)} ha pescado: ${sp.name}, ${fmt('gordo', m.kg)}${big ? ` (${RARITY[sp.rarity].name})` : ''}${m.rec && this.free ? '. Récord del grupo' : ''}`, 'info'); if (big) a.audio.play('leap'); } else if (m.rec && this.free?.total > 1) setTimeout(() => a.store.toast('Récord del grupo: llevas el pez más grande', 'good'), 2400); a.bump(); break; }
       case 're': if (PHRASES[m.i]) { this.say(m.id, PHRASES[m.i]); a.bump(); } break;
+      case 'car': this.car = m.n; this.shield = m.sh; if (m.busy) a.store.toast('Acaba de sufrir otra. Espera unos segundos', 'bad'); a.bump(); break;
+      case 'tre': this.pranked(m, name); break;
       case 'ola': if (m.to === this.id) { this.pull = 1; a.store.toast(`${name(m.from)} te manda una ola`, 'bad'); a.audio.play('surge'); } else a.store.toast(m.from === this.id ? `Tu ola va hacia ${name(m.to)}` : `${name(m.from)} manda una ola a ${name(m.to)}`); break;
     }
   }
@@ -122,6 +136,7 @@ export class Online {
     if (!this.playing) return; const a = this.app, G = a.G, F = this.free; this.serve(); if (F) { a.world.hour = (a.world.hour + dt * 24 / 840) % 24; }
     // La ola provoca un tirón extra en la lucha en curso o en la siguiente.
     if (this.pull && G.state === 'fight' && G.t > .7 && !(G.fight.surge > 0)) { this.pull = 0; G.fight.surge = 1.9; a.event('surge'); }
+    if (this.canPrank) this.pranks.frame();
     if (this.st.phase === 'ronda' && G.state === 'result' && G.t > 2.6) a.keep(false); if (!a.wipe) { const at = F ? id => this.at[id] : null; this.boats.set(a.world, Object.values(this.st.players).filter(p => p.id !== this.id && p.on).sort((x, y) => x.ord - y.ord), this.AV, at); this.boats.update(t, dt, at); }
   }
   beat() { if (this.status === 'conectado' && this.app.screen === 'amigos' && Date.now() - (this.lsAt || 0) > 3000) { this.lsAt = Date.now(); this.refresh(); } if (!this.on || !this.st) return; const n = Date.now(); for (const k in this.says) if (this.says[k].until < n) delete this.says[k]; if (['cuenta', 'ronda', 'tabla'].includes(this.st.phase)) { const l = Math.ceil(this.left()); if (l !== this.lastL) { this.lastL = l; if (l > 0 && l <= (this.st.phase === 'cuenta' ? 3 : this.st.phase === 'ronda' ? 10 : 0)) this.app.audio.play('nibble'); } } this.app.bump(); }

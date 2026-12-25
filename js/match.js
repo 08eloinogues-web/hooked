@@ -40,8 +40,15 @@ export function cleanTally(t) {
   o.sp = Array.isArray(t.sp) ? [...new Set(t.sp.filter(x => typeof x === 'string' && Object.hasOwn(speciesById, x)))] : []; if (t.last && Object.hasOwn(speciesById, t.last.id)) o.last = { id: t.last.id, kg: num(t.last.kg, 12000), k: Math.floor(num(t.last.k, 200)) }; return o;
 }
 export const cleanRoom = (s, name) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g, '').trim().slice(0, 24) || `Sala de ${name}`;
-export const defaultCfg = () => ({ mode: 'libre', rounds: 3, mins: 3, zone: 'sorpresa', olas: true, goal: 'variado' });
-export function cleanCfg(c, b = defaultCfg()) { const pick = (k, l) => l.includes(c?.[k]) ? c[k] : b[k]; return { mode: pick('mode', ['libre', 'comp', 'equipo']), rounds: pick('rounds', [1, 3, 5]), mins: pick('mins', [2, 3, 5]), zone: pick('zone', ['sorpresa', ...ZONES.map(z => z.id)]), olas: typeof c?.olas === 'boolean' ? c.olas : b.olas, goal: pick('goal', GOALS.map(g => g[0])) }; }
+// Trastadas de la competición: cada captura da una carga (hasta TRICK_MAX) y se elige a quién lanzarla.
+export const TRICK_MAX = 3, TRICK_REST = 5000, TRICKS = {
+  tinta: { name: 'Tinta de pulpo', text: 'Le mancha la pantalla', cost: 1, timed: true }, gaviota: { name: 'Gaviota ladrona', text: 'Le roba el cebo', cost: 1 },
+  cangrejo: { name: 'Cangrejo', text: 'Le encoge la zona verde', cost: 1 }, cafe: { name: 'Café para el pez', text: 'Su pez va más rápido', cost: 1 },
+  marejada: { name: 'Marejada', text: 'Le mueve la zona verde', cost: 1, timed: true }, bota: { name: 'Bota vieja', text: 'Pescará una bota', cost: 2 },
+  escudo: { name: 'Escudo', text: 'Devuelve la próxima que te lancen', cost: 1, self: true },
+};
+export const defaultCfg = () => ({ mode: 'libre', rounds: 3, mins: 3, zone: 'sorpresa', olas: true, tretas: true, goal: 'variado' });
+export function cleanCfg(c, b = defaultCfg()) { const pick = (k, l) => l.includes(c?.[k]) ? c[k] : b[k]; return { mode: pick('mode', ['libre', 'comp', 'equipo']), rounds: pick('rounds', [1, 3, 5]), mins: pick('mins', [2, 3, 5]), zone: pick('zone', ['sorpresa', ...ZONES.map(z => z.id)]), olas: typeof c?.olas === 'boolean' ? c.olas : b.olas, tretas: typeof c?.tretas === 'boolean' ? c.tretas : b.tretas, goal: pick('goal', GOALS.map(g => g[0])) }; }
 
 export function makePlan(cfg, rnd = Math.random) {
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

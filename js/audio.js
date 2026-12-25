@@ -36,6 +36,7 @@ export class Audio2 {
       case 'tug': { const n = 3 + Math.round(x * 13); for (let i = 0; i < n; i++) this.tone(1250 + x * 500 + i * 14, t + i * .02, .014, { g: .02 + x * .03, type: 'square' }); if (x > .35) this.tone(118 - x * 40, t, .16 + x * .14, { g: x * .26, to: 42 }); break; }
       case 'boom': this.tone(64, t, .75, { g: .34, to: 27, rv: .5 }); this.hiss(t, .9, 1500, 190, .45, .5, 'lowpass'); break;
       case 'red': for (let i = 0; i < 5; i++) this.tone(300 + i * 34, t + i * .05, .07, { g: .05, type: 'sawtooth', to: 260 + i * 34 }); break;
+      case 'gull': for (let i = 0; i < 3; i++) { this.tone(1500 - i * 90, t + i * .2, .19, { g: .07, type: 'sawtooth', to: 820 - i * 60, rv: .4 }); } break;
       case 'surge': this.hiss(t, .8, 1800, 380, .4, .5, 'lowpass'); for (let i = 0; i < 22; i++) this.tone(1500, t + i * .035, .018, { g: .035, type: 'square' }); break;
       case 'snap': this.hiss(t, .1, 5000, 1500, .7, .8, 'highpass', .001); this.tone(900, t, .3, { g: .2, type: 'sawtooth', to: 90 }); [62, 58, 53].forEach((m, i) => this.tone(N(m), t + .3 + i * .17, .5, { g: .09, type: 'triangle', rv: .5 })); break;
       case 'escape': [65, 61, 58].forEach((m, i) => this.tone(N(m), t + i * .15, .45, { g: .09, type: 'triangle', rv: .5 })); break; case 'leap': this.hiss(t, 1.1, 3200, 300, .65, .5, 'lowpass'); this.hiss(t, .7, 300, 1800, .2, 1.4); break;
