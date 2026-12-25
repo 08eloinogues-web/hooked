@@ -26,6 +26,10 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 `js/state.js` guarda en `localStorage` y `js/save.js` mantiene copias de respaldo: IndexedDB, una cookie del propio servidor (`/partida`; el servidor no guarda nada) y, publicado en claude.ai, los datos privados de cada cuenta. Al abrir se usa la partida más avanzada. «Guardar copia» crea un enlace `#partida=…` con todo el progreso; la parte tras `#` no se envía al servidor. Una copia que no se ha podido leer nunca se sobrescribe.
 
+## Paisajes y agua
+
+`js/nature.js` genera la textura de detalle, rocas, hielo, árboles, exterior de las cabañas y embarcadero; `js/scenery.js` los coloca en cada zona y `js/sky.js` pinta cielo y agua (reflejos, fondo, espuma y lluvia). Las alturas del terreno (`HEIGHT`) no deben cambiar: la navegación y el servidor dependen de ellas. Las imágenes `img/*.webp` son capturas del propio juego.
+
 ## Pruebas
 
 `npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/home.cjs <ancho> <alto> <dir> <ropa|casa|peces>` (personalizar, cabaña y variantes), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`. `feel.cjs camara` va en 390×844 o 1280×720. Para mirar piezas sueltas: `test/room.html#salon;{"ca_s":2}` y `test/gear.html#rod`.
