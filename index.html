@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- Servidor de salas: vacío = el mismo sitio; wss://… = otro; off = sin modo en línea. -->
+<meta name="hooked-server" content="">
+<title>HOOKED.</title>
+<meta name="claude:search" content="HOOKED., un videojuego de pesca arcade en 3D para el navegador. Se lanza la caña, se espera la picada y se captura el pez pulsando cuando una línea móvil cruza la zona verde. Incluye 22 especies, cuatro zonas (lago, río, costa y abismo), equipo mejorable, misiones, logros y colección. Fishing game, one more cast.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#050d18">
+<link rel="preload" href="fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="world"></canvas>
+<canvas id="studio" hidden></canvas>
+<div id="ui"><div class="boot"><h1 class="logo">HOOKED.</h1><p>Preparando el lago…</p></div></div>
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

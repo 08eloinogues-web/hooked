@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset=utf8><body style="margin:0;background:#000"><canvas id=c style="display:block"></canvas><script type="module">
+import {World} from '../js/world.js';import {Fishing} from '../js/fishing.js';import {Store} from '../js/state.js';
+const [zone,hour,view,wea]=location.hash.slice(1).split(',');const w=new World(c,2);w.resize(innerWidth,innerHeight,1);w.hour=+hour;w.setGear('ribera','roble','nailon');if(wea){w.setWeather(wea);w.wet=w.wetT;w.fogw=w.fogT}
+const G=new Fishing(new Store(localStorage));G.on=(e,d)=>{if(e!=='state')w.event(e,G,d)};await w.load(zone);
+if(view!=='menu'){G.start();const run=n=>{for(let i=0;i<n*30;i++){G.update(1/30);w.update(1/30,G)}};run(2);if(view!=='aim'){G.press();run(view==='cast'?.95:3);}if(view==='fight'||view==='leap'){while(G.state!=='bite'){G.update(1/30);w.update(1/30,G)}G.press();run(1.5);}if(view==='leap'){while(G.state==='fight'){G.fight.zoneC=G.fight.pos;G.press();run(.2)}run(1.05)}}else for(let i=0;i<60;i++)w.update(1/30,G);
+w.render();document.title='done';</script>

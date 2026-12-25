@@ -1,0 +1,15 @@
+import assert from 'node:assert'; import { Store, sanitize } from '../js/state.js'; import { Fishing } from '../js/fishing.js'; import { SPECIES, GEAR, ZONES, currentEvent, gearById } from '../js/data.js';
+const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
+const real = globalThis.setTimeout; globalThis.setTimeout = () => 0;
+// jugador simulado: pulsa en la zona con error humano
+function play(st, zone, skill, max = 1) { const g = new Fishing(st); g.env = { zone, when: 'dia', weather: 'sol' }; g.start(); let time = 0, casts = 0, react = 0; const dt = 1 / 60; let res = null;
+  while (casts < max || g.state !== 'aim') { if (g.state === 'aim') { g.press(); casts++; } g.update(dt); time += dt;
+    if (g.state === 'bite' && g.t > 0.45) g.press(); if (g.state === 'fight') { const f = g.fight; react -= dt; const err = (Math.random() - .5) * skill * f.speed; if (react <= 0 && Math.abs(f.pos + err - f.zoneC) < f.zoneW * .3) { g.press(); react = .45; } }
+    if (g.state === 'result' || g.state === 'lost') { res = g.state; if (g.state === 'lost') g.t = 1; g.start(); } if (time > 1e5) throw 'loop'; } return { time, res }; }
+{ const d = mem(), st = new Store(d); const c0 = st.s.coins; const r = play(st, 'lago', 0); assert.equal(r.res, 'result'); assert(st.s.coins > c0); assert.equal(Object.keys(st.s.fish).length, 1); assert.equal(st.s.fish.perca.n, 1);
+  const again = new Store(d); assert.deepEqual(again.s, JSON.parse(JSON.stringify(st.s))); const st2 = new Store(mem()); assert(st2.import(st.export())); assert.deepEqual(st2.s.fish, st.s.fish); assert(!st2.import('x')); }
+{ const st = new Store(mem()), g = new Fishing(st); st.s.tutorial = true; g.start(); g.press(); while (g.state !== 'bite') g.update(.02); while (g.state === 'bite') g.update(.02); assert.equal(g.reason, 'late');
+  g.t = 1; g.press(); g.press(); while (g.state !== 'bite') g.update(.02); g.press(); while (g.state === 'fight') { g.fight.zoneC = g.fight.pos > .5 ? .1 : .9; g.fight.lock = 0; g.press(); g.update(.001); } assert.equal(g.reason, 'snap'); }
+{ const st = new Store(mem()); st.s.coins = 1e6; st.s.gems = 1e3; st.s.tutorial = true; const mk = () => { const g = new Fishing(st, () => .5); g.sp = SPECIES.find(s => s.id === 'atun'); g.env = { zone: 'costa' }; g.hook(); return g.fight; }; const a = mk(), r0 = st.stats().range; for (const x of ['amatista', 'eclipse', 'titanio', 'boya']) { assert(st.buy(x)); for (let i = 0; i < 4; i++) assert(st.upgrade(x)); assert(!st.upgrade(x)); } const b = mk(); assert(b.need < a.need && b.speed < a.speed && b.max > a.max && b.zoneW > a.zoneW && st.stats().range > r0); console.log('mejoras', a.need, '→', b.need, a.speed.toFixed(2), '→', b.speed.toFixed(2), a.max, '→', b.max); }
+assert(sanitize({ level: 'x', gear: { nope: 3 }, equip: { rod: 'zzz' }, fish: { a: 1 } }).level === 1); sanitize('garbage'); console.log('evento', currentEvent().name, new Date(currentEvent().ends).toString());
+console.log('OK');

@@ -1,0 +1,16 @@
+{
+  "name": "hooked",
+  "version": "2.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node test/logic.mjs && node test/progression.mjs 0.15 && node test/line.mjs && node test/match.mjs && node test/server.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

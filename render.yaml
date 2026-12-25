@@ -1,0 +1,14 @@
+# Alojamiento en Render: un solo servicio entrega el juego y dirige las salas.
+services:
+  - type: web
+    name: hooked
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.mjs
+    healthCheckPath: /salud
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY
+        value: "1"
