@@ -16,6 +16,7 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 - El progreso se guarda en el dispositivo de cada persona: el servidor comprueba que el equipo declarado existe y es posible, no que se haya comprado. El pulso de la lucha se juega en el dispositivo; el servidor exige que haya tiempo y aciertos suficientes.
 - Las salas viven en la memoria de un solo proceso: si el servidor se reinicia, se cierran.
 - La etiqueta `hooked-server` de `index.html` indica el servidor: vacía, el mismo sitio; `wss://…/ws`, otro; `off`, sin modo en línea.
+- Con `hooked-server` en `off`, la etiqueta `hooked-web` (dirección `https://…`) hace que «Jugar con amigos» abra la web que sí tiene servidor.
 - **Alojarlo:** cualquier sitio con Node 20 o superior y WebSocket. En Render, con la configuración de `render.yaml`: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/08eloinogues-web/hooked)
 
 ## Pruebas

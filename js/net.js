@@ -5,6 +5,8 @@ const V = 2, SILENCE = 9000, GIVE_UP = 90000, rand = n => [...crypto.getRandomVa
 export const newId = () => 'j' + rand(3), newKey = () => rand(8).slice(0, 56);
 // Dirección del servidor: por defecto, el mismo sitio que sirve el juego.
 export const serverUrl = () => { const u = document.querySelector('meta[name="hooked-server"]')?.content; if (u) return u === 'off' ? null : u; return location.protocol.startsWith('http') ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : null; };
+// Copias sin servidor propio: dirección de la web donde sí se puede jugar en línea (etiqueta hooked-web).
+export const webUrl = () => { const u = document.querySelector('meta[name="hooked-web"]')?.content; return u?.startsWith('https://') ? u : null; };
 
 export class Net {
   // cb: msg(m) · status(s) · end(motivo). hello(): datos frescos para identificarse y volver a entrar.

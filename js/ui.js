@@ -3,7 +3,7 @@ import htm from '../vendor/htm.module.js';
 import { NAME, lacks, opensWith, TENSION, tensionState, riskOf, repairCost, pullOf, RARITY, ZONES, SPECIES, speciesById, zoneById, GEAR, gearById, SLOTS, STAT, MAX_LV, itemStats, upgradeCost, xpNeed, titleFor, DAILY, ACHIEVEMENTS, currentEvent, PATTERNS, WHEN, WEATHER } from './data.js';
 import { ICON } from './icons.js';
 import { makeScreens } from './onlineui.js';
-import { serverUrl } from './net.js';
+import { serverUrl, webUrl } from './net.js';
 
 const { createElement, useState, useEffect, useRef, useSyncExternalStore } = window.React, html = htm.bind(createElement);
 const I = ({ n }) => html`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICON[n]} /></svg>`;
@@ -27,7 +27,7 @@ function Menu({ app, s }) {
   const ev = currentEvent(), n = app.store.claimable(), nw = Object.values(s.fish).filter(x => !x.seen).length, z = zoneById[s.zone];
   const it = (id, ic, t, d) => html`<button onClick=${() => app.go(id)}><${I} n=${ic}/>${t}${d ? html`<span class="dot">${d}</span>` : null}</button>`;
   return html`<div class="menu"><div class="top"><button class="who" onClick=${() => app.go('perfil')} aria-label="Perfil"><${Avatar} i=${s.avatar}/><span><b>${s.name}<small>Nv. ${s.level}</small></b><${Bar} v=${s.xp / xpNeed(s.level)}/></span></button><${Wallet} s=${s}/><button class="ic" aria-label="Ajustes" onClick=${() => app.go('ajustes')}><${I} n="gear"/></button></div>
-  <div class="side"><${Logo}/><nav><button class="go" onClick=${() => app.fish()}><${I} n="hook"/>Pescar</button>${serverUrl() ? it('amigos', 'users', 'Jugar con amigos') : null}${it('coleccion', 'fish', 'Colección', nw)}${it('equipo', 'rod', 'Equipo')}${it('misiones', 'list', 'Misiones', n)}${it('eventos', 'star', 'Eventos', s.event.n >= ev.goal && !s.event.claimed ? 1 : 0)}${it('mapa', 'map', 'Mapa')}</nav></div>
+  <div class="side"><${Logo}/><nav><button class="go" onClick=${() => app.fish()}><${I} n="hook"/>Pescar</button>${serverUrl() ? it('amigos', 'users', 'Jugar con amigos') : webUrl() ? html`<a href=${webUrl()} target="_blank" rel="noopener"><${I} n="users"/>Jugar con amigos</a>` : null}${it('coleccion', 'fish', 'Colección', nw)}${it('equipo', 'rod', 'Equipo')}${it('misiones', 'list', 'Misiones', n)}${it('eventos', 'star', 'Eventos', s.event.n >= ev.goal && !s.event.claimed ? 1 : 0)}${it('mapa', 'map', 'Mapa')}</nav></div>
   <button class="evt" onClick=${() => app.go('eventos')}><b>${ev.name}</b><br/><small>Pez exclusivo · termina en ${left(ev.ends - Date.now())}</small></button>
   <button class="place" onClick=${() => app.go('mapa')}><span><b>${z.name}</b><small>${found(s, z.id)}/${inZone(z.id)} especies</small></span><${I} n="next"/></button></div>`;
 }
