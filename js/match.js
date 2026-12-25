@@ -9,7 +9,7 @@ export const fishPoints = c => { const p = speciesById[c.id], k = (c.cm - p.cm[0
 
 // Lo que cada jugador acumula en una ronda.
 export const newTally = () => ({ n: 0, pts: 0, best: 0, perf: 0, limp: 0, sp: [], obj: 0, kg: 0, cm: 0, top: 0, last: null });
-export function addCatch(t, c, target) { t.n++; t.pts += fishPoints(c); t.best = Math.max(t.best, c.kg); t.cm = Math.max(t.cm, c.cm || 0); t.kg = +(t.kg + c.kg).toFixed(2); t.top = Math.max(t.top, speciesById[c.id].rarity); if (c.clean) t.limp++; if (!t.sp.includes(c.id)) t.sp.push(c.id); t.obj += c.id === target ? 100 : 10; t.last = { id: c.id, kg: c.kg, k: t.n }; return t; }
+export function addCatch(t, c, target) { t.n++; t.pts += fishPoints(c); t.best = Math.max(t.best, c.kg); t.cm = Math.max(t.cm, c.cm || 0); t.kg = +(t.kg + c.kg).toFixed(2); t.top = Math.max(t.top, speciesById[c.id].rarity); if (c.clean) t.limp++; if (!t.sp.includes(c.id)) t.sp.push(c.id); t.obj += c.id === target ? 100 : 10; t.last = { id: c.id, kg: c.kg, k: t.n, ...(c.v ? { v: c.v } : {}) }; return t; }
 
 // team: el grupo suma junto hasta una meta. rate: meta por jugador y minuto.
 export const CHALLENGES = {
@@ -75,9 +75,9 @@ export class Room {
   }
   snap(now) { return { ...this.s, rem: this.end == null ? null : Math.max(0, (this.end - now) / 1000) }; }
   online() { return Object.values(this.s.players).filter(p => p.on); }
-  join(id, name, av) {
+  join(id, name, av, look = '') {
     const P = this.s.players, old = Object.hasOwn(P, id) ? P[id] : null; if (!old && Object.keys(P).length >= this.s.max) return false;
-    if (old) Object.assign(old, { on: true, name: cleanName(name), av }); else P[id] = { id, name: cleanName(name), av, ord: this.s.ord++, on: true, pts: 0, cur: newTally() }; return true;
+    if (old) Object.assign(old, { on: true, name: cleanName(name), av, look }); else P[id] = { id, name: cleanName(name), av, look, ord: this.s.ord++, on: true, pts: 0, cur: newTally() }; return true;
   }
   leave(id, forever) { const P = this.s.players; if (!Object.hasOwn(P, id)) return; if (forever && ['sala', 'libre'].includes(this.s.phase)) delete P[id]; else P[id].on = false; }
   setCfg(c) { const s = this.s; if (s.phase !== 'sala') return; s.cfg = cleanCfg(c, s.cfg); if (SIZES.includes(c?.max)) s.max = c.max; s.max = Math.max(s.max, SIZES.find(n => n >= Object.keys(s.players).length)); if (s.cfg.mode === 'libre' && s.max > FREE_MAX) { if (Object.keys(s.players).length > FREE_MAX) s.cfg.mode = 'comp'; else s.max = FREE_MAX; } }
@@ -88,7 +88,7 @@ export class Room {
   // Captura ya validada por el servidor.
   caught(id, c) {
     const s = this.s, p = s.players[id]; if (!p || !['ronda', 'gracia', 'libre'].includes(s.phase)) return null; const F = s.phase === 'libre' && s.free; addCatch(p.cur, c, F ? null : s.plan[s.round].target); if (!F) return { rec: false };
-    const e = { k: ++F.k, p: id, name: p.name, id: c.id, kg: c.kg, cm: c.cm }, rec = !F.best || c.kg > F.best.kg; F.list = [e, ...F.list].slice(0, 40); F.total++; F.kg = +(F.kg + c.kg).toFixed(2); if (!F.sp.includes(c.id)) F.sp.push(c.id); if (rec) F.best = e; return { rec };
+    const e = { k: ++F.k, p: id, name: p.name, id: c.id, ...(c.v ? { v: c.v } : {}), kg: c.kg, cm: c.cm }, rec = !F.best || c.kg > F.best.kg; F.list = [e, ...F.list].slice(0, 40); F.total++; F.kg = +(F.kg + c.kg).toFixed(2); if (!F.sp.includes(c.id)) F.sp.push(c.id); if (rec) F.best = e; return { rec };
   }
   start(now, rnd = Math.random) {
     const s = this.s; if (!['sala', 'fin'].includes(s.phase) || this.online().length < (s.cfg.mode === 'libre' ? 1 : 2)) return false;

@@ -7,6 +7,8 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 - **Licencias:** three.js, React, htm y ws (MIT/Apache-2.0); Montserrat (SIL OFL).
 - **Nombre del juego:** constante `NAME` de `js/data.js` y etiqueta `<title>` de `index.html`. El guardado y las invitaciones antiguas siguen valiendo.
 - **Peces y equipo:** `needs` en `js/data.js` marca la caña, el sedal o el señuelo mínimos para que pique una especie.
+- **Personalización y cabaña:** catálogo y precios en `js/style.js` (solo estética), modelos en `js/looks.js` y `js/house.js`, pantallas en `js/homeui.js`.
+- **Ejemplares extraordinarios:** gigantes, albinos, cromáticos y con aura mítica en `js/variants.js`; en línea los sortea el servidor.
 
 ## En línea
 
@@ -26,4 +28,4 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 ## Pruebas
 
-`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`.
+`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/home.cjs <ancho> <alto> <dir> <ropa|casa|peces>` (personalizar, cabaña y variantes), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`.

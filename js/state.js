@@ -1,11 +1,13 @@
 // Estado persistente: progreso, economía, misiones y guardado local.
+import { VARIANTS, splitFish, fishKey } from './variants.js';
+import { partOf, owns, cleanOwn, cleanStyle, legalStyle, cleanHouse } from './style.js';
 import { repairCost, WEAR_LOSS, RARITY, SPECIES, ZONES, GEAR, gearById, speciesById, itemStats, upgradeCost, xpNeed, DAILY, ACHIEVEMENTS, MAX_LV, currentEvent } from './data.js';
 
 const KEY = 'hooked.save.v1';
 const fresh = () => ({
   v: 1, name: 'Pescador', avatar: 0, level: 1, xp: 0, coins: 120, gems: 5, zone: 'lago', zones: ['lago'],
   gear: { ribera: 1, roble: 1, nailon: 1, lombriz: 1 }, equip: { rod: 'ribera', reel: 'roble', line: 'nailon', lure: 'lombriz', acc: null },
-  fish: {}, wear: {}, daily: null, claimed: [], event: { key: '', n: 0, claimed: false }, tutorial: false, clock: 18.35, since: Date.now(), epoch: 0, at: 0,
+  fish: {}, vars: {}, style: {}, own: [], casa: { tro: Array(6).fill(null), fot: Array(3).fill(null), aq: [] }, wear: {}, daily: null, claimed: [], event: { key: '', n: 0, claimed: false }, tutorial: false, clock: 18.35, since: Date.now(), epoch: 0, at: 0,
   stats: { casts: 0, caught: 0, lost: 0, perfect: 0, hits: 0, misses: 0, streak: 0, bestStreak: 0, maxKg: 0, totalKg: 0, earned: 0, epic: 0, legend: 0, myth: 0, upgrades: 0, seconds: 0, byZone: {}, byRarity: [0, 0, 0, 0, 0, 0] },
   settings: { look: 1, music: 0.6, sfx: 0.8, quality: 'auto', shake: true, vibrate: true, cycle: true },
 });
@@ -18,6 +20,8 @@ export function sanitize(raw) {
   const base = fresh(); if (!isObj(raw)) return base;
   const s = merge(base, raw);
   s.fish = {}; for (const k in raw.fish || {}) { const f = raw.fish[k]; if (speciesById[k] && f && f.n > 0) s.fish[k] = { n: +f.n, kg: +f.kg || 0, cm: +f.cm || 0, zone: String(f.zone || 'lago'), first: +f.first || Date.now(), seen: !!f.seen }; }
+  s.vars = {}; for (const k in isObj(raw.vars) ? raw.vars : {}) { const f = raw.vars[k], [b, v] = splitFish(k); if (v && k === fishKey(b, v) && s.fish[b] && f && f.n > 0) s.vars[k] = { n: +f.n, kg: +f.kg || 0, cm: +f.cm || 0 }; }
+  s.own = cleanOwn(raw.own); s.style = legalStyle({ own: s.own, style: raw.style }); s.casa = cleanHouse(raw.casa, s);
   const g = { ...fresh().gear }; for (const k in raw.gear || {}) if (gearById[k]) g[k] = Math.max(1, Math.min(MAX_LV, raw.gear[k] | 0)); s.gear = g;
   for (const slot in s.equip) { const e = gearById[s.equip[slot]]; if (!e || e.slot !== slot || !g[e.id]) s.equip[slot] = fresh().equip[slot]; }
   s.wear = {}; for (const k in isObj(raw.wear) ? raw.wear : {}) if (g[k] && gearById[k]?.slot === 'line') s.wear[k] = Math.max(0, Math.min(1, +raw.wear[k] || 0));
@@ -66,26 +70,31 @@ export class Store {
   buy(id) { const g = gearById[id], s = this.s; if (!g || s.gear[id] || s.coins < g.price || s.gems < g.gems) return false; s.coins -= g.price; s.gems -= g.gems; s.gear[id] = 1; s.equip[g.slot] = id; this.commit(); return true; }
   equipItem(id) { const g = gearById[id]; if (!g || !this.s.gear[id]) return false; this.s.equip[g.slot] = g.slot === 'acc' && this.s.equip.acc === id ? null : id; this.commit(); return true; }
   upgrade(id) { const g = gearById[id], s = this.s, lv = s.gear[id]; if (!lv || lv >= MAX_LV) return false; const c = upgradeCost(g, lv); if (s.coins < c) return false; s.coins -= c; s.gear[id]++; s.stats.upgrades++; this.commit(); return true; }
+  // Personalización: comprar, ponerse o elegir color.
+  dress(k, i) { const s = this.s, p = partOf[k]; if (p?.opts && !owns(s, k, i)) return false; const st = cleanStyle({ ...s.style, [k]: i }); if (i && st[k] !== i) return false; s.style = st; s.casa = cleanHouse(s.casa, s); this.commit(); return true; }
+  buyPart(k, i) { const s = this.s, o = partOf[k]?.opts?.[i]; if (!o || owns(s, k, i) || s.coins < o.coins || s.gems < o.gems) return false; s.coins -= o.coins; s.gems -= o.gems; s.own.push(`${k}.${i}`); return this.dress(k, i); }
+  house(list, i, id) { const c = structuredClone(this.s.casa); if (list === 'aq') c.aq = c.aq.includes(id) ? c.aq.filter(x => x !== id) : [...c.aq, id]; else { if (id) c[list] = c[list].map(x => x === id ? null : x); c[list][i] = id; } this.s.casa = cleanHouse(c, this.s); this.commit(); }
   unlockZone(id) { const z = ZONES.find(x => x.id === id), s = this.s; if (!z || s.zones.includes(id) || s.level < z.level || s.coins < z.cost) return false; s.coins -= z.cost; s.zones.push(id); this.commit(); return true; }
 
   // Registra una captura terminada y devuelve las recompensas aplicadas.
   addCatch(c) {
     const s = this.s, sp = speciesById[c.id], r = RARITY[sp.rarity], st = this.stats(), ev = currentEvent(), prev = s.fish[c.id];
-    const size = (c.cm - sp.cm[0]) / (sp.cm[1] - sp.cm[0]);
-    const twin = Math.random() * 100 < st.twin ? 2 : 1, gem = Math.random() * 100 < st.gem ? 1 + Math.floor(sp.rarity / 2) : 0;
-    const coins = twin * Math.round(r.coins * (0.75 + size * 0.7) * (1 + st.coins / 100) * ev.coins * (c.clean ? 1.2 : 1));
-    const xp = twin * Math.round(r.xp * (1 + st.xp / 100) * ev.xp * (prev ? 1 : 2));
+    const size = (c.cm - sp.cm[0]) / (sp.cm[1] - sp.cm[0]), V = VARIANTS[c.v] || null;
+    const twin = Math.random() * 100 < st.twin ? 2 : 1, gem = Math.random() * 100 < st.gem ? 1 + Math.floor(sp.rarity / 2) : 0, vk = V && fishKey(c.id, c.v), vNew = !!V && !s.vars[vk];
+    const coins = twin * Math.round(r.coins * (0.75 + size * 0.7) * (1 + st.coins / 100) * (V?.coins || 1) * ev.coins * (c.clean ? 1.2 : 1));
+    const xp = twin * Math.round(r.xp * (1 + st.xp / 100) * (V?.xp || 1) * ev.xp * (prev ? 1 : 2));
     const record = !!prev && c.kg > prev.kg;
     s.fish[c.id] = { n: (prev?.n || 0) + 1, kg: Math.max(prev?.kg || 0, c.kg), cm: Math.max(prev?.cm || 0, c.cm), zone: prev?.zone || c.zone, first: prev?.first || Date.now(), seen: prev ? prev.seen : false };
+    if (V) { const o = s.vars[vk]; s.vars[vk] = { n: (o?.n || 0) + 1, kg: Math.max(o?.kg || 0, c.kg), cm: Math.max(o?.cm || 0, c.cm) }; }
     const t = s.stats; t.caught++; t.streak++; t.bestStreak = Math.max(t.bestStreak, t.streak); t.maxKg = Math.max(t.maxKg, c.kg); t.totalKg = +(t.totalKg + c.kg).toFixed(2); t.earned += coins; t.byRarity[sp.rarity]++; t.byZone[c.zone] = (t.byZone[c.zone] || 0) + 1;
     if (sp.rarity >= 3) t.epic++; if (sp.rarity >= 4) t.legend++; if (sp.rarity >= 5) t.myth++;
-    s.coins += coins; s.gems += gem; s.xp += xp; s.tutorial = true;
+    s.coins += coins; s.gems += gem + (V?.gems || 0); s.xp += xp; s.tutorial = true;
     this.refreshDaily(); if (s.event.key === ev.key && s.event.n < ev.goal) s.event.n++;
     this.track('catch', 1); this.track('kg', c.kg); this.track('coins', coins); if (c.clean) this.track('clean', 1); if (c.hot) this.track('hot', 1); if (sp.rarity >= 1) this.track('rare1', 1); if (sp.rarity >= 2) this.track('rare2', 1);
     if (!s.daily.species.includes(c.id)) { s.daily.species.push(c.id); this.track('species', 1); }
     let ups = 0, bonus = { coins: 0, gems: 0 };
     while (s.xp >= xpNeed(s.level)) { s.xp -= xpNeed(s.level); s.level++; ups++; const b = { coins: 60 + s.level * 30, gems: 2 + (s.level % 5 === 0 ? 5 : 0) }; bonus.coins += b.coins; bonus.gems += b.gems; this.give(b.coins, b.gems); }
-    this.commit(); return { coins, xp, twin: twin > 1, gem, isNew: !prev, record, ups, bonus, level: s.level };
+    this.commit(); return { coins, xp, twin: twin > 1, gem: gem + (V?.gems || 0), v: V ? c.v : null, vNew, isNew: !prev, record, ups, bonus, level: s.level };
   }
   addLoss() { this.s.stats.lost++; this.s.stats.streak = 0; this.commit(); }
   addHit(perfect) { this.s.stats.hits++; if (perfect) { this.s.stats.perfect++; this.track('perfect', 1); } }

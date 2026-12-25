@@ -1,4 +1,5 @@
 // Lógica de pesca sin dependencias gráficas: lanzamiento, picada, precisión, tensión y captura.
+import { rollVariant } from './variants.js';
 import { lacks, pullOf, forceOf, loadOf, tensionState, RARITY, SPECIES, speciesById, zoneById, currentEvent } from './data.js';
 
 export const CAST_RELEASE = 0.62, CAST_TIME = 1.55, LAND_TIME = 2.3;
@@ -21,7 +22,7 @@ export function rollFish(sp, hot, rnd = Math.random) {
   const cm = lerp(sp.cm[0], sp.cm[1], clamp(Math.pow(rnd(), 1.5) + (hot ? 0.08 : 0), 0, 1)), k = (cm - sp.cm[0]) / (sp.cm[1] - sp.cm[0]);
   const kg = lerp(sp.kg[0], sp.kg[1], Math.pow(k, 1.9)) * (0.94 + rnd() * 0.12); return { cm: Math.round(cm), kg: kg < 10 ? +kg.toFixed(2) : +kg.toFixed(1), k };
 }
-export const needOf = (sp, k, power) => clamp(sp.hits + (k > 0.8 ? 1 : 0) - Math.floor(power / 45), 3, 7);
+export const needOf = (sp, k, power, v) => clamp(sp.hits + (k > 0.8 ? 1 : 0) + (v === 'mitico' ? 1 : 0) - Math.floor(power / 45), 3, 7);
 export const luckOf = (st, r, hot, env) => st.luck + (env?.when === 'noche' ? st.moon : 0) + (env && env.weather !== 'sol' ? st.rain : 0) + clamp((r - 8) / 20, 0, 1) * 12 + (hot ? 25 * (1 + st.hot / 100) : 0);
 export const waitOf = (st, hot, rnd) => (3 + rnd() * 4.5) * (hot ? 0.65 : 1) / (1 + st.speed / 100);
 export const makeHot = (R, rnd, extra = 0) => (extra ? [0, 1, 2] : [0, 1]).map(i => { const a = i > 1 ? (rnd() - 0.5) * 0.2 : (i ? 1 : -1) * (0.12 + rnd() * 0.36), r = lerp(8.5, Math.max(10, R - 1), rnd()); return { x: Math.sin(a) * r, z: -Math.cos(a) * r - 1, r: 1.9 }; });
@@ -66,12 +67,12 @@ export class Fishing {
   }
   hook() {
     if (this.boot) { this.boot = false; this.reason = 'boot'; this.store.addLoss(); this.go('lost'); this.on('boot'); return; }
-    const st = this.store.stats(), sp = this.sp, diff = zoneById[this.env.zone].diff, { cm, kg, k } = this.sent || rollFish(sp, this.hotIn, this.rnd);
+    const st = this.store.stats(), sp = this.sp, diff = zoneById[this.env.zone].diff, z = this.sent || (this.store.s.tutorial ? rollVariant(rollFish(sp, this.hotIn, this.rnd), luckOf(st, this.target?.r || 12, this.hotIn, this.env), this.rnd) : rollFish(sp, this.hotIn, this.rnd)), { cm, kg, k } = z, v = z.v || null;
     const resist = clamp(sp.resist + k * 0.1, 0, 1);
     const f = this.fight = {
-      sp, cm, kg, resist, need: needOf(sp, k, st.power), hits: 0, misses: 0, perfects: 0,
+      sp, cm, kg, v, resist, need: needOf(sp, k, st.power, v), hits: 0, misses: 0, perfects: 0,
       phase: this.rnd() * 2, dir: 1, pos: 0.5, clock: 0, turn: 1.2, zoneC: 0.5, zoneW: clamp(0.33 - resist * 0.11 - diff * 0.12, 0.14, 0.34) * (1 + st.focus / 100), zoneV: 0,
-      speed: sp.speed * (1 + diff * 0.45) * (1 - Math.min(st.control, 90) * 0.0042), tension: 18, max: 100 + st.strength * 0.8, power: st.power,
+      speed: sp.speed * (v === 'mitico' ? 1.12 : 1) * (1 + diff * 0.45) * (1 - Math.min(st.control, 90) * 0.0042), tension: 18, max: 100 + st.strength * 0.8, power: st.power,
       surge: 0, nextSurge: 3 + this.rnd() * 3, lock: 0.35, prog: 0, shown: 0, last: null,
     };
     // Pez contra sedal
@@ -105,7 +106,7 @@ export class Fishing {
     }
   }
   wearLine(broke) { const f = this.fight; this.store.addWear?.((0.4 + f.force) * f.load + f.red * 0.7 + (broke ? 5 : 0)); }
-  land() { const f = this.fight; this.wearLine(false); this.catch = { id: f.sp.id, kg: f.kg, cm: f.cm, zone: this.env.zone, clean: f.misses === 0, hot: this.hotIn, perfects: f.perfects }; this.leapt = false; this.go('landing'); }
+  land() { const f = this.fight; this.wearLine(false); this.catch = { id: f.sp.id, v: f.v, kg: f.kg, cm: f.cm, zone: this.env.zone, clean: f.misses === 0, hot: this.hotIn, perfects: f.perfects }; this.leapt = false; this.go('landing'); }
   update(dt) {
     this.t += dt; if (this.nib > 0) this.nib -= dt;
     if (this.state === 'casting') { if (!this.landed && this.t >= CAST_TIME) { this.landed = true; this.on('splash'); } if (this.t >= CAST_TIME + 0.35) this.beginWait(); }

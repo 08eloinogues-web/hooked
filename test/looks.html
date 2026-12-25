@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset=utf8><body style="margin:0;background:#0a1626;display:grid;grid-template-columns:repeat(6,1fr);color:#fff;font:12px sans-serif"><script type="module">
+import * as THREE from '../vendor/three.module.min.js';import {buildFish} from '../js/fish.js';import {angler} from '../js/boats.js';import {myBoat} from '../js/looks.js';import {Rod} from '../js/gear3d.js';
+window.err=[];addEventListener('error',e=>err.push(e.message));addEventListener('unhandledrejection',e=>err.push(e.reason.stack));
+const W=320,H=250,r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setSize(W,H);r.toneMapping=THREE.ACESFilmicToneMapping;const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(26,W/H,.05,60);
+const l=new THREE.DirectionalLight(0xffffff,3);l.position.set(1,2,2);sc.add(l,new THREE.HemisphereLight(0xbfe0ff,0x304050,1.6));
+const env=new THREE.Scene();env.background=new THREE.Color(.12,.16,.22);for(const[x,y,z,s,i]of[[0,3,1,3,6],[3,1,2,1.5,4],[-3,0,2,1.5,2]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(s,s),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)}sc.environment=new THREE.PMREMGenerator(r).fromScene(env).texture;
+const AV=[['#1d6f8f','#e8b98e','#5b3a22','#e2603f'],['#7a4a8f','#c98d68','#20160f','#2ee6a6']];
+const shot=(o,n,p,t)=>{sc.add(o);cam.position.set(...p);cam.lookAt(...t);r.render(sc,cam);const d=document.createElement('div');d.innerHTML='<img src="'+r.domElement.toDataURL()+'" style="width:100%;display:block">'+n;document.body.append(d);o.removeFromParent()};
+const k=location.hash.slice(1);
+if(k==='ropa'){const L=[{},{go:1,ch:1,pa:1,bo:2,ac:1},{go:2,ch:4,pa:2,bo:1,ac:2,ba:3},{go:3,ch:2,pa:1,bo:0,ac:4},{go:4,ch:3,bo:1,ba:2,ac:3},{go:5,ch:0,ac:5,ba:1,pi:5}];for(const p of [[1.5,1.7,3.1],[-2.6,1.5,1.6]])L.forEach((s,i)=>{const a=angler('#c8322c',AV[i%2],i%2,s);a.R.visible=false;shot(a.root,JSON.stringify(s),p,[0,.72,.12])})}
+if(k==='barca')for(const s of [{},{cs:9,fr:3,mo:1,lu:1,vi:1,de:1},{cs:16,fr:2,mo:2,lu:2,vi:3,de:2},{cs:15,fr:1,mo:3,lu:3,vi:4,de:4},{cs:12,vi:2,de:3,mo:2,moc:3},{cs:10,vi:5,lu:2,luc:14}])for(const p of [[4.6,2.6,5.2],[-4.2,2.2,-5.6]])shot(myBoat(s),JSON.stringify(s),p,[0,.35,0]);
+if(k==='cana')for(const s of [null,{di:1},{di:2,dic:3},{di:3,dic:5},{di:4,dic:8},{di:5},{ma:1},{ma:2,di:2},{ma:3},{ma:4},{aca:2},{aca:3},{aca:4},{aca:1,em:1}]){const q=new Rod('tormenta','roble','nailon',1.2,s);q.bend(.1,new THREE.Vector3(1,0,0));q.g.rotation.z=.8;q.g.position.set(.15,0,0);shot(q.g,JSON.stringify(s),[0,.15,1.5],[-.15,.12,0])}
+if(k.startsWith('pez'))for(const id of k.split('.')[1].split(','))for(const v of ['',':albino',':cromatico',':gigante',':mitico']){const f=buildFish(id+v);if(id==='manta')f.rotation.set(.9,.5,0);f.update(1.3);shot(f,id+v,[.35,.12,2.3],[0,0,0])}
+document.title='listo';
+</script>

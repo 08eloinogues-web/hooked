@@ -1,5 +1,7 @@
 // Salas con amigos: une la red, las reglas y el juego. En competición se pesca con un equipo prestado e igual para todos;
 // en la pesca libre, con el equipo propio y guardando el progreso personal.
+import { packLook } from './style.js';
+import { VARIANTS } from './variants.js';
 import { Store } from './state.js';
 import { CHALLENGES, TRICKS, roundRank, PHRASES, newTally, isTeam, totalRank, fmt } from './match.js';
 import { Net, cleanCode, cleanName, newId, newKey } from './net.js';
@@ -40,7 +42,7 @@ export class Online {
     mine.n = this.net = new Net({ id: this.id, key: this.key_, name: a.main.s.name, av: a.main.s.avatar }, { gear: () => this.gear(), msg: guard(m => this.msg(m)), status: guard(s => { const was = this.status; this.status = s; if (s === 'conectado') this.net.send({ t: 'list' }); if (s === 'dentro' && was === 'reconectando') this.resumed(); a.bump(); }), end: guard(w => this.ended(w)) }); if (this.net.dead) this.ended('servidor'); a.bump();
   }
   refresh() { if (this.status === 'conectado') this.net.send({ t: 'list' }); }
-  who(name) { const a = this.app; a.main.s.name = cleanName(name); a.main.commit(); this.err = null; this.st = null; this.key = ''; this.waves = 0; this.rewarded = null; this.busy = true; if (!this.net) this.connect(); a.bump(); return { name0: a.main.s.name, av: a.main.s.avatar, gear: this.gear() }; }
+  who(name) { const a = this.app; a.main.s.name = cleanName(name); a.main.commit(); this.err = null; this.st = null; this.key = ''; this.waves = 0; this.rewarded = null; this.busy = true; if (!this.net) this.connect(); a.bump(); return { name0: a.main.s.name, av: a.main.s.avatar, look: packLook(a.main.s.style), gear: this.gear() }; }
   create(name, o) { const w = this.who(name); this.net?.send({ t: 'create', ...w, name: o.name, pub: o.pub, max: o.max, cfg: { mode: o.mode, zone: o.zone, goal: o.goal } }); }
   join(name, code) { code = cleanCode(code); if (code.length !== 4) { this.err = 'El código tiene 4 letras o números después de ' + NAME + '-.'; this.app.bump(); return; } const w = this.who(name); this.net?.send({ t: 'join', ...w, code }); }
   leave() { this.net?.leave(); }
@@ -113,7 +115,7 @@ export class Online {
       case 'tarde': if (['waiting', 'bite'].includes(G.state)) { G.reason = 'late'; a.store.addLoss(); G.go('lost'); } this.pend = null; break;
       case 'no': a.store.toast('El servidor no ha validado esa captura para la sala', 'bad'); break;
       case 'act': if (m.id !== this.id) this.boats.act(m.id, m.a, m); break;
-      case 'got': { const sp = speciesById[m.sp]; if (!sp) break; const big = sp.rarity >= 3; if (m.id !== this.id) { this.boats.caught(m.id, { id: sp.id, cm: m.cm }); this.say(m.id, sp.name); if (big || m.rec) a.store.toast(`${name(m.id)} ha pescado: ${sp.name}, ${fmt('gordo', m.kg)}${big ? ` (${RARITY[sp.rarity].name})` : ''}${m.rec && this.free ? '. Récord del grupo' : ''}`, 'info'); if (big) a.audio.play('leap'); } else if (m.rec && this.free?.total > 1) setTimeout(() => a.store.toast('Récord del grupo: llevas el pez más grande', 'good'), 2400); a.bump(); break; }
+      case 'got': { const sp = speciesById[m.sp]; if (!sp) break; const V = VARIANTS[m.v], big = sp.rarity >= 3 || !!V, nm = sp.name + (V ? ` · ${V.name}` : ''); if (m.id !== this.id) { this.boats.caught(m.id, { id: sp.id, cm: m.cm, v: V ? m.v : null }); this.say(m.id, nm); if (big || m.rec) a.store.toast(`${name(m.id)} ha pescado: ${nm}, ${fmt('gordo', m.kg)}${big ? ` (${RARITY[sp.rarity].name})` : ''}${m.rec && this.free ? '. Récord del grupo' : ''}`, 'info'); if (big) a.audio.play('leap'); } else if (m.rec && this.free?.total > 1) setTimeout(() => a.store.toast('Récord del grupo: llevas el pez más grande', 'good'), 2400); a.bump(); break; }
       case 're': if (PHRASES[m.i]) { this.say(m.id, PHRASES[m.i]); a.bump(); } break;
       case 'car': this.car = m.n; this.shield = m.sh; if (m.busy) a.store.toast('Acaba de sufrir otra. Espera unos segundos', 'bad'); a.bump(); break;
       case 'tre': this.pranked(m, name); break;

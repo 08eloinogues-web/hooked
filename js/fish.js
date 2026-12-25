@@ -1,5 +1,6 @@
 // Constructor de peces: cada especie define su perfil, aletas, piel y forma de nadar.
 import * as THREE from '../vendor/three.module.min.js';
+import { splitFish } from './variants.js';
 import { clamp, lerp, sm, noise, fbm, rng, hex, mix3, canvas, tex, Geo, M } from './util.js';
 
 const N = (x, y) => noise(x + 40, y + 40), spots = (u, v, su, sv, th) => { const x = u * su, y = v * sv, xi = Math.floor(x), yi = Math.floor(y); let b = 9; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const px = xi + i + N(xi + i + .5, yi + j + .5) , py = yi + j + N(yi + j + 9.5, xi + i + .5); const r = Math.hypot(x - px, y - py) / (0.5 + N(xi + i + 3.5, yi + j + 7.5)); if (r < b) b = r; } return 1 - sm(th * .7, th, b); };
@@ -175,9 +176,26 @@ function swim(mat, U, L) {
   mat.customProgramCacheKey = () => 'swim' + [!!L.serp, !!L.manta, L.stiff, L.rowing, L.waves].join(); return mat;
 }
 
-export function buildFish(id, hq = true) {
+// Variantes extraordinarias: repintan la piel, las aletas y los ojos de cualquier especie.
+const hsl = (h, s, l) => { const c = new THREE.Color().setHSL(((h % 1) + 1) % 1, s, l); return [c.r ** .4545 * 255, c.g ** .4545 * 255, c.b ** .4545 * 255]; }, css = c => '#' + c.map(x => Math.round(clamp(x / 255) * 255).toString(16).padStart(2, '0')).join('');
+function vary(L, v, id) {
+  let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; h /= 997; const old = L.pat, og = L.glow, lum = c => clamp((c[0] * .3 + c[1] * .59 + c[2] * .11) / 255), skin = f => { L.pat = (u, w, c) => f(old ? old(u, w, c) : c, u, w); }, fins = f => { L.fins = L.fins?.map((F, i) => { const k = { d: 5, a: 5, c: 5, pc: 3, pv: 3 }[F[0]], q = [...F], at = F[0] === 'c' ? 4 : k; q[at] = f(i); return q; }); };
+  if (v === 'albino') { skin((c, u, w) => { const k = .8 + lum(c) * .26; return [255 * k, (236 - w * 8) * k, (228 + w * 6) * k]; }); fins(() => '#ffdcd8'); L.eye = [...L.eye.slice(0, 3), '#ff2038']; L.irid = .55; L.metal = .08; if (og) L.glow = (u, w) => [og(u, w)[0] * .8, [255, 170, 190]]; if (L.finGlow != null) L.finGlow = 0x6a2030; }
+  if (v === 'cromatico') { const n = 2 + Math.floor(h * 4); skin((c, u, w) => { const f = fbm(u * 6 + h * 40, w * 5, 3), s = sm(.47, .53, Math.abs(((u * (5 + n * 2) + f * 2.2 + w * (n - 3)) % 1) - .5) * 2); return mix3(hsl(h + u * .6 + w * .18, .92, .36 + lum(c) * .2), hsl(h + .42 + u * .5, 1, .6), s * .85); }); fins(i => css(hsl(h + .3 + i * .17, 1, .56))); L.irid = 1; L.metal = .5; if (og) L.glow = (u, w) => [og(u, w)[0], hsl(h + u, 1, .6)]; }
+  if (v === 'gigante') { skin((c, u, w) => { const s = [[.4, .3, 2.2], [.56, .5, -1.7], [.7, .28, 2.6]].reduce((m, [a, b, k]) => Math.max(m, Math.exp(-(((u - a - (w - b) / k) / .0035) ** 2)) * sm(.13, .05, Math.abs(w - b))), 0); return mix3([c[0] * .84, c[1] * .84, c[2] * .82], [236, 214, 204], s * .8); }); }
+  if (v === 'mitico') { skin((c, u, w) => mix3([c[0] * .42, c[1] * .38, c[2] * .5], [26, 14, 46], .4 * (1 - w * .5))); L.glow = (u, w) => { const a = fbm(u * 7 + h * 30, w * 4.5, 3), b = fbm(u * 15 + 9, w * 9 + h * 20, 2); return [Math.exp(-(((a - .5) / .02) ** 2)) * sm(.03, .16, u) + Math.exp(-(((b - .5) / .012) ** 2)) * .35, [255, 186, 58]]; }; fins(() => '#7a4a12'); L.finGlow = 0xffa01e; L.eye = [...L.eye.slice(0, 3), '#ffd23c']; L.metal = .5; }
+  return L;
+}
+// Halo y motas doradas del aura mítica.
+function aura(grp) { const n = 26, p = new Float32Array(n * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTex(), color: 0xffcf5a, size: .045, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffa52e, transparent: true, opacity: .32, depthWrite: false, blending: THREE.AdditiveBlending })); m.frustumCulled = false; s.scale.set(1.7, .95, 1); s.renderOrder = -1; grp.add(s, m); const up = grp.update; grp.update = (t, a, b) => { up(t, a, b); for (let i = 0; i < n; i++) { const k = (t * .13 + i * .381) % 1, q = i * 2.4 + t * .5; p[i * 3] = .5 - ((i * .618) % 1) - k * .12; p[i * 3 + 1] = Math.sin(q) * (.1 + k * .17); p[i * 3 + 2] = Math.cos(q) * (.09 + k * .15); } g.attributes.position.needsUpdate = true; s.material.opacity = .26 + Math.sin(t * 2.2) * .09; }; grp.update(0); return grp; }
+
+export function buildFish(key, hq = true) {
+  const [id, va] = splitFish(key), g = body(id, hq, va); g.userData.v = va; return va === 'mitico' ? aura(g) : g;
+}
+function body(id, hq, va) {
   const L = { ...LOOK[id] }, U = { uT: { value: 0 }, uAmp: { value: 1 }, uSpd: { value: 1 } }, grp = new THREE.Group(), P = THREE.MeshPhysicalMaterial;
-  if (L.manta) return buildManta(L, U, grp);
+  if (L.manta) return buildManta(L, U, grp, va);
+  if (va) vary(L, va, id);
   if (L.mouth === undefined) L.mouth = .06; const cv0 = curve(L.p), snub = L.bill || L.serp || L.big || L.beak || ['lucio', 'esturion', 'atun', 'barracuda', 'martillo', 'anguila'].includes(id) ? 0 : .013, at = (t, k) => cv0(t, k) + (k < 3 && t < .13 ? snub * Math.sin(Math.PI * Math.pow(t / .13, .7)) : 0), len = L.len || .8, x0 = .5, X = t => x0 - (L.bill || 0) - t * (len - (L.bill || 0)), cap = t => t < .035 ? Math.sqrt(clamp(1 - (1 - t / .035) ** 2)) * .8 + .2 : 1, body = new Geo({ aFlap: 1 }), NS = L.serp ? 150 : hq ? 72 : 40, NR = hq ? 44 : 26;
   const pt = (t, v, side, out = 0) => { const a = v * Math.PI, tp = at(t, 1) * cap(t), bt = at(t, 2) * cap(t), w = at(t, 3) * cap(t), c = Math.cos(a), s = Math.sin(a); return [X(t), (c > 0 ? tp * c : bt * c), side * w * Math.pow(s, .86)].map((q, i) => i ? q * (1 + out) : q); };
   for (let i = 0; i <= NS; i++) { const t = Math.pow(i / NS, 1.15); for (let j = 0; j <= NR; j++) { const f = j / NR * 2, v = f <= 1 ? f : 2 - f, side = f <= 1 ? 1 : -1; let g = 0; if (L.mouth && t < L.mouth) g = -(L.big ? .3 : .24) * Math.exp(-(((v - (L.jaw || .6) - t * .5) / (L.big ? .06 : .04)) ** 2)) * (1 - t / L.mouth); const q = pt(t, v, side, g); if (L.kype && t < .05) q[1] -= (1 - t / .05) ** 2 * .018 * (v < .6 ? 1 : -.5); body.v(q[0], q[1], q[2], t, v); } }
@@ -222,11 +240,12 @@ function eye(r, col, glow) { const g = new THREE.Group(), t = tex(canvas(128, 12
   g.add(new THREE.Mesh(s, new THREE.MeshPhysicalMaterial({ map: t, roughness: .08, clearcoat: 1, clearcoatRoughness: .03, emissive: glow ? new THREE.Color(col) : 0, emissiveMap: glow ? t : null, emissiveIntensity: glow ? .9 : 0 }))); return g; }
 export const glowTex = () => glowTex.t ||= (() => { const t = tex(canvas(128, 128, g => { const d = g.createRadialGradient(64, 64, 0, 64, 64, 64); d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(.25, 'rgba(255,255,255,.42)'); d.addColorStop(.6, 'rgba(255,255,255,.08)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 128, 128); })); t.userData.shared = true; return t; })();
 
-function buildManta(L, U, grp) { // ala continua con cola y lóbulos cefálicos
+function buildManta(L, U, grp, va) { // ala continua con cola y lóbulos cefálicos
   L.manta = 1; const g = new Geo({ aFlap: 1 }), NX = 34, NZ = 60, span = .62;
   const lead = z => .24 - .1 * z ** 1.2 - .3 * z ** 2.6, trail = z => -.2 + .16 * Math.sin(z * 2.6) * (1 - z) - .11 * z ** 3 + .02 * z;
   for (const sg of [1, -1]) { const o = g.p.length / 3; for (let i = 0; i <= NZ; i++) for (let j = 0; j <= NX; j++) { const z = i / NZ * 2 - 1, a = Math.abs(z), c = j / NX, x = lerp(lead(a), Math.min(trail(a), lead(a) - .012), c), th = (.062 * Math.exp(-((a / .22) ** 2)) + .02 * (1 - a)) * Math.pow(Math.sin(Math.PI * Math.pow(c, .62)), .8); g.v(x, sg * th * (sg > 0 ? 1.1 : .7), z * span, c, sg > 0 ? a * .5 : 1 - a * .5, 1, null, { aFlap: a ** 1.6 }); } for (let i = 0; i < NZ; i++) for (let j = 0; j < NX; j++) { const a = o + i * (NX + 1) + j; sg > 0 ? g.q(a, a + NX + 1, a + NX + 2, a + 1) : g.q(a, a + 1, a + NX + 2, a + NX + 1); } }
   L.col = D('#0c1230', '#101a40', '#dfe8f4'); L.pat = (u, v, c) => { const top = v < .5; c = top ? mix3([12, 18, 48], [30, 34, 92], fbm(u * 5, v * 9, 3)) : [206, 218, 236]; return mix3(c, top ? [196, 210, 240] : [40, 44, 70], (top ? Math.exp(-(((u - .3 - v * .5) / .05) ** 2)) * sm(.1, .2, v) * .8 : spots(u, v, 12, 14, .2) * .7)); }; L.glow = (u, v) => v < .5 ? [spots(u, v, 26, 34, .15) + sm(.55, .75, fbm(u * 6 + 4, v * 10, 4)) * .4, N(u * 30, v * 30) > .5 ? [120, 190, 255] : [210, 140, 255]] : [0, [0, 0, 0]];
+  if (va) { L.eye ||= [0, 0, .014, '#7fd8ff']; vary(L, va, 'manta'); if (va === 'cromatico' || va === 'albino') { const o = L.glow; L.glow = (u, v) => { const [k, c] = o(u, v); return [k * .3, c]; }; } }
   const tx = skin(L, 768, 512); grp.add(new THREE.Mesh(g.build(), swim(new THREE.MeshPhysicalMaterial({ ...tx, bumpScale: .6, roughness: .4, clearcoat: .6, iridescence: .5, emissive: 0xffffff, emissiveIntensity: 2.4, side: THREE.DoubleSide }), U, L)));
   const m = new THREE.MeshPhysicalMaterial({ color: 0x141c44, roughness: .4, clearcoat: .5, side: THREE.DoubleSide }); const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.17, 0, 0], [-.35, .01, .01], [-.6, .03, -.02], [-.8, .02, .03]].map(p => new THREE.Vector3(...p))), 30, .006, 6), m); grp.add(tail);
   for (const s of [1, -1]) { const lobe = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.17, 0, .07], [.27, -.01, .085], [.33, -.03, .06]].map(p => new THREE.Vector3(p[0], p[1], p[2] * s))), 14, .017, 8), m); lobe.scale.y = 1.4; grp.add(lobe); const e = eye(.014, '#7fd8ff', true); e.position.set(.175, .008, s * .098); if (s < 0) e.rotation.y = Math.PI; grp.add(e); }

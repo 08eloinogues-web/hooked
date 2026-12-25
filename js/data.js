@@ -195,4 +195,8 @@ export const ACHIEVEMENTS = [
   { id: 'a13', name: 'Taller propio', text: 'Mejora el equipo 15 veces', get: s => s.stats.upgrades, n: 15, coins: 1500, gems: 10 },
   { id: 'a14', name: 'Fin del mapa', text: 'Desbloquea las siete zonas', get: s => s.zones.length, n: 7, coins: 12000, gems: 50 },
   { id: 'a15', name: 'Todos los mares', text: 'Descubre 40 especies', get: s => Object.keys(s.fish).length, n: 40, coins: 20000, gems: 80 },
+  { id: 'a16', name: 'Fuera de lo común', text: 'Captura un ejemplar extraordinario', get: s => Object.keys(s.vars || {}).length, n: 1, coins: 500, gems: 5 },
+  { id: 'a17', name: 'Gabinete de rarezas', text: 'Reúne 15 variantes distintas', get: s => Object.keys(s.vars || {}).length, n: 15, coins: 6000, gems: 30 },
+  { id: 'a18', name: 'Luz dorada', text: 'Captura un pez con aura mítica', get: s => Object.keys(s.vars || {}).filter(k => k.endsWith(':mitico')).length, n: 1, coins: 8000, gems: 40 },
+  { id: 'a19', name: 'Hogar, dulce hogar', text: 'Compra 6 cosas para tu cabaña', get: s => (s.own || []).filter(k => k.startsWith('ca_')).length, n: 6, coins: 2000, gems: 10 },
 ];

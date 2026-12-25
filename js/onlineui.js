@@ -1,4 +1,6 @@
 // Pantallas de la partida con amigos.
+import { nameOf } from './style.js';
+import { fishKey } from './variants.js';
 import htm from '../vendor/htm.module.js';
 import { NAME, ZONES, zoneById, speciesById, RARITY } from './data.js';
 import { ICON } from './icons.js';
@@ -86,7 +88,7 @@ export const makeScreens = ({ Avatar }) => {
     const o = app.online, st = o.st, F = o.free, close = () => { o.panel = false; app.bump(); }, R = rank(Object.values(st.players), p => p.cur.best), [end, setEnd] = useState(false);
     return html`<div class="scr mesa" role="dialog" aria-label="Sesión de pesca"><header><button class="ic" aria-label="Volver a pescar" onClick=${close}><${I} n="back"/></button><h2>Capturas de la sesión</h2></header><div class="lobby"><div class="left"><div class="tot"><span><b>${F.total}</b>capturas</span><span><b>${kgs(F.kg)}</b>en total</span><span><b>${F.sp.length}</b>especies</span></div>
       <p class="sec">Pez más grande</p><div class="rk">${R.map(({ p, v, pos }) => html`<div key=${p.id} class=${(p.id === o.id ? 'me' : '') + (p.on ? '' : ' off')} style=${{ '--c': col(p) }}><i>${v ? pos + 1 : '–'}</i><${Avatar} i=${p.av}/><b>${p.name}</b><small>${p.cur.n} ${p.cur.n === 1 ? 'pez' : 'peces'}</small><span>${v ? kgs(v) : '–'}</span><${Kick} o=${o} p=${p}/></div>`)}</div><div class="inv slim"><small>Código</small><b>${o.code}</b><button class="btn" onClick=${() => o.invited(true)}><${I} n="share"/>Invitar</button></div></div>
-      <div class="scroll">${F.list.length ? html`<div class="log">${F.list.map(c => { const sp = speciesById[c.id], r = RARITY[sp.rarity], src = app.studio.thumb('fish', c.id); return html`<div key=${c.k} style=${{ '--c': r.color }}>${src ? html`<img src=${src} alt=""/>` : html`<i/>`}<b>${sp.name}<small>${c.p === o.id ? 'Tú' : c.name}</small></b><span class="rar" style=${{ '--c': r.color }}>${r.name}</span><span>${kgs(c.kg)}</span></div>`; })}</div>` : html`<p class="hint">Aquí aparecerá cada pez que saquéis entre todos.</p>`}</div>
+      <div class="scroll">${F.list.length ? html`<div class="log">${F.list.map(c => { const sp = speciesById[c.id], r = RARITY[sp.rarity], src = app.studio.thumb('fish', fishKey(c.id, c.v)); return html`<div key=${c.k} style=${{ '--c': r.color }}>${src ? html`<img src=${src} alt=""/>` : html`<i/>`}<b>${nameOf(fishKey(c.id, c.v))}<small>${c.p === o.id ? 'Tú' : c.name}</small></b><span class="rar" style=${{ '--c': r.color }}>${r.name}</span><span>${kgs(c.kg)}</span></div>`; })}</div>` : html`<p class="hint">Aquí aparecerá cada pez que saquéis entre todos.</p>`}</div>
       ${o.isHost ? html`<div class="foot"><${Seg} label="Cambiar de lugar" v=${F.zone} set=${z => { if (z !== F.zone) { o.net.send({ t: 'zone', zone: z }); close(); } }} list=${ZL.slice(1)}/><div class="act"><button class="btn" onClick=${() => { if (end) o.net.send({ t: 'lobby' }); else setEnd(true); }}>${end ? 'Pulsa otra vez para terminar' : 'Terminar sesión'}</button></div></div>` : null}</div></div>`;
   }
   function MatchCatch({ app, G }) {
