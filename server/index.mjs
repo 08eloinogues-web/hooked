@@ -9,15 +9,26 @@ import { zoneById, gearById } from '../js/data.js';
 import { lendGear, LENT_SPEED } from '../js/lend.js';
 import { canMove, spawnFor, ROW, YAW } from '../js/nav.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', VERSION = 2;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), AB = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', VERSION = 3;
 export const LIMIT = { rooms: 300, perIp: 40, msgs: 40, burst: 80, tries: 12, absent: 180e3, empty: 60e3, host: 20e3, beat: 30e3 };
 const mem = () => ({ getItem: () => null, setItem() {} }), rnd = () => randomInt(2 ** 32) / 2 ** 32, num = (x, a, b) => Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : null;
 
 // --- Archivos del juego: solo lo que necesita el navegador.
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.LICENSE': 'text/plain' };
+// Respaldo de la partida en una cookie del propio jugador: aquí no se guarda nada. Dura más que el almacenamiento del navegador.
+const PART = 3800, PARTS = 3, SAFE = process.env.TRUST_PROXY ? '; Secure' : '';
+function partida(q, r) {
+  const h = { 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' }, had = Object.fromEntries((q.headers.cookie || '').split(/;\s*/).map(c => c.split('=')).filter(([k]) => /^partida[0-2]$/.test(k)));
+  if (q.method === 'GET') { let t = ''; for (let i = 0; i < PARTS && had['partida' + i]; i++) t += had['partida' + i]; r.writeHead(200, h).end(t); return; }
+  let from = null; try { from = new URL(q.headers.origin).host; } catch { /* sin origen */ } if (q.method !== 'POST' || from !== q.headers.host) { r.writeHead(403, h).end(); return; }
+  let b = ''; q.setEncoding('latin1'); q.on('data', d => { if (b.length <= PART * PARTS) b += d; }); q.on('error', () => {}); q.on('end', () => {
+    if (b.length > PART * PARTS || !/^[zp][\w-]{20,}$/.test(b)) { r.writeHead(400, h).end(); return; } const set = []; for (let i = 0; i < PARTS; i++) { const c = b.slice(i * PART, (i + 1) * PART); if (c || had['partida' + i]) set.push(`partida${i}=${c}; Path=/partida; Max-Age=${c ? 34560000 : 0}; HttpOnly; SameSite=Strict${SAFE}`); }
+    r.writeHead(204, { ...h, 'set-cookie': set }).end(); });
+}
 function serve(q, r) {
   let p; try { p = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400).end(); return; }
   if (p === '/salud') { r.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, salas: rooms.size, v: VERSION })); return; }
+  if (p === '/partida') { partida(q, r); return; }
   if (!['GET', 'HEAD'].includes(q.method)) { r.writeHead(405).end(); return; } if (p === '/') p = '/index.html';
   if (!/^\/(index\.html$|(js|css|vendor|fonts|img)\/)/.test(p) || p.includes('\0')) { r.writeHead(404).end('No encontrado'); return; }
   const f = path.join(ROOT, p); if (!f.startsWith(ROOT + path.sep)) { r.writeHead(404).end(); return; }
@@ -47,7 +58,7 @@ class Live {
   stats(p) { const t = p.store.stats(); if (p.lent) t.speed += LENT_SPEED; return t; }
   others(p) { return [...this.P.values()].filter(q => q !== p && q.c && q.at).map(q => q.at); }
   place(p) { p.at = null; p.at = spawnFor(this.s.free.zone, this.others(p)); p.mv = Date.now(); }
-  newHot(p) { p.hot = makeHot(this.stats(p).range, rnd); send(p.c, { t: 'hot', hot: p.hot }); }
+  newHot(p) { p.hot = makeHot(this.stats(p).range, rnd, this.stats(p).spots); send(p.c, { t: 'hot', hot: p.hot }); }
   begin() { for (const p of this.P.values()) { p.f = null; this.gear(p); p.at = null; } for (const id of this.P.keys()) if (!this.s.players[id]) this.P.delete(id); if (this.s.phase === 'libre') for (const p of this.P.values()) if (p.c) this.place(p); for (const p of this.P.values()) this.newHot(p); this.push(); }
   drop(id, forever) { const p = this.P.get(id); if (!p) return; if (p.c) p.c.live = null; p.c = null; p.f = null; p.gone = Date.now(); this.room.leave(id, forever); if (!this.s.players[id]) this.P.delete(id); if (forever && id === this.s.host) this.heir(); if (!this.room.online().length) this.empty = Date.now(); this.push(); }
   heir() { const n = this.room.online().filter(p => p.id !== this.s.host).sort((a, b) => a.ord - b.ord)[0]; if (n) { this.s.host = n.id; this.dirty = true; } }
@@ -69,7 +80,7 @@ class Live {
       case 'land': { if (f?.st !== 'lucha' || f.hits < f.need || n - f.th < f.need * 160) { send(p.c, { t: 'no' }); return; } p.f = null; const c = { id: f.fish.id, kg: f.fish.kg, cm: f.fish.cm, clean: f.miss === 0 }, r = this.room.caught(id, c); if (!r) return; if (c.clean && this.s.phase === 'ronda' && this.s.cfg.olas && this.s.cfg.mode === 'comp') p.waves = Math.min(2, (p.waves || 0) + 1); this.cast({ t: 'got', id, sp: c.id, kg: c.kg, cm: c.cm, rec: r.rec }); this.newHot(p); this.push(); return; }
     }
   }
-  bites(n) { for (const [id, p] of this.P) { const f = p.f; if (!f || !p.c) continue; if (f.st === 'espera' && n >= f.bite && this.fishing) { const e = this.scene, st = this.stats(p), sp = pickSpecies({ zone: e.zone, when: whenOf(e.hour), weather: e.weather, luck: luckOf(st, f.r, f.hot), lure: p.store.s.equip.lure, equip: { ...p.store.s.equip, lent: p.lent } }, rnd), z = rollFish(sp, f.hot, rnd); f.st = 'pica'; f.tb = n; f.fish = { id: sp.id, ...z }; f.need = needOf(sp, z.k, st.power); f.hits = f.miss = f.perf = 0; send(p.c, { t: 'pica', f: f.fish }); this.act(id, 'bite'); } else if (f.st === 'pica' && n - f.tb > 9000) { p.f = null; send(p.c, { t: 'tarde' }); this.newHot(p); this.act(id, 'lost', {}); } } }
+  bites(n) { for (const [id, p] of this.P) { const f = p.f; if (!f || !p.c) continue; if (f.st === 'espera' && n >= f.bite && this.fishing) { const e = this.scene, st = this.stats(p), sp = pickSpecies({ zone: e.zone, when: whenOf(e.hour), weather: e.weather, luck: luckOf(st, f.r, f.hot, { when: whenOf(e.hour), weather: e.weather }), lure: p.store.s.equip.lure, equip: { ...p.store.s.equip, lent: p.lent } }, rnd), z = rollFish(sp, f.hot, rnd); f.st = 'pica'; f.tb = n; f.fish = { id: sp.id, ...z }; f.need = needOf(sp, z.k, st.power); f.hits = f.miss = f.perf = 0; send(p.c, { t: 'pica', f: f.fish }); this.act(id, 'bite'); } else if (f.st === 'pica' && n - f.tb > 9000) { p.f = null; send(p.c, { t: 'tarde' }); this.newHot(p); this.act(id, 'lost', {}); } } }
   move(p, m) {
     if (this.s.phase !== 'libre' || !p.at) return; const x = num(m.x, -80, 80), z = num(m.z, -80, 80), a = num(m.a, -YAW, YAW), n = Date.now(); if (x == null || z == null || a == null) return; const d = Math.hypot(x - p.at.x, z - p.at.z), max = Math.min(6, ROW * 1.35 * (n - p.mv) / 1000 + .6);
     if (p.f || d > max || !canMove(this.s.free.zone, p.at, x, z, a, this.others(p))) { send(p.c, { t: 'sitio', at: p.at }); return; } p.at = { x, z, a }; p.mv = n; this.moved = true;

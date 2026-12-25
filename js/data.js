@@ -129,6 +129,14 @@ export const GEAR = [
   G('sacadera', 'acc', 'Sacadera', 1, 1200, 0, { coins: 15 }, { coins: 5 }, 'Las piezas llegan enteras: valen más.', ['#2ee6a6']),
   G('farol', 'acc', 'Farol de proa', 2, 2600, 0, { hot: 30, speed: 15 }, { hot: 8, speed: 3 }, 'Los puntos calientes rinden más.', ['#ffb254']),
   G('brujula', 'acc', 'Brújula del capitán', 3, 8000, 18, { xp: 25, luck: 10 }, { xp: 5, luck: 2 }, 'Más experiencia y mejor rumbo.', ['#e0a93f']),
+  G('kit', 'acc', 'Kit de sedales', 1, 900, 0, { care: 30 }, { care: 10 }, 'Cera, tijeras y nudos: el sedal se gasta mucho menos.', ['#ff7a5a']),
+  G('chubasquero', 'acc', 'Chubasquero', 1, 1500, 0, { rain: 22 }, { rain: 5 }, 'Con lluvia o niebla, los raros se confían.', ['#ffd23c']),
+  G('sonda', 'acc', 'Sonda de peces', 2, 3400, 0, { spots: 1, speed: 6 }, { speed: 3 }, 'Descubre un tercer punto caliente en cada lance.', ['#38c8ff']),
+  G('luna', 'acc', 'Amuleto lunar', 2, 4800, 0, { moon: 26 }, { moon: 6 }, 'De noche brilla, y lo que vive en lo hondo sube a mirar.', ['#b9c8ff']),
+  G('arnes', 'acc', 'Arnés de combate', 2, 5600, 5, { power: 12, kg: 20 }, { power: 3, kg: 10 }, 'Reparte el tirón por todo el cuerpo. Para peleas largas.', ['#d8542c']),
+  G('nudo', 'acc', 'Nudo salvavidas', 3, 9500, 15, { save: 1, shock: 6 }, { shock: 5 }, 'Una vez por pelea, salva el sedal justo cuando iba a romperse.', ['#ff5a4a']),
+  G('iman', 'acc', 'Imán de gemas', 3, 14000, 10, { gem: 12 }, { gem: 3 }, 'A veces el pez trae una gema pegada.', ['#d8322c']),
+  G('trofeo', 'acc', 'Anzuelo de oro', 4, 28000, 40, { twin: 15 }, { twin: 4 }, 'Algunas capturas pagan el doble de monedas y experiencia.', ['#ffc23a']),
 ];
 export const gearById = Object.fromEntries(GEAR.map(g => [g.id, g]));
 // Especies que se abren gracias a una pieza concreta (para mostrarlo en Equipo).
@@ -137,6 +145,7 @@ export const STAT = {
   power: ['Potencia', 100, ''], control: ['Control', 100, ''], strength: ['Resistencia', 115, ''], range: ['Alcance', 34, ' m'], luck: ['Suerte', 60, ''],
   focus: ['Precisión', 20, ' %'], speed: ['Atracción', 45, ' %'], window: ['Reacción', 40, ' %'], coins: ['Monedas', 50, ' %'], xp: ['Experiencia', 60, ' %'], hot: ['Puntos calientes', 80, ' %'],
   kg: ['Aguanta', 500, ' kg', 1], shock: ['Amortigua', 100, ' %'], dura: ['Durabilidad', 500, '', 1],
+  spots: ['Puntos calientes extra', 1, ''], care: ['Menos desgaste', 80, ' %'], rain: ['Suerte con lluvia o niebla', 45, ''], moon: ['Suerte de noche', 50, ''], save: ['Rescates por pelea', 1, ''], gem: ['Probabilidad de gema', 25, ' %'], twin: ['Premio doble', 32, ' %'],
 };
 // --- Sedal contra pez. Todo sale de los datos del pez y del equipo, sin azar oculto.
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));

@@ -5,7 +5,7 @@ const KEY = 'hooked.save.v1';
 const fresh = () => ({
   v: 1, name: 'Pescador', avatar: 0, level: 1, xp: 0, coins: 120, gems: 5, zone: 'lago', zones: ['lago'],
   gear: { ribera: 1, roble: 1, nailon: 1, lombriz: 1 }, equip: { rod: 'ribera', reel: 'roble', line: 'nailon', lure: 'lombriz', acc: null },
-  fish: {}, wear: {}, daily: null, claimed: [], event: { key: '', n: 0, claimed: false }, tutorial: false, clock: 18.35, since: Date.now(),
+  fish: {}, wear: {}, daily: null, claimed: [], event: { key: '', n: 0, claimed: false }, tutorial: false, clock: 18.35, since: Date.now(), epoch: 0, at: 0,
   stats: { casts: 0, caught: 0, lost: 0, perfect: 0, hits: 0, misses: 0, streak: 0, bestStreak: 0, maxKg: 0, totalKg: 0, earned: 0, epic: 0, legend: 0, myth: 0, upgrades: 0, seconds: 0, byZone: {}, byRarity: [0, 0, 0, 0, 0, 0] },
   settings: { look: 1, music: 0.6, sfx: 0.8, quality: 'auto', shake: true, vibrate: true, cycle: true },
 });
@@ -38,7 +38,7 @@ export class Store {
   subscribe = f => { this.subs.add(f); return () => this.subs.delete(f); };
   snapshot = () => this.rev;
   save() { try { this.storage.setItem(KEY, JSON.stringify(this.s)); this.persistent = true; } catch { this.persistent = false; } }
-  commit() { this.rev++; this.save(); this.subs.forEach(f => f()); }
+  commit() { this.rev++; this.s.at = Date.now(); this.save(); this.subs.forEach(f => f()); }
   toast(text, kind = 'info') { const t = { id: Math.random(), text, kind }; this.toasts = [...this.toasts.slice(-2), t]; this.rev++; this.subs.forEach(f => f()); setTimeout(() => { this.toasts = this.toasts.filter(x => x !== t); this.rev++; this.subs.forEach(f => f()); }, 3200); }
 
   refreshDaily() {
@@ -59,9 +59,9 @@ export class Store {
   claimEvent() { const e = currentEvent(), v = this.s.event; if (v.claimed || v.key !== e.key || v.n < e.goal) return false; v.claimed = true; this.give(e.reward.coins, e.reward.gems); this.commit(); return true; }
   give(c, g) { this.s.coins += c; this.s.gems += g; }
 
-  stats() { const t = { power: 0, range: 12, control: 0, strength: 0, luck: 0, focus: 0, speed: 0, window: 0, coins: 0, xp: 0, hot: 0, kg: 0, shock: 0, dura: 0 }; for (const slot in this.s.equip) { const id = this.s.equip[slot]; if (!id) continue; const st = itemStats(gearById[id], this.s.gear[id]); for (const k in st) t[k] = k === 'range' ? st[k] : t[k] + st[k]; } t.kg *= 1 - WEAR_LOSS * (this.s.wear[this.s.equip.line] || 0); return t; }
+  stats() { const t = { power: 0, range: 12, control: 0, strength: 0, luck: 0, focus: 0, speed: 0, window: 0, coins: 0, xp: 0, hot: 0, kg: 0, shock: 0, dura: 0, spots: 0, care: 0, rain: 0, moon: 0, save: 0, gem: 0, twin: 0 }; for (const slot in this.s.equip) { const id = this.s.equip[slot]; if (!id) continue; const st = itemStats(gearById[id], this.s.gear[id]); for (const k in st) t[k] = k === 'range' ? st[k] : t[k] + st[k]; } t.kg *= 1 - WEAR_LOSS * (this.s.wear[this.s.equip.line] || 0); return t; }
   // El sedal se gasta según lo que ha sufrido; repararlo cuesta poco y lo deja como nuevo.
-  addWear(u) { const id = this.s.equip.line, was = this.s.wear[id] || 0, w = this.s.wear[id] = Math.min(1, +(was + u / itemStats(gearById[id], this.s.gear[id]).dura).toFixed(4)); if (was < 0.7 && w >= 0.7) this.toast('Tu sedal está muy gastado. Repáralo en Equipo', 'bad'); }
+  addWear(u) { const id = this.s.equip.line, was = this.s.wear[id] || 0, w = this.s.wear[id] = Math.min(1, +(was + u * (1 - Math.min(80, this.stats().care) / 100) / itemStats(gearById[id], this.s.gear[id]).dura).toFixed(4)); if (was < 0.7 && w >= 0.7) this.toast('Tu sedal está muy gastado. Repáralo en Equipo', 'bad'); }
   repair(id) { const w = this.s.wear[id] || 0, c = repairCost(gearById[id], w); if (!w || this.s.coins < c) return false; this.s.coins -= c; delete this.s.wear[id]; this.commit(); return true; }
   buy(id) { const g = gearById[id], s = this.s; if (!g || s.gear[id] || s.coins < g.price || s.gems < g.gems) return false; s.coins -= g.price; s.gems -= g.gems; s.gear[id] = 1; s.equip[g.slot] = id; this.commit(); return true; }
   equipItem(id) { const g = gearById[id]; if (!g || !this.s.gear[id]) return false; this.s.equip[g.slot] = g.slot === 'acc' && this.s.equip.acc === id ? null : id; this.commit(); return true; }
@@ -72,25 +72,27 @@ export class Store {
   addCatch(c) {
     const s = this.s, sp = speciesById[c.id], r = RARITY[sp.rarity], st = this.stats(), ev = currentEvent(), prev = s.fish[c.id];
     const size = (c.cm - sp.cm[0]) / (sp.cm[1] - sp.cm[0]);
-    const coins = Math.round(r.coins * (0.75 + size * 0.7) * (1 + st.coins / 100) * ev.coins * (c.clean ? 1.2 : 1));
-    const xp = Math.round(r.xp * (1 + st.xp / 100) * ev.xp * (prev ? 1 : 2));
+    const twin = Math.random() * 100 < st.twin ? 2 : 1, gem = Math.random() * 100 < st.gem ? 1 + Math.floor(sp.rarity / 2) : 0;
+    const coins = twin * Math.round(r.coins * (0.75 + size * 0.7) * (1 + st.coins / 100) * ev.coins * (c.clean ? 1.2 : 1));
+    const xp = twin * Math.round(r.xp * (1 + st.xp / 100) * ev.xp * (prev ? 1 : 2));
     const record = !!prev && c.kg > prev.kg;
     s.fish[c.id] = { n: (prev?.n || 0) + 1, kg: Math.max(prev?.kg || 0, c.kg), cm: Math.max(prev?.cm || 0, c.cm), zone: prev?.zone || c.zone, first: prev?.first || Date.now(), seen: prev ? prev.seen : false };
     const t = s.stats; t.caught++; t.streak++; t.bestStreak = Math.max(t.bestStreak, t.streak); t.maxKg = Math.max(t.maxKg, c.kg); t.totalKg = +(t.totalKg + c.kg).toFixed(2); t.earned += coins; t.byRarity[sp.rarity]++; t.byZone[c.zone] = (t.byZone[c.zone] || 0) + 1;
     if (sp.rarity >= 3) t.epic++; if (sp.rarity >= 4) t.legend++; if (sp.rarity >= 5) t.myth++;
-    s.coins += coins; s.xp += xp; s.tutorial = true;
+    s.coins += coins; s.gems += gem; s.xp += xp; s.tutorial = true;
     this.refreshDaily(); if (s.event.key === ev.key && s.event.n < ev.goal) s.event.n++;
     this.track('catch', 1); this.track('kg', c.kg); this.track('coins', coins); if (c.clean) this.track('clean', 1); if (c.hot) this.track('hot', 1); if (sp.rarity >= 1) this.track('rare1', 1); if (sp.rarity >= 2) this.track('rare2', 1);
     if (!s.daily.species.includes(c.id)) { s.daily.species.push(c.id); this.track('species', 1); }
     let ups = 0, bonus = { coins: 0, gems: 0 };
     while (s.xp >= xpNeed(s.level)) { s.xp -= xpNeed(s.level); s.level++; ups++; const b = { coins: 60 + s.level * 30, gems: 2 + (s.level % 5 === 0 ? 5 : 0) }; bonus.coins += b.coins; bonus.gems += b.gems; this.give(b.coins, b.gems); }
-    this.commit(); return { coins, xp, isNew: !prev, record, ups, bonus, level: s.level };
+    this.commit(); return { coins, xp, twin: twin > 1, gem, isNew: !prev, record, ups, bonus, level: s.level };
   }
   addLoss() { this.s.stats.lost++; this.s.stats.streak = 0; this.commit(); }
   addHit(perfect) { this.s.stats.hits++; if (perfect) { this.s.stats.perfect++; this.track('perfect', 1); } }
   export() { return 'HONDO1.' + btoa(unescape(encodeURIComponent(JSON.stringify(this.s)))); }
   import(code) { try { const c = code.trim(); const m = /^(HONDO|HOOKED)1\./.exec(c); if (!m) return false; const raw = JSON.parse(decodeURIComponent(escape(atob(c.slice(m[0].length))))); if (!isObj(raw) || raw.v !== 1) return false; this.s = sanitize(raw); this.refreshDaily(); this.commit(); return true; } catch { return false; } }
-  reset() { const keep = this.s.settings; this.s = fresh(); this.s.settings = keep; this.refreshDaily(); this.commit(); }
+  adopt(s) { this.s = sanitize(s); this.refreshDaily(); this.rev++; this.save(); this.subs.forEach(f => f()); }
+  reset() { const keep = this.s.settings; this.s = fresh(); this.s.epoch = Date.now(); this.s.settings = keep; this.refreshDaily(); this.commit(); }
 }
 export const totalSpecies = SPECIES.length;
 export { GEAR };

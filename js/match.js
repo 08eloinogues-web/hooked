@@ -8,14 +8,16 @@ const RP = [10, 20, 40, 80, 160, 300];
 export const fishPoints = c => { const p = speciesById[c.id], k = (c.cm - p.cm[0]) / (p.cm[1] - p.cm[0]); return Math.round(RP[p.rarity] * (0.75 + 0.5 * Math.max(0, Math.min(1, k)))); };
 
 // Lo que cada jugador acumula en una ronda.
-export const newTally = () => ({ n: 0, pts: 0, best: 0, perf: 0, limp: 0, sp: [], obj: 0, kg: 0, top: 0, last: null });
-export function addCatch(t, c, target) { t.n++; t.pts += fishPoints(c); t.best = Math.max(t.best, c.kg); t.kg = +(t.kg + c.kg).toFixed(2); t.top = Math.max(t.top, speciesById[c.id].rarity); if (c.clean) t.limp++; if (!t.sp.includes(c.id)) t.sp.push(c.id); t.obj += c.id === target ? 100 : 10; t.last = { id: c.id, kg: c.kg, k: t.n }; return t; }
+export const newTally = () => ({ n: 0, pts: 0, best: 0, perf: 0, limp: 0, sp: [], obj: 0, kg: 0, cm: 0, top: 0, last: null });
+export function addCatch(t, c, target) { t.n++; t.pts += fishPoints(c); t.best = Math.max(t.best, c.kg); t.cm = Math.max(t.cm, c.cm || 0); t.kg = +(t.kg + c.kg).toFixed(2); t.top = Math.max(t.top, speciesById[c.id].rarity); if (c.clean) t.limp++; if (!t.sp.includes(c.id)) t.sp.push(c.id); t.obj += c.id === target ? 100 : 10; t.last = { id: c.id, kg: c.kg, k: t.n }; return t; }
 
 // team: el grupo suma junto hasta una meta. rate: meta por jugador y minuto.
 export const CHALLENGES = {
   puntos: { name: 'Todo suma', text: 'Gana quien más puntos pesque. Los peces raros valen mucho más.', unit: 'pts', val: t => t.pts },
   gordo: { name: 'Pez gordo', text: 'Solo cuenta tu pez más pesado.', unit: 'kg', val: t => t.best },
   cubo: { name: 'Cubo lleno', text: 'Gana quien más peces capture.', unit: 'peces', val: t => t.n },
+  largo: { name: 'El más grande', text: 'Solo cuenta tu pez más largo, de la cabeza a la cola.', unit: 'cm', val: t => t.cm },
+  saco: { name: 'Peso total', text: 'Suma los kilos de todos tus peces.', unit: 'kg', val: t => t.kg },
   mezcla: { name: 'Coleccionista', text: 'Gana quien más especies distintas capture. Cambia de señuelo.', unit: 'especies', val: t => t.sp.length },
   pulso: { name: 'Pulso perfecto', text: 'Cuenta cada acierto en el centro de la zona verde.', unit: 'perfectos', val: t => t.perf },
   seda: { name: 'Manos de seda', text: 'Solo cuentan los peces capturados sin un solo fallo.', unit: 'limpios', val: t => t.limp },
@@ -25,25 +27,27 @@ export const CHALLENGES = {
   eq_pulso: { team: 1, rate: 3, name: 'Pulso de equipo', text: 'Sumad aciertos perfectos entre todos.', unit: 'perfectos', val: t => t.perf },
 };
 export const isTeam = id => !!CHALLENGES[id].team;
-export const fmt = (id, v) => CHALLENGES[id].unit === 'kg' ? `${v.toLocaleString('es-ES', { maximumFractionDigits: v < 10 ? 2 : v < 1000 ? 1 : 0 })} kg` : Math.round(v).toLocaleString('es-ES');
+export const fmt = (id, v) => CHALLENGES[id].unit === 'kg' ? `${v.toLocaleString('es-ES', { maximumFractionDigits: v < 10 ? 2 : v < 1000 ? 1 : 0 })} kg` : Math.round(v).toLocaleString('es-ES') + (CHALLENGES[id].unit === 'cm' ? ' cm' : '');
+// Lo que se puede elegir al montar una competición: retos variados o siempre el mismo.
+export const GOALS = [['variado', 'Variado'], ['cubo', 'Más peces'], ['largo', 'Más grande'], ['gordo', 'Más pesado'], ['saco', 'Peso total'], ['puntos', 'Más puntos']];
 export const PRIZE = [5, 3, 2, 1], TEAM_PRIZE = 3;
 
 const num = (x, max) => { x = +x; return Number.isFinite(x) ? Math.max(0, Math.min(max, x)) : 0; };
 export const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g, '').trim().slice(0, 16) || 'Pescador';
 // Lo que llega de otro navegador no es de fiar: se limita a la forma y a los rangos esperados.
 export function cleanTally(t) {
-  const o = newTally(); if (!t || typeof t !== 'object') return o; o.n = Math.floor(num(t.n, 200)); o.pts = Math.round(num(t.pts, 60000)); o.best = num(t.best, 12000); o.perf = Math.floor(num(t.perf, 1400)); o.limp = Math.floor(num(t.limp, 200)); o.obj = Math.round(num(t.obj, 20000)); o.kg = num(t.kg, 1e6); o.top = Math.floor(num(t.top, 5));
+  const o = newTally(); if (!t || typeof t !== 'object') return o; o.n = Math.floor(num(t.n, 200)); o.pts = Math.round(num(t.pts, 60000)); o.best = num(t.best, 12000); o.perf = Math.floor(num(t.perf, 1400)); o.limp = Math.floor(num(t.limp, 200)); o.obj = Math.round(num(t.obj, 20000)); o.kg = num(t.kg, 1e6); o.cm = num(t.cm, 5000); o.top = Math.floor(num(t.top, 5));
   o.sp = Array.isArray(t.sp) ? [...new Set(t.sp.filter(x => typeof x === 'string' && Object.hasOwn(speciesById, x)))] : []; if (t.last && Object.hasOwn(speciesById, t.last.id)) o.last = { id: t.last.id, kg: num(t.last.kg, 12000), k: Math.floor(num(t.last.k, 200)) }; return o;
 }
 export const cleanRoom = (s, name) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g, '').trim().slice(0, 24) || `Sala de ${name}`;
-export const defaultCfg = () => ({ mode: 'libre', rounds: 3, mins: 3, zone: 'sorpresa', olas: true });
-export function cleanCfg(c, b = defaultCfg()) { const pick = (k, l) => l.includes(c?.[k]) ? c[k] : b[k]; return { mode: pick('mode', ['libre', 'comp', 'equipo']), rounds: pick('rounds', [1, 3, 5]), mins: pick('mins', [2, 3, 5]), zone: pick('zone', ['sorpresa', ...ZONES.map(z => z.id)]), olas: typeof c?.olas === 'boolean' ? c.olas : b.olas }; }
+export const defaultCfg = () => ({ mode: 'libre', rounds: 3, mins: 3, zone: 'sorpresa', olas: true, goal: 'variado' });
+export function cleanCfg(c, b = defaultCfg()) { const pick = (k, l) => l.includes(c?.[k]) ? c[k] : b[k]; return { mode: pick('mode', ['libre', 'comp', 'equipo']), rounds: pick('rounds', [1, 3, 5]), mins: pick('mins', [2, 3, 5]), zone: pick('zone', ['sorpresa', ...ZONES.map(z => z.id)]), olas: typeof c?.olas === 'boolean' ? c.olas : b.olas, goal: pick('goal', GOALS.map(g => g[0])) }; }
 
 export function makePlan(cfg, rnd = Math.random) {
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const ids = Object.keys(CHALLENGES), solo = shuffle(ids.filter(i => !isTeam(i))), team = shuffle(ids.filter(isTeam)), zones = shuffle(ZONES.map(z => z.id)), out = [];
   for (let i = 0; i < cfg.rounds; i++) {
-    const zone = cfg.zone === 'sorpresa' ? zones[i % zones.length] : cfg.zone, ch = cfg.mode === 'equipo' ? team[i % team.length] : solo[i % solo.length], r = { ch, zone, hour: [7, 12, 18.4, 22][Math.floor(rnd() * 4)], weather: ['sol', 'sol', 'lluvia', 'niebla'][Math.floor(rnd() * 4)] };
+    const zone = cfg.zone === 'sorpresa' ? zones[i % zones.length] : cfg.zone, ch = cfg.mode === 'equipo' ? team[i % team.length] : cfg.goal && cfg.goal !== 'variado' ? cfg.goal : solo[i % solo.length], r = { ch, zone, hour: [7, 12, 18.4, 22][Math.floor(rnd() * 4)], weather: ['sol', 'sol', 'lluvia', 'niebla'][Math.floor(rnd() * 4)] };
     if (ch === 'busca') { const l = SPECIES.filter(p => !p.event && p.zones.includes(zone) && p.rarity <= 1 && !p.needs?.line); r.target = l[Math.floor(rnd() * l.length)].id; }
     out.push(r);
   }

@@ -1,7 +1,7 @@
 // Conexión con el servidor de salas (WebSocket), con reconexión automática.
 import { cleanCode, cleanName } from './match.js';
 export { cleanCode, cleanName };
-const V = 2, SILENCE = 9000, GIVE_UP = 90000, rand = n => [...crypto.getRandomValues(new Uint32Array(n))].map(k => k.toString(36)).join('');
+const V = 3, SILENCE = 9000, GIVE_UP = 90000, rand = n => [...crypto.getRandomValues(new Uint32Array(n))].map(k => k.toString(36)).join('');
 export const newId = () => 'j' + rand(3), newKey = () => rand(8).slice(0, 56);
 // Dirección del servidor: por defecto, el mismo sitio que sirve el juego.
 export const serverUrl = () => { const u = document.querySelector('meta[name="hooked-server"]')?.content; if (u) return u === 'off' ? null : u; return location.protocol.startsWith('http') ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : null; };

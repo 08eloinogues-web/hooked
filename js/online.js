@@ -40,7 +40,7 @@ export class Online {
   }
   refresh() { if (this.status === 'conectado') this.net.send({ t: 'list' }); }
   who(name) { const a = this.app; a.main.s.name = cleanName(name); a.main.commit(); this.err = null; this.st = null; this.key = ''; this.waves = 0; this.rewarded = null; this.busy = true; if (!this.net) this.connect(); a.bump(); return { name0: a.main.s.name, av: a.main.s.avatar, gear: this.gear() }; }
-  create(name, o) { const w = this.who(name); this.net?.send({ t: 'create', ...w, name: o.name, pub: o.pub, max: o.max, cfg: { mode: o.mode, zone: o.zone } }); }
+  create(name, o) { const w = this.who(name); this.net?.send({ t: 'create', ...w, name: o.name, pub: o.pub, max: o.max, cfg: { mode: o.mode, zone: o.zone, goal: o.goal } }); }
   join(name, code) { code = cleanCode(code); if (code.length !== 4) { this.err = 'El código tiene 4 letras o números después de ' + NAME + '-.'; this.app.bump(); return; } const w = this.who(name); this.net?.send({ t: 'join', ...w, code }); }
   leave() { this.net?.leave(); }
   ended(why) {

@@ -22,9 +22,9 @@ export function rollFish(sp, hot, rnd = Math.random) {
   const kg = lerp(sp.kg[0], sp.kg[1], Math.pow(k, 1.9)) * (0.94 + rnd() * 0.12); return { cm: Math.round(cm), kg: kg < 10 ? +kg.toFixed(2) : +kg.toFixed(1), k };
 }
 export const needOf = (sp, k, power) => clamp(sp.hits + (k > 0.8 ? 1 : 0) - Math.floor(power / 45), 3, 7);
-export const luckOf = (st, r, hot) => st.luck + clamp((r - 8) / 20, 0, 1) * 12 + (hot ? 25 * (1 + st.hot / 100) : 0);
+export const luckOf = (st, r, hot, env) => st.luck + (env?.when === 'noche' ? st.moon : 0) + (env && env.weather !== 'sol' ? st.rain : 0) + clamp((r - 8) / 20, 0, 1) * 12 + (hot ? 25 * (1 + st.hot / 100) : 0);
 export const waitOf = (st, hot, rnd) => (3 + rnd() * 4.5) * (hot ? 0.65 : 1) / (1 + st.speed / 100);
-export const makeHot = (R, rnd) => [0, 1].map(i => { const a = (i ? 1 : -1) * (0.12 + rnd() * 0.36), r = lerp(8.5, Math.max(10, R - 1), rnd()); return { x: Math.sin(a) * r, z: -Math.cos(a) * r - 1, r: 1.9 }; });
+export const makeHot = (R, rnd, extra = 0) => (extra ? [0, 1, 2] : [0, 1]).map(i => { const a = i > 1 ? (rnd() - 0.5) * 0.2 : (i ? 1 : -1) * (0.12 + rnd() * 0.36), r = lerp(8.5, Math.max(10, R - 1), rnd()); return { x: Math.sin(a) * r, z: -Math.cos(a) * r - 1, r: 1.9 }; });
 export const isHot = (hot, p) => hot.some(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r);
 
 // remote: en una sala, el servidor decide puntos calientes, espera y pez. Sin sala vale null y todo ocurre aquí.
@@ -34,7 +34,7 @@ export class Fishing {
   go(s) { this.state = s; this.t = 0; this.on('state', s); }
   start() { this.clear(); this.makeHotspots(); this.setAim(this.aim.x, this.aim.z); this.go('aim'); }
   stop() { this.clear(); this.go('idle'); }
-  makeHotspots() { this.hot = this.remote ? this.remote.hot || [] : makeHot(this.store.stats().range, this.rnd); }
+  makeHotspots() { this.hot = this.remote ? this.remote.hot || [] : makeHot(this.store.stats().range, this.rnd, this.store.stats().spots); }
   // Limita el punto elegido al abanico que permite el alcance de la caña.
   setAim(x, z) { const R = this.store.stats().range; let a = Math.atan2(x, -(z + 1)), r = Math.hypot(x, z + 1); a = clamp(a, -0.62, 0.62); r = clamp(r, 6.5, R); this.aim = { x: Math.sin(a) * r, z: -Math.cos(a) * r - 1, r, max: R }; }
 
@@ -59,7 +59,7 @@ export class Fishing {
     this.wait = this.remote ? Infinity : base + 0.8; this.nibbles = []; const n = Math.floor(this.rnd() * 3); for (let i = 0; i < n; i++) this.nibbles.push(1 + (base - 1.2) * ((i + this.rnd() * 0.7) / n)); this.go('waiting');
   }
   bite(sent) {
-    const st = this.store.stats(), luck = luckOf(st, this.target.r, this.hotIn); this.sent = sent;
+    const st = this.store.stats(), luck = luckOf(st, this.target.r, this.hotIn, this.env); this.sent = sent;
     const first = !this.store.s.tutorial;
     this.sp = sent ? speciesById[sent.id] : first ? speciesById.perca : pickSpecies({ ...this.env, luck, lure: this.store.s.equip.lure, equip: this.store.s.equip }, this.rnd);
     this.window = (first ? 3.2 : 1.7 - this.sp.speed * 0.5) * (1 + st.window / 100); this.go('bite'); this.on('bite');
@@ -75,7 +75,7 @@ export class Fishing {
     };
     // Pez contra sedal
     f.force = forceOf(kg, resist, sp.rarity); f.pull = pullOf(kg, resist); f.ratio = f.pull / Math.max(0.5, st.kg); f.load = loadOf(f.ratio); f.shock = 1 - Math.min(st.shock, 95) * 0.007;
-    f.strain = 0; f.limit = 0.92 + this.rnd() * 0.16; f.red = 0; f.pulled = 0; f.tug = 0; f.out = this.target ? this.target.r || 12 : 12;
+    f.save = st.save; f.strain = 0; f.limit = 0.92 + this.rnd() * 0.16; f.red = 0; f.pulled = 0; f.tug = 0; f.out = this.target ? this.target.r || 12 : 12;
     if (!this.store.s.tutorial) { f.load = Math.min(f.load, 1); f.speed *= 0.8; f.zoneW *= 1.25; f.nextSurge = 99; }
     this.placeZone(); this.go('fight'); this.on('hook');
   }
@@ -118,6 +118,7 @@ export class Fishing {
       // En rojo el sedal se va dañando; fuera del rojo se recupera despacio. Rompe al agotar su aguante, no por un golpe de mala suerte.
       f.out = Math.max(2, lerp(this.target?.r || 12, 4, f.shown) + f.pulled); f.tension = Math.min(f.tension, f.max); const k = f.tension / f.max, red = tensionState(k) === 3;
       if (red) { if (!f.inRed) this.on('red'); f.red += dt; f.strain += dt * (0.24 + (k - 0.86) * 2.6) * f.load * (f.surge > 0 ? 1.25 : 1); } else f.strain = Math.max(0, f.strain - dt * 0.14); f.inRed = red;
+      if (f.strain >= f.limit && f.save > 0) { f.save--; f.strain = 0; f.surge = 0; f.tension = f.max * 0.4; f.inRed = false; this.on('saved'); }
       if (f.strain >= f.limit) { this.wearLine(true); this.lost = { kg: f.kg, ratio: f.ratio, misses: f.misses }; this.reason = 'snap'; this.store.addLoss(); this.go('lost'); this.on('snap'); }
     } else if (this.state === 'landing') { if (!this.leapt && this.t > 0.5) { this.leapt = true; this.on('leap'); } if (this.t >= LAND_TIME) { this.reward = this.store.addCatch(this.catch); this.go('result'); this.on('caught'); } }
   }

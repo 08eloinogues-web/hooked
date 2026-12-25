@@ -19,6 +19,10 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 - Con `hooked-server` en `off`, la etiqueta `hooked-web` (dirección `https://…`) hace que «Jugar con amigos» abra la web que sí tiene servidor.
 - **Alojarlo:** cualquier sitio con Node 20 o superior y WebSocket. En Render, con la configuración de `render.yaml`: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/08eloinogues-web/hooked)
 
+## Guardado
+
+`js/state.js` guarda en `localStorage` y `js/save.js` mantiene copias de respaldo: IndexedDB, una cookie del propio servidor (`/partida`; el servidor no guarda nada) y, publicado en claude.ai, los datos privados de cada cuenta. Al abrir se usa la partida más avanzada. «Guardar copia» crea un enlace `#partida=…` con todo el progreso; la parte tras `#` no se envía al servidor. Una copia que no se ha podido leer nunca se sobrescribe.
+
 ## Pruebas
 
-`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`.
+`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`.
