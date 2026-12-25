@@ -42,7 +42,7 @@ export class Saver {
     const job = Object.keys(this.V).map(k => this.open(k)), quick = Object.keys(this.V).filter(k => !this.V[k].slow).map(k => job[Object.keys(this.V).indexOf(k)]);
     await timed(Promise.all(quick), 2500).catch(() => {}); this.settle(true); await this.link(); this.booted = true; setInterval(() => this.beat(), 1000); this.beat();
   }
-  async open(k) { const v = this.V[k]; try { const t = await timed(v.read(), v.slow ? 90000 : 8000); v.ok = true; if (t) { const s = await unpack(t); if (s && (!this.pend || ahead(s, this.pend))) this.pend = s; } } catch { /* se intenta más tarde */ if (!v.slow && !v.again) { v.again = true; setTimeout(() => this.open(k), 15000); } } this.app.bump(); }
+  async open(k) { const v = this.V[k]; try { const t = await timed(v.read(), v.slow ? 90000 : 8000); v.ok = true; if (t) { const s = await unpack(t); if (s && (!this.pend || ahead(s, this.pend))) this.pend = s; } } catch { /* se intenta más tarde */ if ((v.tries = (v.tries || 0) + 1) < 5) { setTimeout(() => this.open(k), 15000); } } this.app.bump(); }
   // Aplica una copia mejor que la partida actual, solo cuando no interrumpe.
   settle(quiet) { const p = this.pend; if (!p) return; if (!ahead(p, this.s)) { this.pend = null; return; } if (!quiet && (!['titulo', 'menu'].includes(this.app.screen) || this.app.wipe || !this.app.ready || this.app.online.on)) return; this.pend = null; this.use(p, quiet); this.app.store.toast('Partida recuperada', 'good'); }
   use(s, quiet) { this.app.main.adopt(s); if (!quiet) { this.app.applySettings(); this.app.reloadWorld(); } this.app.bump(); }
