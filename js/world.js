@@ -23,10 +23,34 @@ const VIEW = { menu: { p: [-1.75, 2.02, 6.1], l: [1.5, 2.5, -20], f: 52 }, fish:
 const flashTex = () => tex(canvas(64, 64, g => { const d = g.createRadialGradient(32, 32, 0, 32, 32, 31); d.addColorStop(0, 'rgba(255,255,255,.95)'); d.addColorStop(.5, 'rgba(255,255,255,.5)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); }));
 const shadowTex = () => tex(canvas(128, 64, g => { g.filter = 'blur(4px)'; g.fillStyle = '#fff'; g.beginPath(); g.ellipse(72, 32, 40, 12, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(40, 32); g.lineTo(10, 16); g.lineTo(18, 32); g.lineTo(10, 48); g.fill(); }));
 
-class Splash { // gotas con física sencilla
-  constructor(n) { this.n = n; this.i = 0; this.p = new Float32Array(n * 3).fill(-99); this.a = new Float32Array(n); this.v = new Float32Array(n * 3); this.l = new Float32Array(n); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('aS', new THREE.BufferAttribute(this.a, 1)); this.u = { m: { value: flashTex() }, c: { value: new THREE.Color(1, 1, 1) }, h: { value: 800 } }; this.o = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, vertexShader: 'attribute float aS;uniform float h;varying float vA;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vA=clamp(aS*40.,0.,1.);gl_PointSize=min(aS*h/max(-p.z,.2),90.);gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D m;uniform vec3 c;varying float vA;void main(){float a=texture2D(m,gl_PointCoord).a;gl_FragColor=vec4(c,a*vA*.8);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); this.o.frustumCulled = false; }
-  burst(x, z, n, up, sp, size = .06) { n = Math.min(480, n * 2); for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, a = Math.random() * 6.28, r = Math.random(); this.p.set([x + Math.cos(a) * r * .15, .03, z + Math.sin(a) * r * .15], i * 3); this.v.set([Math.cos(a) * sp * (.3 + r), up * (.35 + Math.random() * .75), Math.sin(a) * sp * (.3 + r)], i * 3); this.a[i] = size * .42 * (.3 + Math.random() ** 2 * 1.6); this.l[i] = 1; } }
-  update(dt) { for (let i = 0; i < this.n; i++) if (this.l[i] > 0) { const k = i * 3; this.v[k + 1] -= 9.2 * dt; for (let j = 0; j < 3; j++) this.p[k + j] += this.v[k + j] * dt; if (this.p[k + 1] < -.02 && this.v[k + 1] < 0) { this.l[i] = 0; this.p[k + 1] = -99; } } this.o.geometry.attributes.position.needsUpdate = this.o.geometry.attributes.aS.needsUpdate = true; }
+class Splash { // agua en el aire: gotas alargadas por su velocidad, bruma que flota y espuma que queda un momento en la superficie
+  constructor(n) {
+    this.n = n; this.i = 0; this.live = 0; this.p = new Float32Array(n * 3).fill(-99); this.a = new Float32Array(n); this.k = new Float32Array(n * 2); this.v = new Float32Array(n * 3); this.l = new Float32Array(n); const g = new THREE.BufferGeometry(), at = (k, a, s) => { const b = new THREE.BufferAttribute(a, s); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); }; at('position', this.p, 3); at('aV', this.v, 3); at('aS', this.a, 1); at('aK', this.k, 2);
+    this.u = { m: { value: flashTex() }, c: { value: new THREE.Color(1, 1, 1) }, h: { value: 800 } };
+    // aK.x: 0 gota, 1 bruma, 2 espuma. aK.y: opacidad.
+    this.o = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, vertexShader: `attribute float aS;attribute vec3 aV;attribute vec2 aK;uniform float h;varying vec4 vD;varying vec2 vK;
+void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 v=(modelViewMatrix*vec4(aV,0.)).xyz;float s=length(v.xy),L=aK.x<.5?1.+min(s*.6,3.2):1.;vD=vec4(s>.01?v.xy/s:vec2(0.,1.),L,clamp(aS*40.,0.,1.));vK=aK;gl_PointSize=min(aS*L*h/max(-p.z,.2),aK.x<.5?90.:150.);gl_Position=projectionMatrix*p;}`, fragmentShader: `uniform sampler2D m;uniform vec3 c;varying vec4 vD;varying vec2 vK;
+void main(){vec2 q=gl_PointCoord*2.-1.;q.y=-q.y;float a;vec3 k=c;
+if(vK.x<.5){float u=dot(q,vD.xy),w=dot(q,vec2(-vD.y,vD.x))*(vD.z*1.5-.5),r=u*u+w*w*(1.+.5*u);if(r>1.)discard;a=smoothstep(1.,.25,r)*.8;vec2 g=vec2(q.x*vD.z,q.y*vD.z)-vec2(-.3,.35);k*=.72+.5*smoothstep(.9,.2,r)*step(0.,q.y)+1.1*smoothstep(.16,.0,dot(g,g));}
+else if(vK.x<1.5)a=texture2D(m,gl_PointCoord).a*.5;
+else{q.y*=2.6;float r=dot(q,q);if(r>1.)discard;a=smoothstep(1.,.7,r)*mix(.35,1.,smoothstep(.2,.8,r))*.75;}
+gl_FragColor=vec4(k,a*vD.w*vK.y);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` })); this.o.frustumCulled = false;
+  }
+  put(x, y, z, vx, vy, vz, s, kind, al) { const i = this.i = (this.i + 1) % this.n, k = i * 3; this.p[k] = x; this.p[k + 1] = y; this.p[k + 2] = z; this.v[k] = vx; this.v[k + 1] = vy; this.v[k + 2] = vz; this.a[i] = s; this.k[i * 2] = kind; this.k[i * 2 + 1] = al; this.l[i] = 1; this.live = 3; }
+  burst(x, z, n, up, sp, size = .06) {
+    n = Math.min(620, n * 2.6 | 0); const big = n > 90; for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, r = Math.random(), c = Math.cos(a), s = Math.sin(a), w = big && k % 3 ? 1 : 0, u = w ? .45 + r * .8 : .3 + r, h = up * (w ? .3 + Math.random() ** .6 * .65 : .35 + Math.random() * .8); this.put(x + c * r * .15, .03, z + s * r * .15, c * sp * u, h, s * sp * u, size * (w ? .2 + Math.random() ** 3 * .5 : .14 + Math.random() ** 4 * .75), 0, 1); }
+    // Bruma fina que sube con el golpe y se va deshaciendo.
+    if (up > 1.8) for (let k = 0, m = Math.min(16, n / 20 | 0); k < m; k++) { const a = Math.random() * 6.28, r = Math.random(); this.put(x + Math.cos(a) * r * .3, .1 + r * .1, z + Math.sin(a) * r * .3, Math.cos(a) * sp * .35, up * (.2 + Math.random() * .3), Math.sin(a) * sp * .35, size * (5 + Math.random() * 6), 1, .34); }
+  }
+  update(dt) {
+    if (this.live <= 0) return; this.live -= dt; const p = this.p, v = this.v; for (let i = 0; i < this.n; i++) if (this.l[i] > 0) { const k = i * 3, t = this.k[i * 2];
+      if (t === 0) { v[k + 1] -= 9.2 * dt; const f = 1 - dt * Math.min(3, .012 / (this.a[i] + .004)); v[k] *= f; v[k + 2] *= f; p[k] += v[k] * dt; p[k + 1] += v[k + 1] * dt; p[k + 2] += v[k + 2] * dt; if (p[k + 1] < -.02 && v[k + 1] < 0) { if (i % 4 === 0 && this.a[i] > .009) { p[k + 1] = .025; v[k] *= .06; v[k + 1] = 0; v[k + 2] *= .06; this.a[i] *= 1.9; this.k[i * 2] = 2; this.k[i * 2 + 1] = .8; this.live = Math.max(this.live, 1.6); } else { this.l[i] = 0; p[k + 1] = -99; } } }
+      else { if (t === 1) { v[k + 1] -= 1.5 * dt; const f = Math.exp(-dt * 2.4); v[k] *= f; v[k + 1] *= f; v[k + 2] *= f; this.a[i] *= 1 + dt * 1.1; } p[k] += v[k] * dt; p[k + 1] += v[k + 1] * dt; p[k + 2] += v[k + 2] * dt; if ((this.k[i * 2 + 1] -= dt * (t === 1 ? .36 : .6 + i % 7 * .12)) <= 0 || p[k + 1] < -.05) { this.l[i] = 0; p[k + 1] = -99; } } }
+    const A = this.o.geometry.attributes; A.position.needsUpdate = A.aS.needsUpdate = A.aV.needsUpdate = A.aK.needsUpdate = true;
+  }
 }
 
 // Un solo píxel inválido, visto de lejos, ensuciaría el brillo de toda la zona: se descarta al salir.
@@ -40,7 +64,7 @@ export class World {
     this.rig = { x: 0, z: 0, a: 0 }; this.rigG = new THREE.Group(); this.scene.add(this.rigG); this.rigG.add(this.cam);
     this.sky = new Sky(); this.scene.add(this.sky.mesh); this.envScene = new THREE.Scene(); this.envSky = this.sky.mesh.clone(); this.envScene.add(this.envSky); this.pm = new THREE.PMREMGenerator(r);
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = q > 0; const s = this.sun.shadow; s.mapSize.set(q > 1 ? 2048 : 1024, q > 1 ? 2048 : 1024); Object.assign(s.camera, { left: -62, right: 62, top: 50, bottom: -40, near: 1, far: 260 }); s.bias = -.0006; s.normalBias = .06; this.hemi = new THREE.HemisphereLight(0xffffff, 0x334433, 1); this.fill = new THREE.DirectionalLight(0xffffff, .5); this.fill.position.set(-2, 4, 9); this.scene.add(this.sun, this.sun.target, this.hemi, this.fill); this.sun.target.position.set(4, 0, -26);
-    this.spl = new Splash(1600); this.scene.add(this.spl.o); this.t = 0; this.hour = 18.4; this.wet = this.fogw = this.wetT = this.fogT = 0; this.weather = 'sol'; this.view = 'menu'; this.cp = V(...VIEW.menu.p); this.cl = V(...VIEW.menu.l); this.fov = 52; this.shake = 0; this.kick = 0; this.look = V(); this.lookT = { y: 0, p: 0 }; this.lookC = { y: 0, p: 0 }; this.wide = 0; this.jp = [0, 0, 0]; this.jv = [0, 0, 0]; this.pal = 0;
+    this.spl = new Splash(2000); this.scene.add(this.spl.o); this.t = 0; this.hour = 18.4; this.wet = this.fogw = this.wetT = this.fogT = 0; this.weather = 'sol'; this.view = 'menu'; this.cp = V(...VIEW.menu.p); this.cl = V(...VIEW.menu.l); this.fov = 52; this.shake = 0; this.kick = 0; this.look = V(); this.lookT = { y: 0, p: 0 }; this.lookC = { y: 0, p: 0 }; this.wide = 0; this.jp = [0, 0, 0]; this.jv = [0, 0, 0]; this.pal = 0;
     this.rodG = new THREE.Group(); this.cam.add(this.rodG); this.hand = buildHand(); this.rodA = 0; this.rodIn = 0; this.bendV = 0; this.bend = 0;
     this.bob = buildBobber(1.9); this.bob.visible = false; this.rigG.add(this.bob); this.bobP = V(0, 0, -12);
     const lg = new THREE.BufferGeometry(); this.lp = new Float32Array(33 * 2 * 3); lg.setAttribute('position', new THREE.BufferAttribute(this.lp, 3)); const li = []; for (let i = 0; i < 32; i++) li.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2); lg.setIndex(li); this.line = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .62, side: THREE.DoubleSide, depthWrite: false, fog: false })); this.line.frustumCulled = false; this.line.layers.set(1); this.rigG.add(this.line);
@@ -104,6 +128,8 @@ export class World {
   startLeap(G) { this.endLeap(); const c = G.catch, sp = G.fight.sp, big = this.bigOf(sp, c.cm); this.leap = { f: this.fishFor(fishKey(sp.id, c.v)), t: 0, s: big, r: sp.rarity }; this.leap.f.scale.setScalar(big); this.leap.f.visible = true; this.leap.f.rotation.order = 'XYZ'; const b = this.bobP; this.leap.x = b.x * .4; this.bst(this.leap.x, -6.6, 260, 5.4, 1.5, .1); for (let i = 0; i < 3; i++) this.ripple(this.leap.x, -6.6, this.t + i * .22, 1.8); this.shake = .25 + sp.rarity * .1; if (sp.rarity > 2 || c.v) { const l = this.leap.l = this.leapL; l.color.set(VARIANTS[c.v]?.color || RARITY[sp.rarity].color); l.intensity = 14; } }
   // El pez que está en el anzuelo: se construye una vez, durante la espera, y sirve para la pelea y para el salto final.
   fishFor(key) { if (this.ff?.key !== key) { this.dropFish(); const f = buildFish(key, this.q > 0); f.visible = false; this.rigG.add(f); this.ff = { key, f }; this.warm(f); } return this.ff.f; }
+  // Tamaño del pez en la pelea, de 0 a 1: da cuerpo a sus salpicaduras.
+  bulk(G) { const f = G.fight; return f ? clamp((this.bigOf(f.sp, f.cm) - .8) / 1.9) : .3; }
   dropFish() { if (this.ff) { this.ff.f.removeFromParent(); dispose(this.ff.f); this.ff = null; } }
   bigOf(sp, cm) { return clamp(.75 + Math.log10(1 + cm / 40) * .95, .8, 2.7) * (sp.rarity === 5 && this.leapBig(sp) ? 1.5 : 1); }
   // Sombra curiosa en la espera; en la pelea, el pez de verdad: lomo fuera del agua, carreras, saltos y cansancio.
@@ -125,7 +151,7 @@ export class World {
       if (air) { const j = 1 - f.jump / JUMP; y = Math.sin(j * Math.PI) * (.75 + s * .5) - .1; pitch = Math.cos(j * Math.PI) * .95; roll = Math.sin(t * 21) * .55; b.y = y + .47 * s * Math.sin(pitch); if (Math.random() < dt * 40) this.bst(b.x, b.z, 1, .5, .5, .04); }
       F.rotation.set(roll, this.fy + (air ? Math.sin(t * 17) * .22 : thr), pitch, 'YZX'); const c = Math.cos(pitch) * .47 * s; F.position.set(b.x - Math.cos(this.fy) * c, y, b.z + Math.sin(this.fy) * c); F.update(t, air ? 2.6 : f.surge > 0 ? 2.1 : 1.3 - k * .5, F.userData.L.serp ? 1.4 : air ? 3.4 : f.surge > 0 ? 3 : 1.5);
       S.position.set(F.position.x, .034, F.position.z); S.rotation.y = this.fy; S.scale.set(s, 1, s * 1.2); op = air ? .3 : .55; if (this.water.sw) { const q = toWorld(this.rig, b.x, b.z); F.position.y += this.water.height(q.x, q.z, t); }
-      if (!air && this.sub < .45 && Math.random() < dt * (1.5 + f.resist * 3)) { this.bst(F.position.x - Math.cos(this.fy) * .4 * s, F.position.z + Math.sin(this.fy) * .4 * s, 10 + s * 12 | 0, 1.4 + s * .5, .7, .055); this.ripple(F.position.x, F.position.z, t, .7 + s * .4); }
+      if (!air && this.sub < .45 && Math.random() < dt * (1.5 + f.resist * 3)) { this.bst(F.position.x - Math.cos(this.fy) * .4 * s, F.position.z + Math.sin(this.fy) * .4 * s, 10 + s * 12 | 0, 1.4 + s * .5, .7, .055); this.ripple(F.position.x, F.position.z, t, .7 + s * .4); this.onWater?.(this.bulk(G)); }
     } else if (!this.leap && this.ff) { if (st === 'lost' && this.ff.f.visible && G.t < .7) { this.ff.f.position.y -= dt * 1.2; this.ff.f.position.z -= dt * 5; op = .3; } else this.ff.f.visible = st === 'landing' && G.t < .5; }
     S.material.opacity += (op - S.material.opacity) * e(5); S.visible = S.material.opacity > .02; if (this.water.sw && S.visible) { const q = toWorld(this.rig, S.position.x, S.position.z); S.position.y += this.water.height(q.x, q.z, t) + .05; }
   }

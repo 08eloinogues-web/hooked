@@ -30,6 +30,12 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 `js/nature.js` genera la textura de detalle, rocas, hielo, árboles, exterior de las cabañas y embarcadero; `js/scenery.js` los coloca en cada zona y `js/sky.js` pinta cielo y agua (reflejos, fondo, espuma y lluvia). Las alturas del terreno (`HEIGHT`) no deben cambiar: la navegación y el servidor dependen de ellas. Las imágenes `img/*.webp` son capturas del propio juego.
 
+### Sonido y agua (3.14.0)
+- `js/foley.js` calcula unos 40 sonidos imitando su física, sin grabaciones ni archivos: burbujas para el agua, golpes de metal para el carrete, aire para la caña y gargantas para los animales. Son generadores: `Audio2.prep` los prepara unos milisegundos por fotograma.
+- `js/audio.js`: fondo por zona y hora (`AMB`), animales sueltos (`CALLS`), posición y distancia (`water`), eco de valle o de sitio abierto y sonidos mantenidos (`keep`: freno, manivela y sedal tenso).
+- `Splash` en `js/world.js`: gotas alargadas por su velocidad, bruma y espuma.
+- Prueba: `node test/sonido.mjs`.
+
 ### Equipo especial, anzuelos y mujer (3.13.0)
 - El mundo libre en solitario se ha retirado (la pesca libre con amigos sigue). El código queda en el historial, en la versión 3.12.0. `js/legado.js` devuelve en monedas, una sola vez, lo que valía cuanto tuviera la partida.
 - Nueva ranura `hook` (anzuelos). Cada variante tiene su conjunto (`fam` en `js/data.js`): Titán (gigantes), Nácar (albinos), Prisma (cromáticos) y Áureo (auras), con anzuelo, hilo y caña. `statsOf` suma las piezas; las tres juntas valen la mitad más.
