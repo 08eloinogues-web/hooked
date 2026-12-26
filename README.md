@@ -37,6 +37,11 @@ Tesoros, sorpresas y mejoras: `js/quest.js` guarda las reglas (mapas, doce pieza
 
 Personajes y retos: `js/tales.js` guarda las tres historias (doce encargos encadenados que llevan a El Abuelo, un pez que solo vive en la Fosa) y `js/people.js` coloca a los personajes, sus campamentos y las piezas que piden. `js/rally.js` define los seis retos, sus medallas y el reto del día; `js/course.js` genera los recorridos sobre el terreno real y mide el tiempo. Se prueban con `node test/libre.cjs gente 1280 720 <dir> <farero|exploradora|pescador>` y `node test/libre.cjs retos 1280 720 <dir> [reto…]`.
 
+### Personas y vegetación (3.10.0)
+- **Personas** (`js/person.js`): piel con poros y luz que la atraviesa, arrugas y ojos más vivos, manos con nudillos, tendones y uñas, lana con canalé y pelusa, vaqueros con costuras y bolsillos.
+- **Vegetación** (`js/nature.js`, `js/scenery.js`): hojas, agujas, palmas y helechos dibujados pieza a pieza, corteza con relieve y musgo. Las hojas pegadas a la cámara se funden sin rejilla de puntos.
+- **Al apuntar** la hierba se tumba y las ramas se apartan en la línea de tiro (`clearing` en `js/scenery.js`); al dejar de apuntar vuelven a su sitio.
+
 ### Armas, puntería y buceo libre (3.9.0)
 - **Manejo de verdad**: la pistola sale de la funda, las armas largas se llevan a la espalda, las dos manos agarran, el retroceso sube la mira y cada recarga se ve por pasos (`js/arms.js`).
 - **Apuntar**: botón de mira en el móvil, clic derecho o X en el ordenador, gatillo izquierdo con mando. El rifle usa su visor. Se dispara al centro de la pantalla y acertar en la cabeza hace más daño.
