@@ -37,6 +37,12 @@ Tesoros, sorpresas y mejoras: `js/quest.js` guarda las reglas (mapas, doce pieza
 
 Personajes y retos: `js/tales.js` guarda las tres historias (doce encargos encadenados que llevan a El Abuelo, un pez que solo vive en la Fosa) y `js/people.js` coloca a los personajes, sus campamentos y las piezas que piden. `js/rally.js` define los seis retos, sus medallas y el reto del día; `js/course.js` genera los recorridos sobre el terreno real y mide el tiempo. Se prueban con `node test/libre.cjs gente 1280 720 <dir> <farero|exploradora|pescador>` y `node test/libre.cjs retos 1280 720 <dir> [reto…]`.
 
+### Realismo de caza y buceo (3.8.0)
+- `js/flesh.js`: esculpe animales como volúmenes fundidos con esqueleto, pelo, escamas y caparazón. `js/fauna.js`: las especies y cómo se mueven. `js/guns.js`: armas con piezas móviles.
+- `js/fx.js`: barras de vida, retícula, marca de impacto, números, sangre, esquirlas, humo, fogonazo y casquillos.
+- `js/reef.js`: luz bajo el agua (la niebla con densidad negativa significa «bajo el agua»), arrecife, bancos de peces y traje de buceo.
+- Precios, daño, vida, botín y progreso son los mismos que en 3.7.0.
+
 ### Caza, buceo, barcas y artes (3.7.0)
 
 - `js/hunt.js`: reglas de armas, animales, botín, barcas y nasas, sin 3D. `test/hunt.mjs` las comprueba.
