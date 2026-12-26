@@ -1,4 +1,6 @@
 // Estado persistente: progreso, economía, misiones y guardado local.
+import { freshTales, cleanTales } from './tales.js';
+import { freshRally, cleanRally } from './rally.js';
 import { VARIANTS, splitFish, fishKey } from './variants.js';
 import { cleanBag, freshBag, coolerOf } from './market.js';
 import { freshQuest, cleanQuest } from './quest.js';
@@ -9,7 +11,7 @@ const KEY = 'hooked.save.v1';
 const fresh = () => ({
   v: 1, name: 'Pescador', avatar: 0, level: 1, xp: 0, coins: 120, gems: 5, zone: 'lago', zones: ['lago'],
   gear: { ribera: 1, roble: 1, nailon: 1, lombriz: 1 }, equip: { rod: 'ribera', reel: 'roble', line: 'nailon', lure: 'lombriz', acc: null },
-  fish: {}, vars: {}, style: {}, own: [], casa: { tro: Array(6).fill(null), fot: Array(3).fill(null), aq: [] }, libre: { ...freshBag(), ...freshQuest() }, wear: {}, daily: null, claimed: [], event: { key: '', n: 0, claimed: false }, tutorial: false, clock: 18.35, since: Date.now(), epoch: 0, at: 0,
+  fish: {}, vars: {}, style: {}, own: [], casa: { tro: Array(6).fill(null), fot: Array(3).fill(null), aq: [] }, libre: { ...freshBag(), ...freshQuest(), ...freshTales(), ...freshRally() }, wear: {}, daily: null, claimed: [], event: { key: '', n: 0, claimed: false }, tutorial: false, clock: 18.35, since: Date.now(), epoch: 0, at: 0,
   stats: { casts: 0, caught: 0, lost: 0, perfect: 0, hits: 0, misses: 0, streak: 0, bestStreak: 0, maxKg: 0, totalKg: 0, earned: 0, epic: 0, legend: 0, myth: 0, upgrades: 0, seconds: 0, byZone: {}, byRarity: [0, 0, 0, 0, 0, 0] },
   settings: { look: 1, music: 0.6, sfx: 0.8, quality: 'auto', shake: true, vibrate: true, cycle: true },
 });
@@ -23,7 +25,7 @@ export function sanitize(raw) {
   const s = merge(base, raw);
   s.fish = {}; for (const k in raw.fish || {}) { const f = raw.fish[k]; if (speciesById[k] && f && f.n > 0) s.fish[k] = { n: +f.n, kg: +f.kg || 0, cm: +f.cm || 0, zone: String(f.zone || 'lago'), first: +f.first || Date.now(), seen: !!f.seen }; }
   s.vars = {}; for (const k in isObj(raw.vars) ? raw.vars : {}) { const f = raw.vars[k], [b, v] = splitFish(k); if (v && k === fishKey(b, v) && s.fish[b] && f && f.n > 0) s.vars[k] = { n: +f.n, kg: +f.kg || 0, cm: +f.cm || 0 }; }
-  s.libre = { ...cleanBag(raw.libre), ...cleanQuest(raw.libre) }; s.own = cleanOwn(raw.own); s.style = legalStyle({ own: s.own, style: raw.style }); s.casa = cleanHouse(raw.casa, s);
+  s.libre = { ...cleanBag(raw.libre), ...cleanQuest(raw.libre), ...cleanTales(raw.libre), ...cleanRally(raw.libre) }; s.own = cleanOwn(raw.own); s.style = legalStyle({ own: s.own, style: raw.style }); s.casa = cleanHouse(raw.casa, s);
   const g = { ...fresh().gear }; for (const k in raw.gear || {}) if (gearById[k]) g[k] = Math.max(1, Math.min(MAX_LV, raw.gear[k] | 0)); s.gear = g;
   for (const slot in s.equip) { const e = gearById[s.equip[slot]]; if (!e || e.slot !== slot || !g[e.id]) s.equip[slot] = fresh().equip[slot]; }
   s.wear = {}; for (const k in isObj(raw.wear) ? raw.wear : {}) if (g[k] && gearById[k]?.slot === 'line') s.wear[k] = Math.max(0, Math.min(1, +raw.wear[k] || 0));

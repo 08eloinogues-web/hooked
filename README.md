@@ -35,6 +35,8 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 Tesoros, sorpresas y mejoras: `js/quest.js` guarda las reglas (mapas, doce piezas de colección, avistamientos y mejoras de explorador), `js/treasure.js` dibuja el mapa en pergamino a partir del relieve real y entierra el cofre, y `js/sea.js` hace aparecer delfines, ballenas, bancos de peces, restos de naufragio y tormentas mientras se navega. Las mejoras solo afectan al mundo libre.
 
+Personajes y retos: `js/tales.js` guarda las tres historias (doce encargos encadenados que llevan a El Abuelo, un pez que solo vive en la Fosa) y `js/people.js` coloca a los personajes, sus campamentos y las piezas que piden. `js/rally.js` define los seis retos, sus medallas y el reto del día; `js/course.js` genera los recorridos sobre el terreno real y mide el tiempo. Se prueban con `node test/libre.cjs gente 1280 720 <dir> <farero|exploradora|pescador>` y `node test/libre.cjs retos 1280 720 <dir> [reto…]`.
+
 ## Pruebas
 
 `npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/home.cjs <ancho> <alto> <dir> <ropa|casa|peces>` (personalizar, cabaña y variantes), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`. `feel.cjs camara` va en 390×844 o 1280×720. Mundo libre: `node test/libre.cjs <andar|barca|pesca|mercado|tesoro|mar|mejoras|tactil> <ancho> <alto> <dir>` y `fotos` con `isla:hora:giro`. Para mirar piezas sueltas: `test/walk.html`, `test/room.html#salon;{"ca_s":2}` y `test/gear.html#rod`.

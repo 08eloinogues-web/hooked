@@ -77,6 +77,7 @@ export const SPECIES = [
   N({ line: 4, rod: 4, lure: ['brasa'] }, 'ignar', 'Ignar', 5, ['volcan'], [2500, 9800], [1400, 3600], 7, 1.20, 0.99, 'abisal', ['brasa'], 'noche', 'sol', 'El volcán no despierta solo.'),
   { ...S('koiluna', 'Koi espectral', 4, [], [4, 16], [50, 98], 5, 0.86, 0.5, 'calmo', ['mosca', 'luminoso'], 'noche', 'niebla', 'Translúcida como la luna en el agua. Solo aparece durante la Luna Espectral.'), event: 'luna' },
   { ...S('celacanto', 'Celacanto', 5, [], [30, 98], [110, 200], 6, 0.95, 0.75, 'abisal', ['calamar', 'lombriz'], 'noche', 'lluvia', 'Se creía extinto. La Marea Ancestral lo devuelve a la superficie.'), event: 'marea' },
+  { ...S('abuelo', 'El Abuelo', 5, [], [120, 240], [240, 330], 6, 0.88, 0.7, 'calmo', ['lombriz'], 'noche', 'niebla', 'Barbas blancas y lomo de roca. Bruno lo buscó cuarenta años en el lado equivocado del mar.'), wild: true },
 ];
 // Equipo mínimo de una especie: qué falta para que pueda picar. Las especies sin requisitos pican siempre; con equipo prestado (competiciones) solo cuenta el señuelo.
 export function lacks(sp, equip) { const n = sp.needs, o = []; if (!n || !equip) return o; for (const k of equip.lent ? [] : ['rod', 'line']) if (n[k] && (gearById[equip[k]]?.tier ?? 0) < n[k]) o.push(k); if (n.lure && !n.lure.includes(equip.lure)) o.push('lure'); return o; }

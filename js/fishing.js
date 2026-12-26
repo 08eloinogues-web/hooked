@@ -62,7 +62,7 @@ export class Fishing {
   bite(sent) {
     const st = this.store.stats(), luck = luckOf(st, this.target.r, this.hotIn, this.env); this.sent = sent;
     const first = !this.store.s.tutorial;
-    this.sp = sent ? speciesById[sent.id] : first ? speciesById.perca : pickSpecies({ ...this.env, luck, lure: this.store.s.equip.lure, equip: this.store.s.equip }, this.rnd);
+    this.sp = sent ? speciesById[sent.id] : first ? speciesById.perca : this.env.legend && this.rnd() < this.env.legend ? speciesById.abuelo : pickSpecies({ ...this.env, luck, lure: this.store.s.equip.lure, equip: this.store.s.equip }, this.rnd);
     this.window = (first ? 3.2 : 1.7 - this.sp.speed * 0.5) * (1 + st.window / 100); this.go('bite'); this.on('bite');
   }
   hook() {
@@ -79,6 +79,7 @@ export class Fishing {
     f.force = forceOf(kg, resist, sp.rarity); f.pull = pullOf(kg, resist); f.ratio = f.pull / Math.max(0.5, st.kg); f.load = loadOf(f.ratio); f.shock = 1 - Math.min(st.shock, 95) * 0.007;
     f.save = st.save; f.strain = 0; f.limit = 0.92 + this.rnd() * 0.16; f.red = 0; f.pulled = 0; f.tug = 0; f.out = this.target ? this.target.r || 12 : 12;
     if (!this.store.s.tutorial) { f.load = Math.min(f.load, 1); f.speed *= 0.8; f.zoneW *= 1.25; f.nextSurge = 99; }
+    if (sp.wild) f.load = Math.min(f.load, 1.05); // con el sedal trenzado de Bruno
     this.placeZone(); this.go('fight'); this.on('hook');
   }
   placeZone() { const f = this.fight, m = f.zoneW / 2 + 0.05; f.zoneC = lerp(m, 1 - m, this.rnd()); f.zoneV = f.resist > 0.62 ? (this.rnd() < 0.5 ? -1 : 1) * 0.07 * f.resist : 0; }

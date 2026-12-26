@@ -4,6 +4,7 @@ import { clamp, lerp, sm, rng, dispose } from './util.js';
 import { Kit, S, sheet, lathe, torus, rbox } from './stuff.js';
 import { glowTex } from './fish.js';
 import { M } from './util.js';
+import { SIGHT } from './quest.js';
 
 const PI = Math.PI, V = () => new THREE.Vector3(), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), R = (a, b) => a + Math.random() * (b - a);
 // Interpola una tabla [z, valor…] con curva suave.
@@ -43,7 +44,7 @@ export class Sea {
   frenzy(p) { return this.ev?.id === 'banco' && Math.hypot(p.x - this.ev.x, p.z - this.ev.z) < 17; }
   deep(x, z, r = 5) { const T = this.o.T; if (Math.hypot(x, z) > 505) return false; for (let i = 0; i < 6; i++) if (T.h(x + Math.sin(i) * r, z + Math.cos(i) * r) > -5) return false; return true; }
   spot(d0, d1, spread) { const b = this.o.b; for (let i = 0; i < 40; i++) { const a = b.a + R(-spread, spread) * (1 + i * .04), d = R(d0, d1), x = b.x + Math.sin(a) * d, z = b.z + Math.cos(a) * d; if (this.deep(x, z, 8)) return { x, z, a }; } return null; }
-  draw() { if (!this.bag.length) { this.bag = ['delfines', 'barriles', 'banco', 'ballena', 'tormenta']; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } if (!this.o.s.libre.av.length) this.bag.sort((a, b) => (a === 'delfines') - (b === 'delfines')); if (this.last === this.bag[4] ) this.bag.reverse(); } return this.bag.pop(); }
+  draw() { const want = Object.keys(SIGHT).find(k => this.o.wants(k)); if (want && this.last !== want) return want; if (!this.bag.length) { this.bag = ['delfines', 'barriles', 'banco', 'ballena', 'tormenta']; for (let i = 4; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } if (!this.o.s.libre.av.length) this.bag.sort((a, b) => (a === 'delfines') - (b === 'delfines')); if (this.last === this.bag[4] ) this.bag.reverse(); } return this.bag.pop(); }
   start(id) {
     this.end(); const o = this.o, b = o.b, say = t => o.app.store.toast(t, 'good'), dir = e => rumbo(e.x - b.x, e.z - b.z); let e = null, q;
     if (id === 'delfines') { q = this.spot(26, 34, 1.1); if (!q) return false; e = { ...q, a: b.a, v: 7, m: [0, 1, 2, 3].map(i => { const m = cetacean(2.7 + (i % 3) * .2 - (i === 3 ? .7 : 0), false); this.g.add(m); return { m, u: [-1.5, 1.4, -3.3, 2.9][i], w: [0, -1.4, -2.4, .9][i], ph: i * .37, up: false }; }), T: 48 }; say('¡Delfines! Sigue navegando y saltarán contigo'); }
@@ -54,14 +55,14 @@ export class Sea {
     if (!e) return false; Object.assign(e, { id, t: 0 }); this.ev = e; this.last = id; return true;
   }
   end() { const e = this.ev; if (!e) return; if (e.id === 'tormenta') { this.w.setWeather('sol'); this.o.app.nextW = 60; } for (const c of [...this.g.children]) { c.removeFromParent(); dispose(c); } this.ev = null; this.next = R(22, 40) / (this.o.s.libre.mej.catalejo ? 1.6 : 1); this.o.app.bump(); }
-  seen(id) { const c = this.o.quest.sight(this.o.app.store, id); if (c) { this.o.app.store.toast(`Nuevo avistamiento en tu diario: +${c} monedas`, 'good'); this.o.app.audio.play('level'); } }
+  seen(id) { this.o.tale('ver', { id }); const c = this.o.quest.sight(this.o.app.store, id); if (c) { this.o.app.store.toast(`Nuevo avistamiento en tu diario: +${c} monedas`, 'good'); this.o.app.audio.play('level'); } }
   // Barril al alcance de la barca
   near(p, r = 5) { return this.ev?.id === 'barriles' ? this.ev.m.find(q => Math.hypot(q.x - p.x, q.z - p.z) < r) : null; }
   take(q) { const e = this.ev; q.m.removeFromParent(); dispose(q.m); e.m = e.m.filter(o => o !== q); this.w.spl.burst(q.x, q.z, 40, 2.2, 1, .07); this.w.water.ring(q.x, q.z, this.w.t, 1.3); if (!e.m.length) this.end(); }
   mark() { const e = this.ev; return e && e.id !== 'tormenta' ? { x: e.x, z: e.z, c: { banco: '#8fe3ff', barriles: '#e8b27a', ballena: '#b9c9ff', delfines: '#b9c9ff' }[e.id] } : null; }
   update(dt) {
     const o = this.o, w = this.w, b = o.b, t = w.t, W = w.water, sail = o.mode === 'barca', e = this.ev; const k = this.storm ? 1.75 : 1; this.k += (k - this.k) * (1 - Math.exp(-dt * .25)); W.sw = this.sw0 * this.k; W.u.uSw.value = W.sw;
-    if (!e) { if (sail && !o.angling && Math.abs(b.v) > 2.5 && this.deep(b.x, b.z, 6) && (this.next -= dt) < 0 && !this.start(this.draw())) this.next = 3; return; }
+    if (!e) { if (sail && !o.angling && !o.race && Math.abs(b.v) > 2.5 && this.deep(b.x, b.z, 6) && (this.next -= dt) < 0 && !this.start(this.draw())) this.next = 3; return; }
     e.t += dt; const d = Math.hypot(e.x - b.x, e.z - b.z); if (this['do_' + e.id](e, dt, t, d, W) === false || e.t > e.T && !(e.id === 'banco' && o.angling) || d > 260) this.end();
   }
   do_delfines(e, dt, t, d) {
