@@ -23,7 +23,7 @@ export function rollFish(sp, hot, rnd = Math.random) {
   const kg = lerp(sp.kg[0], sp.kg[1], Math.pow(k, 1.9)) * (0.94 + rnd() * 0.12); return { cm: Math.round(cm), kg: kg < 10 ? +kg.toFixed(2) : +kg.toFixed(1), k };
 }
 export const needOf = (sp, k, power, v) => clamp(sp.hits + (k > 0.8 ? 1 : 0) + (v === 'mitico' ? 1 : 0) - Math.floor(power / 45), 3, 7);
-export const luckOf = (st, r, hot, env) => st.luck + (env?.when === 'noche' ? st.moon : 0) + (env && env.weather !== 'sol' ? st.rain : 0) + clamp((r - 8) / 20, 0, 1) * 12 + (hot ? 25 * (1 + st.hot / 100) : 0);
+export const luckOf = (st, r, hot, env) => st.luck + (env?.when === 'noche' ? st.moon : 0) + (env && env.weather !== 'sol' ? st.rain : 0) + clamp((r - 8) / 20, 0, 1) * 12 + (hot ? 25 * (1 + st.hot / 100) : 0) + (env?.extra || 0);
 export const waitOf = (st, hot, rnd) => (3 + rnd() * 4.5) * (hot ? 0.65 : 1) / (1 + st.speed / 100);
 export const makeHot = (R, rnd, extra = 0) => (extra ? [0, 1, 2] : [0, 1]).map(i => { const a = i > 1 ? (rnd() - 0.5) * 0.2 : (i ? 1 : -1) * (0.12 + rnd() * 0.36), r = lerp(8.5, Math.max(10, R - 1), rnd()); return { x: Math.sin(a) * r, z: -Math.cos(a) * r - 1, r: 1.9 }; });
 export const isHot = (hot, p) => hot.some(h => Math.hypot(h.x - p.x, h.z - p.z) < h.r);
@@ -35,7 +35,7 @@ export class Fishing {
   go(s) { this.state = s; this.t = 0; this.on('state', s); }
   start() { this.clear(); this.makeHotspots(); this.setAim(this.aim.x, this.aim.z); this.go('aim'); }
   stop() { this.clear(); this.go('idle'); }
-  makeHotspots() { this.hot = this.remote ? this.remote.hot || [] : makeHot(this.store.stats().range, this.rnd, this.store.stats().spots); }
+  makeHotspots() { this.hot = this.remote ? this.remote.hot || [] : makeHot(this.store.stats().range, this.rnd, this.store.stats().spots); if (this.env.frenzy) this.hot.push({ x: 0, z: -13, r: 9 }); }
   // Limita el punto elegido al abanico que permite el alcance de la caña.
   setAim(x, z) { const R = this.store.stats().range; let a = Math.atan2(x, -(z + 1)), r = Math.hypot(x, z + 1); a = clamp(a, -0.62, 0.62); r = clamp(r, 6.5, R); this.aim = { x: Math.sin(a) * r, z: -Math.cos(a) * r - 1, r, max: R }; }
 

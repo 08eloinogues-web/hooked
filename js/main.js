@@ -39,7 +39,7 @@ class App {
   back() { if (this.open.on && this.backOpen()) return; if (this.online.tre) { this.online.tre = false; this.audio.play('back'); this.bump(); return; } if (this.online.on && this.online.st) { this.online.ask = !this.online.ask; this.audio.play('back'); this.bump(); return; } if (this.screen === 'titulo' || this.wipe) return; this.audio.play('back'); if (this.screen === 'pesca') { if (this.G.state === 'landing') return; if (this.G.state === 'result') this.leaveResult(); else if (['fight', 'bite'].includes(this.G.state)) this.store.addLoss(); this.G.stop(); this.world.endLeap(); } else if (this.screen === 'menu') return; this.screen = 'menu'; this.param = null; this.studio.hide(); $('studio').hidden = true; this.gear(); this.bump(); }
   // Volver dentro del mundo libre: de pescar o del mercado se regresa a explorar; explorando se pregunta antes de salir.
   backOpen() {
-    const o = this.open; if (this.wipe) return true; this.audio.play('back'); if (this.screen === 'mundo') { o.panel = o.panel ? null : 'salir'; o.halt(); this.bump(); return true; }
+    const o = this.open; if (this.wipe) return true; this.audio.play('back'); if (this.screen === 'mundo') { if (o.dig) return true; if (o.panel) o.shut(); else { o.panel = 'salir'; o.halt(); this.bump(); } return true; }
     if (this.screen === 'pesca') { if (this.G.state === 'landing') return true; if (['fight', 'bite'].includes(this.G.state)) this.store.addLoss(); this.G.stop(); this.world.endLeap(); }
     this.studio.hide(); $('studio').hidden = true; this.gear(); o.endFish(); this.screen = 'mundo'; this.param = null; this.bump(); return true; }
   enter() { this.audio.start(); this.applySettings(); this.go(this.online.invite ? 'amigos' : 'menu'); }

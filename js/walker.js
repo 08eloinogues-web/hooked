@@ -40,13 +40,15 @@ export class Walker {
     }
     const c2 = Math.cos(p * 2 + .4), dn = o.pick ? Math.sin(o.pick * Math.PI) : 0; this.hip.position.set(Math.sin(p) * -.018 * W + shift * .022, HIP + W * lerp(c2 * .017 - .012, c2 * .045 - .035, run) - dn * .4 + breath * .002 * idle, 0); set(this.hip, 0, Math.sin(p) * .1 * W, (Math.sin(p) * .035 - 0) * W + shift * .025);
     // Tronco y cabeza contrarrestan la cadera
-    set(this.T, W * lerp(.05, .2, run) + dn * .75 + S * -.12 + breath * .008, -Math.sin(p) * lerp(.16, .26, run) * W + Math.sin(t * 2.2) * .28 * S, -shift * .04 - this.lean * .5); this.T.position.y = -.05;
+    const dg = o.dig != null, ds = dg ? Math.sin(o.dig * 6.2832) : 0;
+    set(this.T, W * lerp(.05, .2, run) + dn * .75 + (dg ? .5 + ds * .2 : 0) + S * -.12 + breath * .008, -Math.sin(p) * lerp(.16, .26, run) * W + Math.sin(t * 2.2) * .28 * S, -shift * .04 - this.lean * .5); this.T.position.y = -.05;
     const lk = clamp(o.look || 0, -.9, .9); this.lk = (this.lk || 0) + (lk - (this.lk || 0)) * e(5); set(this.N, -W * lerp(.03, .15, run) - S * .95 + dn * .2 + Math.sin(t * .47) * .04 * idle, Math.sin(p) * .06 * W + this.lk + (Math.sin(t * .31) * .28 + Math.sin(t * .83) * .06) * idle * (o.look ? .2 : 1), 0); const b = (t * .27 + .3) % 1; this.lid.rotation.x = b < .035 ? .72 * Math.sin(b / .035 * Math.PI) : 0;
     // Brazos
     for (const [g, q, sd] of [[this.aL, Math.PI, 1], [this.aR, 0, -1]]) {
       const sn = Math.sin(p + q); let x = -(sn * lerp(.42, .72, run) + run * .1) * W, f = -(lerp(.16, 1.45, run) + Math.max(0, sn) * lerp(.28, .25, run)) * W, z = sd * (.06 + run * .05 * W + breath * .006), y = 0; x += -.03 * idle; f -= (.14 + breath * .015) * idle; x -= this.air * .5 * (1 - S); z += sd * this.air * .6 * (1 - S); f -= this.air * .5 * (1 - S);
       if (S > .02) { const a = t * 4.4 + q, m = a % 6.2832; x = lerp(x, -m - .2, S); if (m > 5.9 || m < .1) x = lerp(x, x, 1); f = lerp(f, -.25 - .9 * Math.max(0, Math.sin(m - 3.3)), S); z = lerp(z, sd * .22, S); }
       if (dn && sd < 0) { x = lerp(x, -1.15, dn); f = lerp(f, -.2, dn); } if (o.talk && sd < 0) { const k = .5 + .5 * Math.sin(t * .9), w = sm(.55, .9, k); x -= w * .55; f -= w * (1.1 + Math.sin(t * 6) * .16); }
+      if (dg) { x = -.62 + ds * .16 - (sd > 0 ? .22 : 0); f = -.42 - ds * .12; z = -sd * .16; }
       if (o.hold) { x = lerp(x, -.55, o.hold); f = lerp(f, -1.25, o.hold); z = lerp(z, -sd * .1, o.hold); } set(g.u, x, y, z); set(g.f, f);
     }
     // Al nadar el cuerpo se tumba hacia delante, a ras de agua

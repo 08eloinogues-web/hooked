@@ -2,7 +2,8 @@
 import { SPECIES, speciesById, RARITY, lacks } from './data.js';
 import { VARIANTS } from './variants.js';
 
-export const COOLER = 24; // peces que caben en la nevera
+export const COOLER = 24; // peces que caben en la nevera; cada mejora suma 12
+export const coolerOf = s => COOLER + 12 * (s.libre.mej?.nevera || 0);
 // Cosas que aparecen en las playas y el monte: valor, frecuencia y tipos de isla (vacío: todas).
 export const OBJ = {
   concha: { name: 'Concha', plural: 'Conchas', coins: 14, w: 9, on: [] },
@@ -17,7 +18,7 @@ export const OBJ = {
   moneda: { name: 'Moneda antigua', plural: 'Monedas antiguas', coins: 130, w: 1.6, on: [] },
   cofre: { name: 'Cofre del tesoro', plural: 'Cofres del tesoro', coins: 420, w: .45, on: [] },
 };
-const hash = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return (h >>> 0) / 2 ** 32; };
+export const hash = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return (h >>> 0) / 2 ** 32; };
 // Lo que paga hoy el puerto por cada especie: nunca menos que su precio de siempre y hasta un 60 % más.
 export const demand = (id, day) => 1 + Math.round(hash(day + ':' + id) ** 1.6 * 12) * .05;
 export const worthOf = (f, day) => Math.round(f.val * demand(f.id, day));
@@ -34,7 +35,7 @@ const isObj = o => o && typeof o === 'object' && !Array.isArray(o), num = (x, a 
 export const freshBag = () => ({ nevera: [], bolsa: {}, visto: { day: '', got: [] }, enc: { day: '', list: [] }, islas: [], vendido: 0 });
 export function cleanBag(r) {
   const b = freshBag(); if (!isObj(r)) return b;
-  if (Array.isArray(r.nevera)) b.nevera = r.nevera.filter(f => isObj(f) && speciesById[f.id]).slice(0, COOLER).map(f => ({ id: f.id, v: VARIANTS[f.v] ? f.v : null, kg: num(f.kg), cm: num(f.cm), val: Math.round(num(f.val, 0, 2e5)) }));
+  if (Array.isArray(r.nevera)) b.nevera = r.nevera.filter(f => isObj(f) && speciesById[f.id]).slice(0, COOLER + 24).map(f => ({ id: f.id, v: VARIANTS[f.v] ? f.v : null, kg: num(f.kg), cm: num(f.cm), val: Math.round(num(f.val, 0, 2e5)) }));
   if (isObj(r.bolsa)) for (const k in r.bolsa) if (OBJ[k]) { const n = Math.floor(num(r.bolsa[k], 0, 999)); if (n) b.bolsa[k] = n; }
   if (isObj(r.visto) && Array.isArray(r.visto.got)) b.visto = { day: String(r.visto.day || ''), got: r.visto.got.filter(x => typeof x === 'string').slice(0, 200) };
   if (isObj(r.enc) && Array.isArray(r.enc.list)) b.enc = { day: String(r.enc.day || ''), list: r.enc.list.filter(o => isObj(o) && speciesById[o.id]).slice(0, 3).map(o => ({ id: o.id, n: num(o.n, 1, 9), coins: num(o.coins, 0, 1e4), gems: num(o.gems, 0, 5), done: !!o.done })) };
