@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, sm, rng, dispose, M } from './util.js';
 import { Kit, S, cord, torus, cyl, ball, lathe } from './stuff.js';
 import { pickSpecies, rollFish } from './fishing.js';
-import { Hunt, nasasMax, NASA_MIN } from './hunt.js';
+import { Hunt, nasasMax, NASA_MIN, AIR } from './hunt.js';
 import { OBJ } from './market.js';
 import { levelOf } from './quest.js';
 
@@ -21,7 +21,7 @@ export class Ways {
     ['red', lv('red'), !!q && !this.net && this.cool <= 0, this.cool > 0 ? `Se está secando: ${Math.ceil(this.cool)} s` : q ? 'Lánzala al agua que tienes delante' : 'Acércate al agua'],
     ['nasas', lv('nasas'), sea && s.libre.nas.length < nasasMax(s) && o.T.h(b.x, b.z) < -2.5, !sea ? 'Se echan desde la barca' : s.libre.nas.length >= nasasMax(s) ? 'Ya están todas en el agua' : `Echar una aquí. Vuelve en ${NASA_MIN} minutos`],
     ['curri', lv('curri'), sea, !sea ? 'Se usa navegando' : this.troll ? 'Recogerlo' : 'Échalo y navega: el pez pica solo'],
-    ['gafas', lv('gafas'), sea ? Math.abs(b.v) < 3 && o.T.h(b.x, b.z) < -2.6 : o.p.swim && o.deep.spot(o.p), sea ? 'Saltar al agua y bucear' : o.p.swim ? 'Sumergirte aquí' : 'Nada mar adentro o salta desde la barca']]; }
+    ['gafas', 1, sea ? Math.abs(b.v) < 3 && o.deep.spot(b) : o.p.swim && o.deep.spot(o.p), `${sea ? o.deep.spot(b) ? 'Saltar al agua y bucear.' : 'Aquí cubre poco.' : o.p.swim ? o.deep.spot(o.p) ? 'Sumergirte aquí.' : 'Aquí cubre poco: nada mar adentro.' : 'Nada mar adentro o salta desde la barca.'} Aguantas ${AIR[lv('gafas')]} segundos`]]; }
   use(id) { const o = this.o; o.panel = null; if (id === 'red') this.cast(); else if (id === 'nasas') this.lay(); else if (id === 'curri') this.tow(); else if (id === 'gafas') o.deep.enter(); o.ak = null; o.app.bump(); }
   // ---- Red ----
   cast() { const o = this.o, q = o.spot(); if (!q || this.net || this.cool > 0) return; const big = levelOf(o.s, 'red') > 1, d = big ? 7.2 : 6.2, m = netMesh(), x = q.x - Math.sin(q.a) * d, z = q.z - Math.cos(q.a) * d; this.g.add(m); const p = o.mode === 'barca' ? o.b : o.p; if (o.mode === 'pie') p.a = q.a + PI; this.net = { m, x0: p.x, z0: p.z, y0: (o.mode === 'barca' ? .9 : p.y + 1.2), x, z, t: 0, n: 0, max: big ? 7 : 4, r: big ? 2.9 : 2.2, nx: 1.7, L: [] }; o.app.audio.play('cast'); }

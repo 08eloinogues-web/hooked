@@ -37,6 +37,13 @@ Tesoros, sorpresas y mejoras: `js/quest.js` guarda las reglas (mapas, doce pieza
 
 Personajes y retos: `js/tales.js` guarda las tres historias (doce encargos encadenados que llevan a El Abuelo, un pez que solo vive en la Fosa) y `js/people.js` coloca a los personajes, sus campamentos y las piezas que piden. `js/rally.js` define los seis retos, sus medallas y el reto del día; `js/course.js` genera los recorridos sobre el terreno real y mide el tiempo. Se prueban con `node test/libre.cjs gente 1280 720 <dir> <farero|exploradora|pescador>` y `node test/libre.cjs retos 1280 720 <dir> [reto…]`.
 
+### Armas, puntería y buceo libre (3.9.0)
+- **Manejo de verdad**: la pistola sale de la funda, las armas largas se llevan a la espalda, las dos manos agarran, el retroceso sube la mira y cada recarga se ve por pasos (`js/arms.js`).
+- **Apuntar**: botón de mira en el móvil, clic derecho o X en el ordenador, gatillo izquierdo con mando. El rifle usa su visor. Se dispara al centro de la pantalla y acertar en la cabeza hace más daño.
+- **Menú de armas** (botón Armas o B) y mostrador **Armas** en el mercado: armas, munición especial y complementos. La munición normal sigue siendo gratis y no se acaba.
+- **Bucear sin gafas**: 18 segundos de aire. Con gafas, más. Nada hasta que cubra (o para la barca) y pulsa Bucear.
+- Pruebas: `node test/libre.cjs apuntar|arsenal|pulmon <ancho> <alto> <carpeta>`.
+
 ### Realismo de caza y buceo (3.8.0)
 - `js/flesh.js`: esculpe animales como volúmenes fundidos con esqueleto, pelo, escamas y caparazón. `js/fauna.js`: las especies y cómo se mueven. `js/guns.js`: armas con piezas móviles.
 - `js/fx.js`: barras de vida, retícula, marca de impacto, números, sangre, esquirlas, humo, fogonazo y casquillos.

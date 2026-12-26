@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><body style="margin:0"><canvas id=c></canvas><script type=module>
+// Fotos de cómo se sujeta cada arma. ?k=rifle&dr=1&aim=1&rel=0&kick=0&v=0&a=1.2&dive=1
+import * as THREE from '../vendor/three.module.min.js';import {Walker} from '../js/walker.js';import {Arms} from '../js/arms.js';import {buildGun} from '../js/guns.js';
+const q=new URLSearchParams(location.search),n=(k,d)=>q.has(k)?+q.get(k):d,W=760,H=620,k=q.get('k')||'pistola',r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene();s.background=new THREE.Color('#8fa6b4');s.add(new THREE.HemisphereLight(0xffffff,0x667766,1.5));const d=new THREE.DirectionalLight(0xfff0dd,3);d.position.set(3,5,4);s.add(d);
+{const e=new THREE.Scene();e.background=new THREE.Color(0x9fb8c8);e.add(new THREE.Mesh(new THREE.SphereGeometry(8).scale(1,-.2,1).translate(0,6,0),new THREE.MeshBasicMaterial({color:0xffffff,side:2})));s.environment=new THREE.PMREMGenerator(r).fromScene(e).texture;s.environmentIntensity=.6}
+const w=new Walker('#ff6b57',['#2b6f7a','#e2b48c','#2a1c14','#c84b31'],1,{ch:n('ch',0)},!q.has('lq'));s.add(w.root);const dive=q.has('dive');if(dive)w.dive(true,1);const A=new Arms(w,!q.has('lq'));for(const g of new Set(['pistola',k]))A.add(g,buildGun(g));
+const acc=(q.get('acc')||'').split(',').filter(Boolean);A.guns[k].userData.acc?.(acc);const ph=n('v',0)?1.2:0;w.ph=0;const o={swim:dive,dive,side:n('side',0)};for(let i=0;i<60;i++){w.hold={on:true,want:n('dr',1)>0?k:null,arm:k,dive,k:n('aim',0),yaw:0,el:n('el',0),two:k!=='pistola',kick:n('kick',0)**2.4,kr:n('kick',0),r:n('rel',0)};A.guns[k].userData.move(n('kick',0),n('rel',0),1);if(i>50){w.ph=ph}if(i>=59&&n('dr',1)<1)A.dr=n('dr',1);w.update(1/60*(i<59?1:.001),n('v',0),o)}
+const c=new THREE.PerspectiveCamera(n('f',24),W/H,.05,50),a=n('a',-.9),D=n('d',4.6),y=n('y',dive?.75:1.1);c.position.set(Math.sin(a)*D,y+n('e',.25)*D*.5,Math.cos(a)*D);c.lookAt(n('x',0),y,n('z',0));r.render(s,c);window.ok=1;
+</script>
