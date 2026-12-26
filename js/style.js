@@ -10,13 +10,14 @@ const O = (name, coins = 0, gems = 0, col = null) => ({ name, coins, gems, col }
 const opt = (k, name, opts, color) => ({ k, name, opts, color }), pal = (k, name, colors = COLORS) => ({ k, name, colors });
 export const GROUPS = {
   persona: [
-    pal('pi', 'Piel', SKINS), pal('pe', 'Pelo', HAIRS),
+    opt('se', 'Cuerpo', [O('Hombre'), O('Mujer')]), pal('pi', 'Piel', SKINS), pal('pe', 'Pelo', HAIRS),
+    opt('pl', 'Peinado', [O('Original'), O('Corto'), O('Melena'), O('Coleta'), O('Trenza'), O('Moño')]),
     opt('ba', 'Barba', [O('Original'), O('Sin barba'), O('Barba corta'), O('Barba larga'), O('Bigote')]),
     opt('go', 'Gorra', [O('De pescador'), O('Gorra', 250), O('Gorro de lana', 300), O('Sombrero de paja', 600), O('Gorra de capitán', 2500), O('Sin gorra')], 'goc'),
     opt('ch', 'Chaqueta', [O('Jersey'), O('Chaleco de pesca', 400), O('Marinera', 500), O('Chubasquero', 900), O('Plumífero', 1400)], 'chc'),
     opt('pa', 'Pantalón', [O('Largo'), O('Corto', 200), O('Peto', 700)], 'pac'),
     opt('bo', 'Botas', [O('De cuero'), O('De agua', 250), O('Zapatillas', 350)], 'boc'),
-    opt('ac', 'Accesorio', [O('Ninguno'), O('Gafas de sol', 500), O('Bufanda', 450), O('Parche pirata', 1200), O('Mochila', 800), O('Cadena de oro', 3000, 5)]),
+    opt('ac', 'Accesorio', [O('Ninguno'), O('Gafas de sol', 500), O('Bufanda', 450), O('Parche pirata', 1200), O('Mochila', 800), O('Cadena de oro', 3000, 5), O('Pendientes de perla', 600)]),
   ],
   barca: [
     pal('cs', 'Casco'), pal('fr', 'Franja'),
@@ -47,7 +48,7 @@ const ALL = Object.entries(GROUPS).flatMap(([g, l]) => l.map(p => ({ ...p, g }))
 export const partOf = Object.fromEntries(ALL.map(p => [p.k, p]));
 // Claves de color asociadas a una pieza (goc, chc…).
 const SUB = Object.fromEntries(ALL.filter(p => p.color).map(p => [p.color, COLORS])), sizeOf = k => partOf[k] ? (partOf[k].opts || partOf[k].colors).length : SUB[k]?.length || 0;
-const NET = [...ALL.filter(p => p.g !== 'casa').flatMap(p => p.color ? [p.k, p.color] : [p.k])], KEYS = [...NET, ...ALL.filter(p => p.g === 'casa').map(p => p.k)];
+const LATE = ['se', 'pl'], NET = [...ALL.filter(p => p.g !== 'casa' && !LATE.includes(p.k)).flatMap(p => p.color ? [p.k, p.color] : [p.k]), ...LATE], KEYS = [...NET, ...ALL.filter(p => p.g === 'casa').map(p => p.k)];
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
 export function cleanStyle(o) { const r = {}; if (isObj(o)) for (const k of KEYS) { const v = o[k]; if (Number.isInteger(v) && v > 0 && v < sizeOf(k)) r[k] = v; } return r; }
 export const cleanOwn = a => Array.isArray(a) ? [...new Set(a.filter(x => { const [k, i] = String(x).split('.'), p = partOf[k]?.opts?.[+i]; return typeof x === 'string' && p && x === `${k}.${+i}`; }))] : [];

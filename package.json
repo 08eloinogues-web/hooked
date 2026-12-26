@@ -1,11 +1,11 @@
 {
   "name": "hooked",
-  "version": "3.12.0",
+  "version": "3.13.0",
   "type": "module",
   "private": true,
   "scripts": {
     "start": "node server/index.mjs",
-    "test": "node test/logic.mjs && node test/progression.mjs 0.15 && node test/line.mjs && node test/match.mjs && node test/new.mjs && node test/fluidez.mjs && node test/home.mjs && node test/save.mjs && node test/tricks.mjs && node test/market.mjs && node test/quest.mjs && node test/tales.mjs && node test/hunt.mjs && node test/server.mjs"
+    "test": "node test/logic.mjs && node test/progression.mjs 0.15 && node test/line.mjs && node test/match.mjs && node test/new.mjs && node test/especial.mjs && node test/fluidez.mjs && node test/home.mjs && node test/save.mjs && node test/tricks.mjs && node test/server.mjs"
   },
   "dependencies": {
     "ws": "^8.18.0"

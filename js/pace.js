@@ -30,5 +30,5 @@ export class Pace {
     } else { this.try = null; if (m < 1 / 54 && this.i > 0 && ++this.good >= 8 && !(this.now - this.bad[this.i - 1] < 120)) this.set(this.i - 1); }
   }
   // Cambiar de calidad rehace el mundo: solo en el título o en el menú, nunca en mitad de una partida.
-  later() { const a = this.app; if (!this.auto) { this.down = null; return; } if (!['titulo', 'menu'].includes(a.screen) || a.wipe || !a.ready || a.open.on || a.online.on) return; this.q = this.down; this.down = null; this.i = 1; this.save(this.q); this.why = 'Ajustando a tu dispositivo'; a.reloadWorld(); }
+  later() { const a = this.app; if (!this.auto) { this.down = null; return; } if (!['titulo', 'menu'].includes(a.screen) || a.wipe || !a.ready || a.online.on) return; this.q = this.down; this.down = null; this.i = 1; this.save(this.q); this.why = 'Ajustando a tu dispositivo'; a.reloadWorld(); }
 }

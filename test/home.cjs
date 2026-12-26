@@ -1,4 +1,4 @@
-// Personalizar, cabaña y peces extraordinarios en el juego real. Uso: node test/home.cjs ancho alto carpeta ropa|casa|peces
+// Personalizar, cabaña y peces extraordinarios en el juego real. Uso: node test/home.cjs ancho alto carpeta ropa|casa|peces|mujer|especial
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 (async () => {
   const [W, H, O] = [+process.argv[2] || 390, +process.argv[3] || 844, process.argv[4] || '/tmp'], Q = process.argv[5] || 'ropa', R = path.join(__dirname, '..'), T = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
@@ -16,6 +16,14 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
   await tab('Barca'); await tap(/^Doble turbo/); await tap(/^Comprar/); await tap(/^Guirnalda/); await tap(/^Comprar/); await tap(/^Llamas/); await tap(/^Comprar/); await p.getByRole('group', { name: 'Color de casco' }).getByRole('button', { name: 'Negro' }).click(); await shot('barca'); await tab('Caña'); await tap(/^Espiral/); await tap(/^Comprar/); await tap(/^Neón/); await tap(/^Comprar/); await shot('cana');
   await tap('Volver'); await shot('muelle');
   }
+  if (Q === 'mujer') {
+  assert(!await p.getByText('Mundo libre').count(), 'el mundo libre ya no está'); await tap('Personalizar'); await tap(/^Mujer/); s = await save(); assert.equal(s.style.se, 1); assert(s.avatar > 4); assert(!await p.getByText('Barba', { exact: true }).count(), 'sin barba'); await tap(/^Sin nada|^Nada/).catch(() => {}); await shot('mujer', 20); await fits('mujer');
+  for (const t of ['Coleta', 'Trenza', 'Moño', 'Melena']) { await tap(new RegExp('^' + t)); await shot('m_' + t, 12); } await tap('Volver'); await shot('m_muelle', 20); await tap(/Ana|Perfil/).catch(() => {}); await shot('m_perfil');
+  }
+  if (Q === 'especial') {
+  await tap('Equipo'); await shot('eq'); await tab('Anzuelos'); await shot('eq_anz'); await fits('anzuelos'); await tap(/Anzuelo Nácar/); await shot('eq_nacar'); await fits('nacar'); await tap(/^Comprar/); s = await save(); assert.equal(s.gear.a_nacar, 1); assert.equal(s.equip.hook, 'a_nacar'); await shot('eq_nacar2');
+  await p.evaluate(() => { const s = hooked.store.s; s.level = 40; s.coins = 9e5; s.gems = 900; for (const i of ['h_nacar', 'c_nacar', 'talisman']) s.gear[i] = 1; Object.assign(s.equip, { line: 'h_nacar', rod: 'c_nacar' }); hooked.store.commit(); hooked.bump(); }); await tab('Cañas'); await tap(/Caña Nácar/); await shot('eq_cana', 12); await fits('cana'); await tap('Volver'); await tap('Colección'); await tab(/Especiales/); await shot('eq_col'); await p.evaluate(() => { hooked.go('menu'); hooked.fish(); }); await shot('eq_pesca', 30);
+  }
   if (Q === 'casa') {
   await tap('Mi cabaña'); await shot('salon', 30); await fits('salon'); await tap('Trofeos'); await shot('trofeos', 40); await fits('trofeos'); await p.locator('.cabp .fg button', { hasText: 'Aura mítica' }).click(); assert.equal((await save()).casa.tro[0], 'koi:mitico');
   await tap('Fotos'); await shot('fotos', 40); await tap('Acuario'); for (const t of ['Aura mítica', 'Cromático', 'Lucio']) await p.locator('.cabp .fg button', { hasText: t }).first().click(); assert.equal((await save()).casa.aq.length, 3); await p.locator('.cabp .fg button', { hasText: 'Trucha' }).first().click(); assert.equal((await save()).casa.aq.length, 3, 'el acuario pequeño admite 3'); await shot('acuario', 40);
@@ -26,5 +34,5 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
   await tap('Colección'); await tab(/Especiales/); await shot('extra'); await p.locator('.vars .fc').first().click(); await shot('extra2', 10); await fits('extra');
   const w = await p.evaluate(() => { hooked.go('menu'); hooked.fish(); const G = hooked.G, sp = { id: 'carpa', v: 'albino', kg: 6, cm: 70 }; G.catch = { ...sp, zone: 'lago', clean: true, hot: false, perfects: 1 }; G.reward = hooked.store.addCatch(G.catch); G.state = 'result'; hooked.bump(); return G.reward; }); assert.equal(w.v, 'albino'); assert(w.vNew && w.gem >= 2); await shot('captura', 40); assert((await save()).vars['carpa:albino']);
   }
-  await p.reload(); await p.waitForFunction(() => window.hooked?.ready, null, { timeout: 60000 }); s = await save(); if (Q === 'ropa') assert.equal(s.style.mo, 3); if (Q === 'casa') { assert.equal(s.casa.tro[0], 'koi:mitico'); assert(s.casa.aq.length > 3); } if (Q === 'peces') assert(s.vars['carpa:albino']); assert.deepEqual(errs, []); console.log('OK casa y personalización', Q, W, H); await b.close(); srv.close();
+  await p.reload(); await p.waitForFunction(() => window.hooked?.ready, null, { timeout: 60000 }); s = await save(); if (Q === 'ropa') assert.equal(s.style.mo, 3); if (Q === 'casa') { assert.equal(s.casa.tro[0], 'koi:mitico'); assert(s.casa.aq.length > 3); } if (Q === 'mujer') assert.equal(s.style.se, 1); if (Q === 'especial') assert.equal(s.equip.hook, 'a_nacar'); if (Q === 'peces') assert(s.vars['carpa:albino']); assert.deepEqual(errs, []); console.log('OK casa y personalización', Q, W, H); await b.close(); srv.close();
 })().catch(e => { console.error(e.message.slice(0, 900)); process.exit(1); });

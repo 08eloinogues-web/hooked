@@ -30,12 +30,14 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 `js/nature.js` genera la textura de detalle, rocas, hielo, árboles, exterior de las cabañas y embarcadero; `js/scenery.js` los coloca en cada zona y `js/sky.js` pinta cielo y agua (reflejos, fondo, espuma y lluvia). Las alturas del terreno (`HEIGHT`) no deben cambiar: la navegación y el servidor dependen de ellas. Las imágenes `img/*.webp` son capturas del propio juego.
 
-## Mundo libre
-`js/isles.js` levanta siete islas en un mar abierto; `js/open.js` lleva el control (andar, correr, saltar, nadar, navegar, cámara, recoger y pescar desde la orilla o la barca) y `js/walker.js` el cuerpo animado. En este modo las capturas van a una nevera de 24 peces y se cobran en el mercado de Puerto Calma (`js/market.js`), con precios del día, objetos recogidos en las islas y encargos. Es para una sola persona; las salas en línea siguen como estaban.
-
-Tesoros, sorpresas y mejoras: `js/quest.js` guarda las reglas (mapas, doce piezas de colección, avistamientos y mejoras de explorador), `js/treasure.js` dibuja el mapa en pergamino a partir del relieve real y entierra el cofre, y `js/sea.js` hace aparecer delfines, ballenas, bancos de peces, restos de naufragio y tormentas mientras se navega. Las mejoras solo afectan al mundo libre.
-
-Personajes y retos: `js/tales.js` guarda las tres historias (doce encargos encadenados que llevan a El Abuelo, un pez que solo vive en la Fosa) y `js/people.js` coloca a los personajes, sus campamentos y las piezas que piden. `js/rally.js` define los seis retos, sus medallas y el reto del día; `js/course.js` genera los recorridos sobre el terreno real y mide el tiempo. Se prueban con `node test/libre.cjs gente 1280 720 <dir> <farero|exploradora|pescador>` y `node test/libre.cjs retos 1280 720 <dir> [reto…]`.
+### Equipo especial, anzuelos y mujer (3.13.0)
+- El mundo libre en solitario se ha retirado (la pesca libre con amigos sigue). El código queda en el historial, en la versión 3.12.0. `js/legado.js` devuelve en monedas, una sola vez, lo que valía cuanto tuviera la partida.
+- Nueva ranura `hook` (anzuelos). Cada variante tiene su conjunto (`fam` en `js/data.js`): Titán (gigantes), Nácar (albinos), Prisma (cromáticos) y Áureo (auras), con anzuelo, hilo y caña. `statsOf` suma las piezas; las tres juntas valen la mitad más.
+- `js/variants.js`: `chance` da la probabilidad y es la misma que enseña la interfaz. Sin piezas: 1 de cada 120, 240, 400 y 1200; con el conjunto: 9, 18, 31 y 88. Con el equipo prestado de las competiciones es igual para todos (45, 90, 150 y 450).
+- Un ejemplar especial pelea más si no se llevan sus piezas (`help` en `js/fishing.js`).
+- El Abuelo vive ahora en el Fiordo y el Volcán y pide caña, sedal y anzuelo de nivel 3.
+- `js/person.js`: cuerpo de mujer (`se`) con toda la ropa de siempre y peinados (`pl`) para ambos.
+- Pruebas: `node test/especial.mjs` y `node test/home.cjs <ancho> <alto> <carpeta> mujer|especial`.
 
 ### Dar carrete (3.12.0)
 - `js/fishing.js` `give`: con la tensión alta, mantener pulsado el pomo (o la tecla C, o un gatillo del mando) suelta el freno. Baja la tensión y el pez se aleja; a cambio se pide un acierto más, una sola vez por pez. La bobina (`spool`) da para 2 s por pez, a repartir.
@@ -53,28 +55,6 @@ Personajes y retos: `js/tales.js` guarda las tres historias (doce encargos encad
 - **Vegetación** (`js/nature.js`, `js/scenery.js`): hojas, agujas, palmas y helechos dibujados pieza a pieza, corteza con relieve y musgo. Las hojas pegadas a la cámara se funden sin rejilla de puntos.
 - **Al apuntar** la hierba se tumba y las ramas se apartan en la línea de tiro (`clearing` en `js/scenery.js`); al dejar de apuntar vuelven a su sitio.
 
-### Armas, puntería y buceo libre (3.9.0)
-- **Manejo de verdad**: la pistola sale de la funda, las armas largas se llevan a la espalda, las dos manos agarran, el retroceso sube la mira y cada recarga se ve por pasos (`js/arms.js`).
-- **Apuntar**: botón de mira en el móvil, clic derecho o X en el ordenador, gatillo izquierdo con mando. El rifle usa su visor. Se dispara al centro de la pantalla y acertar en la cabeza hace más daño.
-- **Menú de armas** (botón Armas o B) y mostrador **Armas** en el mercado: armas, munición especial y complementos. La munición normal sigue siendo gratis y no se acaba.
-- **Bucear sin gafas**: 18 segundos de aire. Con gafas, más. Nada hasta que cubra (o para la barca) y pulsa Bucear.
-- Pruebas: `node test/libre.cjs apuntar|arsenal|pulmon <ancho> <alto> <carpeta>`.
-
-### Realismo de caza y buceo (3.8.0)
-- `js/flesh.js`: esculpe animales como volúmenes fundidos con esqueleto, pelo, escamas y caparazón. `js/fauna.js`: las especies y cómo se mueven. `js/guns.js`: armas con piezas móviles.
-- `js/fx.js`: barras de vida, retícula, marca de impacto, números, sangre, esquirlas, humo, fogonazo y casquillos.
-- `js/reef.js`: luz bajo el agua (la niebla con densidad negativa significa «bajo el agua»), arrecife, bancos de peces y traje de buceo.
-- Precios, daño, vida, botín y progreso son los mismos que en 3.7.0.
-
-### Caza, buceo, barcas y artes (3.7.0)
-
-- `js/hunt.js`: reglas de armas, animales, botín, barcas y nasas, sin 3D. `test/hunt.mjs` las comprueba.
-- `js/combat.js`: animales por isla, barra de vida, puntería asistida y botín. `js/fauna.js`: sus modelos y los de las armas.
-- `js/fleet.js`: neumática, lancha y pesquero. La barca de siempre no cambia.
-- `js/deep.js`: buceo con arpón. `js/ways.js`: red de lanzar, nasas y curricán.
-- Las imágenes del mercado (`img/lancha.webp`, `img/rifle.webp`…) salen de `test/fauna.cjs` con `t=1`.
-- Pruebas en navegador: `node test/libre.cjs <caza|buceo|artes|flota|armas> <ancho> <alto> <dir>`.
-
 ## Pruebas
 
-`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/home.cjs <ancho> <alto> <dir> <ropa|casa|peces>` (personalizar, cabaña y variantes), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`. `feel.cjs camara` va en 390×844 o 1280×720. Mundo libre: `node test/libre.cjs <andar|barca|pesca|mercado|tesoro|mar|mejoras|tactil> <ancho> <alto> <dir>` y `fotos` con `isla:hora:giro`. Para mirar piezas sueltas: `test/walk.html`, `test/room.html#salon;{"ca_s":2}` y `test/gear.html#rod`.
+`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/home.cjs <ancho> <alto> <dir> <ropa|casa|peces|mujer|especial>` (personalizar, cabaña y variantes), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`. `feel.cjs camara` va en 390×844 o 1280×720. Para mirar piezas sueltas: `test/room.html#salon;{"ca_s":2}` y `test/gear.html#rod`.

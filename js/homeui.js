@@ -14,8 +14,8 @@ export const makeHome = ({ I, Head, Tabs, Thumb, Wallet, Price, Seg, kg, cm }) =
   function Estilo({ app, s }) {
     const [g, setG] = useState(app.param || 'persona'), [tr, setTr] = useState(null), st = tr ? { ...s.style, [tr.k]: tr.i } : s.style, key = JSON.stringify(st);
     useEffect(() => { app.view3d('look', g, '#2ee6a6', { power: .35, style: st, equip: s.equip, av: s.avatar }); }, [g, key]);
-    return html`<div class="scr eq sty"><${Head} app=${app} t="Personalizar"><${Wallet} s=${s}/></${Head}><${Tabs} v=${g} set=${x => { setTr(null); setG(x); }} list=${[['persona', 'Pescador', 'user'], ['barca', 'Barca', 'boat'], ['cana', 'Caña', 'rod']]}/>
-    <div class="scroll">${GROUPS[g].map(p => html`<${Part} key=${p.k} app=${app} s=${s} p=${p} tr=${tr} setTr=${setTr}/>`)}<p class="hint">${{ persona: 'Tus amigos te verán así en su barca.', barca: 'Es la barca de tu muelle y la que llevas cuando juegas con amigos.', cana: 'El diseño se aplica a la caña que lleves equipada. No cambia su fuerza.' }[g]}</p></div>
+    return html`<div class="scr eq sty"><${Head} app=${app} t="Personalizar"><${Wallet} s=${s}/></${Head}><${Tabs} v=${g} set=${x => { setTr(null); setG(x); }} list=${[['persona', 'Personaje', 'user'], ['barca', 'Barca', 'boat'], ['cana', 'Caña', 'rod']]}/>
+    <div class="scroll">${GROUPS[g].filter(p => p.k !== 'ba' || !st.se).map(p => html`<${Part} key=${p.k} app=${app} s=${s} p=${p} tr=${tr} setTr=${setTr}/>`)}<p class="hint">${{ persona: 'Tus amigos te verán así en su barca.', barca: 'Es la barca de tu muelle y la que llevas cuando juegas con amigos.', cana: 'El diseño se aplica a la caña que lleves equipada. No cambia su fuerza.' }[g]}</p></div>
     <div class="det">${tr ? html`<${Buy} app=${app} s=${s} tr=${tr} setTr=${setTr}/>` : null}</div></div>`;
   }
 

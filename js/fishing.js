@@ -1,6 +1,6 @@
 // Lógica de pesca sin dependencias gráficas: lanzamiento, picada, precisión, tensión y captura.
 import { rollVariant } from './variants.js';
-import { lacks, pullOf, forceOf, loadOf, tensionState, RARITY, SPECIES, TENSION, LEAPS, HUNTERS, speciesById, zoneById, currentEvent } from './data.js';
+import { lacks, famOf, pullOf, forceOf, loadOf, tensionState, RARITY, SPECIES, TENSION, LEAPS, HUNTERS, speciesById, zoneById, currentEvent } from './data.js';
 
 export const CAST_RELEASE = 0.62, CAST_TIME = 1.55, LAND_TIME = 2.3;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k;
@@ -67,9 +67,9 @@ export class Fishing {
   // En solitario el pez existe desde que empieza la espera: su sombra ya ronda la boya.
   choose() {
     const luck = luckOf(this.store.stats(), this.target.r, this.hotIn, this.env), eq = this.store.s.equip, first = !this.store.s.tutorial;
-    const sp = first ? speciesById.perca : this.env.legend && this.rnd() < this.env.legend ? speciesById.abuelo : pickSpecies({ ...this.env, ...this.luck, luck, lure: eq.lure, equip: eq }, this.rnd); if (!first) note(this.luck, sp); return { sp, z: this.size(sp) };
+    const sp = first ? speciesById.perca : pickSpecies({ ...this.env, ...this.luck, luck, lure: eq.lure, equip: eq }, this.rnd); if (!first) note(this.luck, sp); return { sp, z: this.size(sp) };
   }
-  size(sp) { const z = rollFish(sp, this.hotIn, this.rnd); return this.store.s.tutorial ? rollVariant(z, luckOf(this.store.stats(), this.target?.r || 12, this.hotIn, this.env), this.rnd) : z; }
+  size(sp) { const z = rollFish(sp, this.hotIn, this.rnd); return this.store.s.tutorial ? rollVariant(z, luckOf(this.store.stats(), this.target?.r || 12, this.hotIn, this.env), this.rnd, this.store.stats()) : z; }
   bite(sent) {
     const st = this.store.stats(); this.sent = sent;
     const first = !this.store.s.tutorial;
@@ -97,8 +97,9 @@ export class Fishing {
     // Pez contra sedal
     f.force = forceOf(kg, resist, sp.rarity); f.pull = pullOf(kg, resist); f.ratio = f.pull / Math.max(0.5, st.kg); f.load = loadOf(f.ratio); f.shock = 1 - Math.min(st.shock, 95) * 0.007;
     f.save = st.save; f.strain = 0; f.limit = 0.92 + this.rnd() * 0.16; f.red = 0; f.pulled = 0; f.tug = 0; f.out = this.target ? this.target.r || 12 : 12;
+    // Un ejemplar extraordinario pelea mucho más si no se llevan sus piezas; con el equipo prestado, igual para todos.
+    f.help = v && !this.store.s.lent ? famOf(this.store.s.equip, v) : null; if (f.help !== null) { f.zoneW *= [0.8, 0.9, 1, 1.06][f.help]; f.speed *= [1.12, 1.06, 1, 1][f.help]; }
     if (!this.store.s.tutorial) { f.load = Math.min(f.load, 1); f.speed *= 0.8; f.zoneW *= 1.25; f.nextSurge = 99; f.jumps = 0; }
-    if (sp.wild) f.load = Math.min(f.load, 1.05); // con el sedal trenzado de Bruno
     return f;
   }
   placeZone() { const f = this.fight, m = f.zoneW / 2 + 0.05; f.zoneC = lerp(m, 1 - m, this.rnd()); f.zoneV = f.resist > 0.62 ? (this.rnd() < 0.5 ? -1 : 1) * 0.07 * f.resist : 0; }
@@ -134,7 +135,7 @@ export class Fishing {
     }
   }
   wearLine(broke) { const f = this.fight; this.store.addWear?.((0.4 + f.force) * f.load + f.red * 0.7 + (broke ? 5 : 0)); }
-  land() { const f = this.fight; this.wearLine(false); this.catch = { id: f.sp.id, v: f.v, kg: f.kg, cm: f.cm, zone: this.env.zone, clean: f.misses === 0, hot: this.hotIn, perfects: f.perfects, ...(f.prey ? { prey: f.prey.id } : {}), ...(this.env.hold ? { hold: true } : {}) }; this.leapt = false; this.go('landing'); }
+  land() { const f = this.fight; this.wearLine(false); this.catch = { id: f.sp.id, v: f.v, kg: f.kg, cm: f.cm, zone: this.env.zone, clean: f.misses === 0, hot: this.hotIn, perfects: f.perfects, ...(f.prey ? { prey: f.prey.id } : {}) }; this.leapt = false; this.go('landing'); }
   update(dt) {
     this.t += dt; if (this.nib > 0) this.nib -= dt;
     if (this.state === 'casting') { if (!this.landed && this.t >= CAST_TIME) { this.landed = true; this.on('splash'); } if (this.t >= CAST_TIME + 0.35) this.beginWait(); }

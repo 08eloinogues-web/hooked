@@ -81,10 +81,10 @@ export const SPECIES = [
   N({ line: 4, rod: 4, lure: ['brasa'] }, 'ignar', 'Ignar', 5, ['volcan'], [2500, 9800], [1400, 3600], 7, 1.20, 0.99, 'abisal', ['brasa'], 'noche', 'sol', 'El volcán no despierta solo.'),
   { ...S('koiluna', 'Koi espectral', 4, [], [4, 16], [50, 98], 5, 0.86, 0.5, 'calmo', ['mosca', 'luminoso'], 'noche', 'niebla', 'Translúcida como la luna en el agua. Solo aparece durante la Luna Espectral.'), event: 'luna' },
   { ...S('celacanto', 'Celacanto', 5, [], [30, 98], [110, 200], 6, 0.95, 0.75, 'abisal', ['calamar', 'lombriz'], 'noche', 'lluvia', 'Se creía extinto. La Marea Ancestral lo devuelve a la superficie.'), event: 'marea' },
-  { ...S('abuelo', 'El Abuelo', 5, [], [120, 240], [240, 330], 6, 0.88, 0.7, 'calmo', ['lombriz'], 'noche', 'niebla', 'Barbas blancas y lomo de roca. Bruno lo buscó cuarenta años en el lado equivocado del mar.'), wild: true },
+  N({ rod: 3, line: 3, hook: 3 }, 'abuelo', 'El Abuelo', 5, ['fiordo', 'volcan'], [120, 240], [240, 330], 6, 0.88, 0.7, 'calmo', ['lombriz'], 'noche', 'niebla', 'Barbas blancas y lomo de roca. Muchos lo han buscado toda la vida: solo muerde un anzuelo digno de él.'),
 ];
 // Equipo mínimo de una especie: qué falta para que pueda picar. Las especies sin requisitos pican siempre; con equipo prestado (competiciones) solo cuenta el señuelo.
-export function lacks(sp, equip) { const n = sp.needs, o = []; if (!n || !equip) return o; for (const k of equip.lent ? [] : ['rod', 'line']) if (n[k] && (gearById[equip[k]]?.tier ?? 0) < n[k]) o.push(k); if (n.lure && !n.lure.includes(equip.lure)) o.push('lure'); return o; }
+export function lacks(sp, equip) { const n = sp.needs, o = []; if (!n || !equip) return o; for (const k of equip.lent ? [] : ['rod', 'line']) if (n[k] && (gearById[equip[k]]?.tier ?? 0) < n[k]) o.push(k); if (n.hook && (gearById[equip.hook]?.tier ?? 0) < n.hook) o.push('hook'); if (n.lure && !n.lure.includes(equip.lure)) o.push('lure'); return o; }
 // Los que saltan durante la pelea, y los que pueden quitarte del anzuelo un pez pequeño.
 export const LEAPS = new Set(['trucha', 'salmon', 'lucio', 'bass', 'lacustre', 'pejelagarto', 'tigre', 'dorado', 'huchen', 'barramundi', 'tarpon', 'arapaima', 'mahi', 'vela', 'barracuda', 'espada', 'salvelino', 'fenix', 'martillo']);
 export const HUNTERS = new Set(['lucio', 'lucioperca', 'bagre', 'lacustre', 'pejelagarto', 'siluro', 'tigre', 'dorado', 'huchen', 'barramundi', 'tarpon', 'barracuda', 'mahi', 'atun', 'martillo', 'rape', 'dragon', 'espada', 'fletan', 'boreal', 'morena', 'brasero']);
@@ -102,12 +102,14 @@ export function currentEvent(now = Date.now()) {
 }
 
 export const SLOTS = [
-  { id: 'rod', name: 'Cañas' }, { id: 'reel', name: 'Carretes' }, { id: 'line', name: 'Sedales' }, { id: 'lure', name: 'Señuelos' }, { id: 'acc', name: 'Accesorios' },
+  { id: 'rod', name: 'Cañas' }, { id: 'reel', name: 'Carretes' }, { id: 'line', name: 'Sedales' }, { id: 'hook', name: 'Anzuelos' }, { id: 'lure', name: 'Señuelos' }, { id: 'acc', name: 'Accesorios' },
 ];
 // Efectos: power (menos resistencia y aciertos), range (m), control (línea más lenta), strength (tensión máx.),
 // luck (rarezas), focus (zona verde), speed (picada antes), window (tiempo de reacción), coins/xp (%), hot (puntos calientes)
 export const MAX_LV = 5;
 const G = (id, slot, name, tier, price, gems, stats, step, desc, look) => ({ id, slot, name, tier, price, gems, stats, step, desc, look });
+// Piezas especiales: fam es la variante que atraen. Las tres juntas (anzuelo, hilo y caña) valen la mitad más.
+const E = (fam, ...a) => ({ ...G(...a), fam });
 export const GEAR = [
   G('ribera', 'rod', 'Caña Ribera', 0, 0, 0, { power: 8, range: 15 }, { power: 4, range: 0.8 }, 'Fibra sencilla y honesta para empezar.', ['#3a4650', '#b98a5a', '#c7d2da']),
   G('glaciar', 'rod', 'Caña Glaciar', 1, 850, 0, { power: 28, range: 19 }, { power: 5, range: 0.8 }, 'Blanca, ligera y con más alcance.', ['#d7e6ee', '#2b3a44', '#2ee6a6']),
@@ -145,6 +147,22 @@ export const GEAR = [
   G('nudo', 'acc', 'Nudo salvavidas', 3, 9500, 15, { save: 1, shock: 6 }, { shock: 5 }, 'Una vez por pelea, salva el sedal justo cuando iba a romperse.', ['#ff5a4a']),
   G('iman', 'acc', 'Imán de gemas', 3, 14000, 10, { gem: 12 }, { gem: 3 }, 'A veces el pez trae una gema pegada.', ['#d8322c']),
   G('trofeo', 'acc', 'Anzuelo de oro', 4, 28000, 40, { twin: 15 }, { twin: 4 }, 'Algunas capturas pagan el doble de monedas y experiencia.', ['#ffc23a']),
+  G('acero', 'hook', 'Anzuelo de acero', 0, 0, 0, { window: 4 }, { window: 3 }, 'El de toda la vida. Para el pez de cada día va perfecto.', ['#b9c2c8', '#b9c2c8']),
+  G('triple', 'hook', 'Anzuelo triple', 1, 650, 0, { focus: 5, power: 4 }, { focus: 2, power: 2 }, 'Tres puntas: agarra mejor y perdona algún fallo.', ['#8e979e', '#8e979e']),
+  G('circular', 'hook', 'Anzuelo circular', 1, 850, 0, { window: 16, strength: 6 }, { window: 5, strength: 2 }, 'Se clava solo en la comisura. Más tiempo para reaccionar.', ['#c98d4a', '#c98d4a']),
+  E('gigante', 'a_titan', 'hook', 'Anzuelo Titán', 2, 900, 0, { gigante: 300, strength: 6 }, { gigante: 50 }, 'Grueso como un dedo y abierto de par en par. Solo un pez enorme se lo traga.', ['#5a6068', '#ff9a3c']),
+  E('gigante', 'h_titan', 'line', 'Hilo Titán', 1, 2400, 0, { gigante: 200, strength: 36, kg: 60, shock: 30, dura: 110 }, { gigante: 35, strength: 6, kg: 13, shock: 4, dura: 14 }, 'Cabo trenzado de barco. Los gigantes no lo parten ni a dentelladas.', ['#ff9a3c']),
+  E('gigante', 'c_titan', 'rod', 'Caña Titán', 2, 5200, 0, { gigante: 300, power: 44, range: 21 }, { gigante: 50, power: 5, range: 0.8 }, 'Corta, gruesa y tozuda. Hecha para arrastrar monstruos.', ['#4a2a16', '#2b2f35', '#ff9a3c']),
+  E('albino', 'a_nacar', 'hook', 'Anzuelo Nácar', 2, 2200, 0, { albino: 300, window: 14 }, { albino: 50 }, 'Tallado en nácar: brilla blanco en agua turbia y atrae a los que son como él.', ['#f4ecea', '#ffd9e2']),
+  E('albino', 'h_nacar', 'line', 'Hilo Nácar', 2, 4200, 0, { albino: 200, strength: 44, kg: 46, shock: 46, dura: 130 }, { albino: 35, strength: 6, kg: 10, shock: 4, dura: 17 }, 'Seda blanca que casi no se ve. Los albinos, muy asustadizos, no la notan.', ['#ffe3ea']),
+  E('albino', 'c_nacar', 'rod', 'Caña Nácar', 2, 8500, 4, { albino: 300, power: 54, range: 24 }, { albino: 50, power: 5, range: 0.8 }, 'Ligera y pálida como un hueso. Se mueve sin asustar a nadie.', ['#efe6e4', '#d8b8bf', '#ffd0dc']),
+  E('cromatico', 'a_prisma', 'hook', 'Anzuelo Prisma', 3, 5200, 8, { cromatico: 300, focus: 6 }, { cromatico: 50 }, 'Vidrio tallado que parte la luz en siete colores.', ['#5ff0ff', '#ff5fd0']),
+  E('cromatico', 'h_prisma', 'line', 'Hilo Prisma', 3, 9000, 10, { cromatico: 200, strength: 74, kg: 95, shock: 56, dura: 190 }, { cromatico: 35, strength: 6, kg: 21, shock: 4, dura: 25 }, 'Cambia de color con cada giro. Los cromáticos la siguen como hipnotizados.', ['#5ff0ff']),
+  E('cromatico', 'c_prisma', 'rod', 'Caña Prisma', 3, 17000, 18, { cromatico: 300, power: 74, range: 27 }, { cromatico: 50, power: 5, range: 0.8 }, 'Carbono irisado. Su reflejo recorre el agua como un banco de peces.', ['#2a3a8c', '#181a2c', '#5ff0ff']),
+  E('mitico', 'a_aureo', 'hook', 'Anzuelo Áureo', 4, 14000, 20, { mitico: 300, focus: 8, luck: 8 }, { mitico: 50 }, 'Oro viejo con una luz dentro. Dicen que lo forjó quien vio el primer pez con aura.', ['#ffd23c', '#fff3c0']),
+  E('mitico', 'h_aureo', 'line', 'Hilo Áureo', 4, 22000, 30, { mitico: 200, strength: 94, kg: 240, shock: 72, dura: 300 }, { mitico: 35, strength: 6, kg: 53, shock: 4, dura: 39 }, 'Un hilo de sol. No hay criatura que lo haya roto dos veces.', ['#ffd23c']),
+  E('mitico', 'c_aureo', 'rod', 'Caña Áurea', 4, 38000, 40, { mitico: 300, power: 88, range: 30 }, { mitico: 50, power: 5, range: 0.8 }, 'La caña que late. Solo despierta cuando hay un aura cerca.', ['#7a5410', '#1c1710', '#ffd23c']),
+  G('talisman', 'acc', 'Talismán del coleccionista', 3, 16000, 25, { gigante: 80, albino: 80, cromatico: 80, mitico: 80 }, { gigante: 30, albino: 30, cromatico: 30, mitico: 30 }, 'Cuatro escamas, una de cada rareza. Las llama a todas.', ['#ffd23c']),
 ];
 export const gearById = Object.fromEntries(GEAR.map(g => [g.id, g]));
 // Especies que se abren gracias a una pieza concreta (para mostrarlo en Equipo).
@@ -152,6 +170,7 @@ export const opensWith = g => SPECIES.filter(p => p.needs && (g.slot === 'lure' 
 export const STAT = {
   power: ['Potencia', 100, ''], control: ['Control', 100, ''], strength: ['Resistencia', 115, ''], range: ['Alcance', 34, ' m'], luck: ['Suerte', 60, ''],
   focus: ['Precisión', 20, ' %'], speed: ['Atracción', 45, ' %'], window: ['Reacción', 40, ' %'], coins: ['Monedas', 50, ' %'], xp: ['Experiencia', 60, ' %'], hot: ['Puntos calientes', 80, ' %'],
+  gigante: ['Más gigantes', 600, ' %'], albino: ['Más albinos', 600, ' %'], cromatico: ['Más cromáticos', 600, ' %'], mitico: ['Más auras', 600, ' %'],
   kg: ['Aguanta', 500, ' kg', 1], shock: ['Amortigua', 100, ' %'], dura: ['Durabilidad', 500, '', 1],
   spots: ['Puntos calientes extra', 1, ''], care: ['Menos desgaste', 80, ' %'], rain: ['Suerte con lluvia o niebla', 45, ''], moon: ['Suerte de noche', 50, ''], save: ['Rescates por pelea', 1, ''], gem: ['Probabilidad de gema', 25, ' %'], twin: ['Premio doble', 32, ' %'],
 };
@@ -169,6 +188,13 @@ export const tensionState = k => { let i = 3; while (i && k < TENSION[i][0]) i--
 export const riskOf = ratio => ratio < 0.75 ? ['bajo', '#2ee6a6'] : ratio < 1.5 ? ['medio', '#ffe14a'] : ratio < 3 ? ['alto', '#ff9a3c'] : ['muy alto', '#ff4a5e'];
 export const repairCost = (g, wear) => Math.ceil(wear * (8 + g.price * 0.05));
 export const itemStats = (g, lv) => { const o = {}; for (const k of new Set([...Object.keys(g.stats), ...Object.keys(g.step)])) o[k] = +(((g.stats[k] || 0) + (g.step[k] || 0) * (lv - 1)).toFixed(1)); return o; };
+const FAMS = ['gigante', 'albino', 'cromatico', 'mitico'];
+export const famOf = (equip, v) => ['rod', 'line', 'hook'].filter(k => gearById[equip[k]]?.fam === v).length;
+// Suma de todo lo equipado. Con el equipo prestado de las competiciones, las rarezas salen igual para todos.
+export function statsOf(equip, gear, lent) {
+  const t = { range: 12 }; for (const k in STAT) t[k] ??= 0; for (const slot in equip) { const g = gearById[equip[slot]]; if (!g) continue; const st = itemStats(g, gear[g.id] || 1); for (const k in st) t[k] = k === 'range' ? st[k] : t[k] + st[k]; }
+  for (const v of FAMS) t[v] = lent ? 500 / 3 : t[v] * (famOf(equip, v) === 3 ? 1.5 : 1); return t;
+}
 export const upgradeCost = (g, lv) => Math.round((90 + g.price * 0.22 + g.tier * 120) * Math.pow(1.55, lv - 1) / 10) * 10;
 
 export const xpNeed = lv => 45 + (lv - 1) * 38 + (lv - 1) ** 2 * 5;
