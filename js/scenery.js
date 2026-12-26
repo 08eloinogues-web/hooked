@@ -42,8 +42,8 @@ export function terMat(zone, vol = null) {
       float rm=smoothstep(mix(.8,.9,smoothstep(20.,90.,vW.y)),.62,sl+(rh-.5)*.42);${zone === 'volcan' ? 'rm=max(rm,.7);' : ''}${zone === 'abismo' ? 'rm=max(rm,.9);' : ''}vec3 tc=mix(gr,rk,rm);
       float sd=smoothstep(${beach ? '2.2,1.1' : '.9,.35'},vW.y+(n2-.5)*.7)*smoothstep(.6,.85,sl);float pb=mix(b3.g,b4.g,.55*nr);vec3 bc=${beach ? 'sa*(.86+n3*.12+(b4.b-.5)*.16)*(.94+.1*sin(vW.x*3.+n2*9.+vW.z*5.)*nr)' : 'mix(sa*.55,sa*1.3,pb)*mix(vec3(1.),vec3(.8,.92,1.08),step(.5,fract(b3.g*7.)))'};tc=mix(tc,bc,sd);
       float sw=smoothstep(sn-14.,sn+16.,vW.y+(n1-.5)*70.+(n2-.5)*22.)*smoothstep(.42,.6,sl+(rh-.5)*.55);tc=mix(tc,${zone === 'fiordo' ? 'vec3(.5,.56,.66)*(.86+b2.b*.2)' : 'vec3(.84,.88,.95)*(.88+b2.b*.16)'},sw);
-      float wt=1.-smoothstep(${beach ? '.05,.4' : '.02,.26'},vW.y+(n2-.5)*.2);tc*=mix(1.,${beach ? '.62' : '.42'},wt);float hB=mix(mix(b3.b*.25+b4.b*.2,rh*1.1+b4.r*.12,rm),${beach ? '.0' : 'pb*.35'},sd)*(1.-sw*.75);diffuseColor.rgb=tc;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.95,.32,wt*(.4+.6*sd));')
+      float wt=1.-smoothstep(${beach ? '.05,.4' : '.02,.26'},vW.y+(n2-.5)*.2);tc*=mix(1.,${beach ? '.62' : '.42'},wt);float hB=mix(mix(b3.b*.25+b4.b*.2,rh*1.1+b4.r*.12,rm),${beach ? '.0' : 'pb*.35'},sd)*(1.-sw*.75)*mix(.3,1.,smoothstep(-2.2,-.8,vW.y));diffuseColor.rgb=tc;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.95,.32,wt*(.4+.6*sd)*smoothstep(-1.8,-.7,vW.y));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + (zone === 'volcan' ? LAVA(vol || [CONE.x, CONE.z, 1]) : ''))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {normal=bumpN(normal,hB,mix(1.6,.16,smoothstep(160.,12.,ds)));}`); };

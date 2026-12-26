@@ -51,6 +51,12 @@ export class Walker {
       if (dg) { x = -.62 + ds * .16 - (sd > 0 ? .22 : 0); f = -.42 - ds * .12; z = -sd * .16; }
       if (o.hold) { x = lerp(x, -.55, o.hold); f = lerp(f, -1.25, o.hold); z = lerp(z, -sd * .1, o.hold); } set(g.u, x, y, z); set(g.f, f);
     }
+    // Apuntar: el tronco gira hacia el blanco y el brazo compensa la inclinación del cuerpo. Con armas largas, las dos manos.
+    const H = this.hold; if (H && H.k > .01) {
+      const k = H.k, r = H.rel, L = H.two, ko = H.kick * (L ? .16 : .34); this.T.rotation.y = lerp(this.T.rotation.y, H.yaw + (L ? .32 : .1), k * (1 - S)); this.N.rotation.y = lerp(this.N.rotation.y, L ? -.3 : -.08, k); if (S > .5) this.N.rotation.x -= .1 * k;
+      const up = -(Math.PI / 2 + H.el + ko) - this.T.rotation.x - S * 1.28 - (H.pit || 0) + r * .55, B = (g, x, y, z, f) => { set(g.u, lerp(g.u.rotation.x, x, k), lerp(g.u.rotation.y, y, k), lerp(g.u.rotation.z, z, k)); g.f.rotation.x = lerp(g.f.rotation.x, f, k); };
+      if (L) { B(this.aR, up + .5, 0, .02, -.5 - r * .5); B(this.aL, up + .2, 0, -.5, -.14 - r * .45); } else { B(this.aR, up + .06, 0, .06, -.06 - r * 1); if (r > .02) B(this.aL, -1.05, 0, -.42, -1.1); }
+    }
     // Al nadar el cuerpo se tumba hacia delante, a ras de agua
     this.body.rotation.x = S * 1.28; this.body.rotation.z = -this.lean + Math.sin(t * 2.2) * .16 * S; this.body.position.set(0, S * (-.02 + Math.sin(t * 4.4) * .025), -S * .95);
   }

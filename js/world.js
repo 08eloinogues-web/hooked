@@ -1,4 +1,5 @@
 // Mundo 3D: cámara, caña en primera persona, agua, clima y efectos.
+import { vessel } from './fleet.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { EffectComposer } from '../vendor/pp/EffectComposer.js';
 import { RenderPass } from '../vendor/pp/RenderPass.js';
@@ -71,7 +72,7 @@ export class World {
   ripple(x, z, ...r) { const p = toWorld(this.rig, x, z); this.water.ring(p.x, p.z, ...r); }
   setRig(r) { Object.assign(this.rig, r); this.rigG.position.set(this.rig.x, 0, this.rig.z); this.rigG.rotation.y = this.rig.a; this.rigG.updateMatrixWorld(true); }
   // Barca propia de la pesca libre.
-  aboard(on, keep) { if (on === !!this.own) return; if (on) { this.own = dressBoat(boat(), this.look || {}); this.own.rotation.y = Math.PI; this.own.position.set(0, .02, -2.25); this.own.traverse(o => { o.castShadow = false; }); this.rigG.add(this.own); } else { this.own.removeFromParent(); dispose(this.own); this.own = null; if (!keep) this.setRig({ x: 0, z: 0, a: 0 }); } }
+  aboard(on, keep) { if (on === !!this.own) return; if (on) { this.own = vessel(this.boatId || 'bote', { ...(this.look || {}), ...(this.boatId ? {} : { mo: this.look?.mo || 0 }) }); const U = this.own.userData; this.own.rotation.y = U.flip ? 0 : Math.PI; this.own.position.set(0, .02, U.flip ? -U.fz : U.fz); this.own.traverse(o => { o.castShadow = false; }); this.rigG.add(this.own); } else { this.own.removeFromParent(); dispose(this.own); this.own = null; if (!keep) this.setRig({ x: 0, z: 0, a: 0 }); } }
   // En el mundo libre el sol y sus sombras acompañan al jugador.
   follow() { const o = this.open, p = o.angling ? this.rig : o.mode === 'barca' ? o.b : o.p, s = this.sun, R = o.mode === 'barca' ? 46 : 30, c = s.shadow.camera; if (c.right !== R) { Object.assign(c, { left: -R, right: R, top: R, bottom: -R }); c.updateProjectionMatrix(); } const k = 1.5; s.target.position.set(Math.round((p.x - Math.sin(o.cy) * R * .5) / k) * k, 0, Math.round((p.z - Math.cos(o.cy) * R * .5) / k) * k); s.position.copy(s.target.position).addScaledVector(this.P.dir, 120); s.updateMatrixWorld(); this.r.shadowMap.needsUpdate = true; }
   isSky(nx, ny) { const r = new THREE.Raycaster(); r.setFromCamera({ x: nx, y: ny }, this.cam); return r.ray.direction.y > -.05; }

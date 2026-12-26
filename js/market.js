@@ -3,7 +3,7 @@ import { SPECIES, speciesById, RARITY, lacks } from './data.js';
 import { VARIANTS } from './variants.js';
 
 export const COOLER = 24; // peces que caben en la nevera; cada mejora suma 12
-export const coolerOf = s => COOLER + 12 * (s.libre.mej?.nevera || 0);
+export const coolerOf = s => COOLER + 12 * (s.libre.mej?.nevera || 0) + ({ lancha: 6, pesquero: 24 }[s.libre.bar?.sel] || 0);
 // Cosas que aparecen en las playas y el monte: valor, frecuencia y tipos de isla (vacío: todas).
 export const OBJ = {
   concha: { name: 'Concha', plural: 'Conchas', coins: 14, w: 9, on: [] },
@@ -17,6 +17,16 @@ export const OBJ = {
   perla: { name: 'Perla', plural: 'Perlas', coins: 160, w: 1.2, on: ['costa', 'manglar', 'abismo'] },
   moneda: { name: 'Moneda antigua', plural: 'Monedas antiguas', coins: 130, w: 1.6, on: [] },
   cofre: { name: 'Cofre del tesoro', plural: 'Cofres del tesoro', coins: 420, w: .45, on: [] },
+  // Marisco de las nasas y botín de los animales: no aparecen por el suelo.
+  cangrejo: { name: 'Cangrejo de mar', plural: 'Cangrejos de mar', coins: 38, w: 0, on: [] },
+  pulpo: { name: 'Pulpo', plural: 'Pulpos', coins: 85, w: 0, on: [] },
+  langosta: { name: 'Langosta', plural: 'Langostas', coins: 130, w: 0, on: [] },
+  pinza: { name: 'Pinza', plural: 'Pinzas', coins: 22, w: 0, on: [] },
+  colmillo: { name: 'Colmillo', plural: 'Colmillos', coins: 48, w: 0, on: [] },
+  piel: { name: 'Piel de cocodrilo', plural: 'Pieles de cocodrilo', coins: 65, w: 0, on: [] },
+  escama: { name: 'Escama de fuego', plural: 'Escamas de fuego', coins: 72, w: 0, on: [] },
+  aguijon: { name: 'Aguijón de cristal', plural: 'Aguijones de cristal', coins: 78, w: 0, on: [] },
+  diente: { name: 'Diente de tiburón', plural: 'Dientes de tiburón', coins: 90, w: 0, on: [] },
 };
 export const hash = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return (h >>> 0) / 2 ** 32; };
 // Lo que paga hoy el puerto por cada especie: nunca menos que su precio de siempre y hasta un 60 % más.
@@ -29,13 +39,13 @@ export function ordersFor(s, day) {
   return out;
 }
 // Objetos de una isla para un día: mismos sitios al volver, nuevos al día siguiente.
-export function findsFor(isle, type, day, n = 9) { const L = Object.entries(OBJ).filter(([, o]) => !o.on.length || o.on.includes(type)), tot = L.reduce((a, [, o]) => a + o.w, 0); return Array.from({ length: n }, (_, i) => { let x = hash(`${day}|${isle}|${i}`) * tot; for (const [id, o] of L) if ((x -= o.w) <= 0) return { k: `${isle}.${i}`, id, u: hash(`${day}|${isle}|${i}|u`), v: hash(`${day}|${isle}|${i}|v`) }; return { k: `${isle}.${i}`, id: L[0][0], u: .5, v: .5 }; }); }
+export function findsFor(isle, type, day, n = 9) { const L = Object.entries(OBJ).filter(([, o]) => o.w && (!o.on.length || o.on.includes(type))), tot = L.reduce((a, [, o]) => a + o.w, 0); return Array.from({ length: n }, (_, i) => { let x = hash(`${day}|${isle}|${i}`) * tot; for (const [id, o] of L) if ((x -= o.w) <= 0) return { k: `${isle}.${i}`, id, u: hash(`${day}|${isle}|${i}|u`), v: hash(`${day}|${isle}|${i}|v`) }; return { k: `${isle}.${i}`, id: L[0][0], u: .5, v: .5 }; }); }
 
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o), num = (x, a = 0, b = 1e7) => Math.max(a, Math.min(b, +x || 0));
 export const freshBag = () => ({ nevera: [], bolsa: {}, visto: { day: '', got: [] }, enc: { day: '', list: [] }, islas: [], vendido: 0 });
 export function cleanBag(r) {
   const b = freshBag(); if (!isObj(r)) return b;
-  if (Array.isArray(r.nevera)) b.nevera = r.nevera.filter(f => isObj(f) && speciesById[f.id]).slice(0, COOLER + 24).map(f => ({ id: f.id, v: VARIANTS[f.v] ? f.v : null, kg: num(f.kg), cm: num(f.cm), val: Math.round(num(f.val, 0, 2e5)) }));
+  if (Array.isArray(r.nevera)) b.nevera = r.nevera.filter(f => isObj(f) && speciesById[f.id]).slice(0, COOLER + 48).map(f => ({ id: f.id, v: VARIANTS[f.v] ? f.v : null, kg: num(f.kg), cm: num(f.cm), val: Math.round(num(f.val, 0, 2e5)) }));
   if (isObj(r.bolsa)) for (const k in r.bolsa) if (OBJ[k]) { const n = Math.floor(num(r.bolsa[k], 0, 999)); if (n) b.bolsa[k] = n; }
   if (isObj(r.visto) && Array.isArray(r.visto.got)) b.visto = { day: String(r.visto.day || ''), got: r.visto.got.filter(x => typeof x === 'string').slice(0, 200) };
   if (isObj(r.enc) && Array.isArray(r.enc.list)) b.enc = { day: String(r.enc.day || ''), list: r.enc.list.filter(o => isObj(o) && speciesById[o.id]).slice(0, 3).map(o => ({ id: o.id, n: num(o.n, 1, 9), coins: num(o.coins, 0, 1e4), gems: num(o.gems, 0, 5), done: !!o.done })) };

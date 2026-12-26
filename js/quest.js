@@ -8,6 +8,14 @@ export const UP = {
   pala: { name: 'Pala', ic: 'spade', lv: [['Pala de hierro', 'Desentierras los tesoros en la mitad de tiempo y con un 25 % más de monedas', 700]] },
   catalejo: { name: 'Catalejo', ic: 'glass', lv: [['Catalejo de latón', 'Ves en el minimapa los objetos de la isla desde más lejos y te cruzas con más sorpresas en el mar', 900]] },
   detector: { name: 'Detector', ic: 'radar', lv: [['Detector de metales', 'Te dice a cuántos metros está el tesoro y pita más deprisa al acercarte', 1200]] },
+  gafas: { g: 'pesca', name: 'Gafas de buceo', ic: 'mask', lv: [['Gafas de buceo', 'Te sumerges a mirar el fondo: hay peces, perlas y monedas. 40 segundos de aire', 500], ['Botella de aire', 'Casi dos minutos bajo el agua', 1600]] },
+  arpon: { g: 'pesca', name: 'Arpón', ic: 'spear', lv: [['Arpón', 'Pesca submarina: apunta y dispara bajo el agua. Necesitas las gafas', 600], ['Arpón de acero', 'La mitad más de fuerza, para peces grandes y tiburones', 1500]] },
+  red: { g: 'pesca', name: 'Red', ic: 'net', lv: [['Red de lanzar', 'Lánzala, espera a que entren peces y recógela antes de que escapen. Hasta 4', 450], ['Red grande', 'Hasta 7 peces de una vez', 1300]] },
+  nasas: { g: 'pesca', name: 'Nasas', ic: 'trap', lv: [['Dos nasas', 'Déjalas en el mar desde la barca y vuelve en 4 minutos: cangrejos, pulpos y langostas', 400], ['Cuatro nasas', 'El doble de marisco', 1100]] },
+  curri: { g: 'pesca', name: 'Curricán', ic: 'troll', lv: [['Curricán', 'Un señuelo que arrastras mientras navegas. Pican peces más grandes', 700]] },
+  pistola: { g: 'armas', name: 'Pistola', ic: 'gun', base: ['Pistola de marinero', 'Ya la llevas encima'], lv: [['Pistola calibrada', 'Hace un 40 % más de daño', 500], ['Pistola de capitán', 'Hace el doble de daño que la primera', 1400]] },
+  escopeta: { g: 'armas', name: 'Escopeta', ic: 'gun', lv: [['Escopeta', 'Muchísimo daño de cerca. Dos cartuchos', 1500], ['Escopeta de cazador', 'Un 40 % más de daño', 2800]] },
+  rifle: { g: 'armas', name: 'Rifle', ic: 'gun', lv: [['Rifle', 'Alcanza a 55 metros, antes de que te vean', 2200], ['Rifle de precisión', 'Un 40 % más de daño', 3800]] },
 };
 // Una pieza distinta en cada tesoro hasta completar la colección.
 export const RELICS = { brujula: 'Brújula del capitán', catalejo: 'Catalejo de nácar', anillo: 'Anillo con rubí', mascara: 'Máscara de jade', daga: 'Daga de coral', copa: 'Copa de plata', reloj: 'Reloj de arena', idolo: 'Pez de oro macizo', campana: 'Campana del naufragio', corona: 'Corona oxidada', caracola: 'Caracola tallada', diario: 'Diario de la expedición' };
@@ -15,7 +23,8 @@ export const SIGHT = { delfines: ['Delfines', 'Saltan junto a la barca cuando na
 const WHERE = ['palma', 'puerto', 'pinos', 'raices', 'cristal', 'nevada', 'fragua'], DONE = { coins: 2000, gems: 20 };
 
 export const levelOf = (s, id) => s.libre.mej[id] || 0;
-export const seaOf = s => 12.5 * (1 + levelOf(s, 'motor') * .25);
+const VEL = { zodiac: 1.2, lancha: 1.6, pesquero: 1.1 };
+export const seaOf = s => 12.5 * (1 + levelOf(s, 'motor') * .25) * (VEL[s.libre.bar?.sel] || 1);
 
 const num = (x, a, b) => Math.max(a, Math.min(b, Math.floor(+x || 0))), keys = (r, T) => Array.isArray(r) ? [...new Set(r.filter(k => typeof k === 'string' && Object.hasOwn(T, k)))] : [];
 export const freshQuest = () => ({ mej: {}, mapa: null, mapas: 0, tes: 0, rel: [], av: [] });
