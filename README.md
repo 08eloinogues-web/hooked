@@ -37,6 +37,9 @@ Tesoros, sorpresas y mejoras: `js/quest.js` guarda las reglas (mapas, doce pieza
 
 Personajes y retos: `js/tales.js` guarda las tres historias (doce encargos encadenados que llevan a El Abuelo, un pez que solo vive en la Fosa) y `js/people.js` coloca a los personajes, sus campamentos y las piezas que piden. `js/rally.js` define los seis retos, sus medallas y el reto del día; `js/course.js` genera los recorridos sobre el terreno real y mide el tiempo. Se prueban con `node test/libre.cjs gente 1280 720 <dir> <farero|exploradora|pescador>` y `node test/libre.cjs retos 1280 720 <dir> [reto…]`.
 
+### Dar carrete (3.12.0)
+- `js/fishing.js` `give`: con la tensión alta, mantener pulsado el pomo (o la tecla C, o un gatillo del mando) suelta el freno. Baja la tensión y el pez se aleja; a cambio se pide un acierto más, una sola vez por pez. La bobina (`spool`) da para 2 s por pez, a repartir.
+
 ### Fluidez, pelea y variedad (3.11.0)
 - `js/pace.js`: elige la calidad inicial según la tarjeta gráfica y, en Automática, ajusta resolución, reflejo y sombras mientras se juega. Lo aprendido se guarda en el navegador, aparte de la partida.
 - `server/index.mjs` sirve el juego bajo `/v/<huella>/` (se guarda para siempre en el navegador), pide todos los módulos a la vez y entrega `/sw.js`, que permite abrir el juego con el servidor dormido. Las salas y la partida nunca pasan por esa copia.

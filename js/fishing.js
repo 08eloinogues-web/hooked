@@ -1,6 +1,6 @@
 // Lógica de pesca sin dependencias gráficas: lanzamiento, picada, precisión, tensión y captura.
 import { rollVariant } from './variants.js';
-import { lacks, pullOf, forceOf, loadOf, tensionState, RARITY, SPECIES, LEAPS, HUNTERS, speciesById, zoneById, currentEvent } from './data.js';
+import { lacks, pullOf, forceOf, loadOf, tensionState, RARITY, SPECIES, TENSION, LEAPS, HUNTERS, speciesById, zoneById, currentEvent } from './data.js';
 
 export const CAST_RELEASE = 0.62, CAST_TIME = 1.55, LAND_TIME = 2.3;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k;
@@ -92,7 +92,7 @@ export class Fishing {
       sp, cm, kg, v, resist, need: needOf(sp, k, st.power, v), hits: 0, misses: 0, perfects: 0,
       phase: this.rnd() * 2, dir: 1, pos: 0.5, clock: 0, turn: 1.2, zoneC: 0.5, zoneW: clamp(0.33 - resist * 0.11 - diff * 0.12, 0.14, 0.34) * (1 + st.focus / 100), zoneV: 0,
       speed: sp.speed * (v === 'mitico' ? 1.12 : 1) * (1 + diff * 0.45) * (1 - Math.min(st.control, 90) * 0.0042), tension: 18, max: 100 + st.strength * 0.8, power: st.power,
-      surge: 0, nextSurge: 3 + this.rnd() * 3, lock: 0.35, prog: 0, shown: 0, last: null, jump: 0, jumps: LEAPS.has(sp.id) ? 1 + Math.floor(this.rnd() * 2 + k) : 0, nextJump: 1.8 + this.rnd() * 2.6, held: 0, grow: 0, cap: st.kg, seen: false,
+      surge: 0, nextSurge: 3 + this.rnd() * 3, lock: 0.35, prog: 0, shown: 0, last: null, jump: 0, jumps: LEAPS.has(sp.id) ? 1 + Math.floor(this.rnd() * 2 + k) : 0, nextJump: 1.8 + this.rnd() * 2.6, held: 0, grow: 0, give: 0, gave: false, spool: 1, cap: st.kg, seen: false,
     };
     // Pez contra sedal
     f.force = forceOf(kg, resist, sp.rarity); f.pull = pullOf(kg, resist); f.ratio = f.pull / Math.max(0.5, st.kg); f.load = loadOf(f.ratio); f.shock = 1 - Math.min(st.shock, 95) * 0.007;
@@ -113,9 +113,13 @@ export class Fishing {
       default: f.phase += v * dt; f.pos = 0.5 - 0.5 * Math.cos(f.phase * Math.PI);
     }
   }
+  // Dar carrete: con la tensión alta, soltar el freno mientras se mantiene pulsado. El pez se va y la tensión cae.
+  // A cambio hace falta un acierto más, una sola vez por pez. La bobina da para dos segundos por pez, a repartir.
+  canGive() { const f = this.fight; return this.state === 'fight' && !!f && f.spool > 0.12 && f.tension / f.max >= TENSION[2][0]; }
+  give(on) { const f = this.fight; if (this.state !== 'fight' || !f) return; if (!on) { f.give = 0; return; } if (!f.give && this.canGive()) { f.give = 1e-6; this.hold = false; } }
   inZone() { const f = this.fight; return Math.abs(f.pos - f.zoneC) <= f.zoneW / 2; }
   strike() {
-    const f = this.fight; if (f.lock > 0) return;
+    const f = this.fight; if (f.lock > 0 || f.give) return;
     // En el aire no se tira: hay que bajar la caña y darle sedal.
     if (f.jump > 0) { if (JUMP - f.jump < 0.2 || f.yank) return; f.yank = true; f.lock = 0.3; f.tension += (1 + f.load) / 2 * (13 + f.resist * 13); this.on('yank'); return; }
     f.lock = 0.16; const off = Math.abs(f.pos - f.zoneC) / (f.zoneW / 2);
@@ -143,8 +147,12 @@ export class Fishing {
       if (f.jump > 0) { if ((f.jump -= dt) <= 0) { f.jump = 0; f.nextJump = 4.5 + this.rnd() * 4; if (!f.yank) f.tension = Math.max(0, f.tension - 10); this.on('fall', !f.yank); f.yank = false; } }
       else if (f.jumps > 0 && f.surge <= 0 && f.hits > 0 && (f.nextJump -= dt) <= 0) { f.jumps--; f.jump = JUMP; f.seen = true; f.yank = false; f.held = 0; this.on('jump'); }
       // Mantener pulsado recoge sedal: el pez se acerca y la zona crece, pero la tensión sube, y mucho más si tira en ese momento.
-      f.held = this.hold && f.jump <= 0 ? f.held + dt : 0; f.reel = f.held > 0.24; if (f.reel) { f.tension += (f.surge > 0 ? 22 + f.resist * 18 : 5) * soft * f.load * dt; if (f.surge <= 0) { const g = Math.min(0.32, f.grow + 0.2 * dt); f.zoneW *= (1 + g) / (1 + f.grow); f.grow = g; } }
-      if (f.jump > 0) { /* en el aire no tira */ } else if (f.surge > 0) { f.surge -= dt; f.tension += (7 + f.resist * 11) * soft * f.load * dt; f.pulled += (0.6 + f.force * 6) * dt; if ((f.tug -= dt) <= 0) { f.tug = 0.34 + this.rnd() * 0.22; const k = f.force * (0.75 + this.rnd() * 0.25); f.tension += 5 * k * f.load * f.shock; this.on('tug', k); } } else { f.pulled *= Math.exp(-dt * 0.9); f.tug = 0; f.tension += (1.6 + f.resist * 3.2) * soft * f.load * dt; if ((f.nextSurge -= dt) <= 0) { f.surge = 1.1 + f.resist * 0.9; f.nextSurge = 4.5 - f.resist * 1.6 + this.rnd() * 3; this.on('surge'); } }
+      f.held = this.hold && !f.give && f.jump <= 0 ? f.held + dt : 0; f.reel = f.held > 0.24; if (f.reel) { f.tension += (f.surge > 0 ? 22 + f.resist * 18 : 5) * soft * f.load * dt; if (f.surge <= 0) { const g = Math.min(0.32, f.grow + 0.2 * dt); f.zoneW *= (1 + g) / (1 + f.grow); f.grow = g; } }
+      if (f.give) {
+        f.give += dt; f.spool -= dt / 2; f.tension *= Math.exp(-dt * 1.2); f.strain = Math.max(0, f.strain - dt * 0.35); f.pulled += (2 + f.force * 3) * dt; if (f.surge > 0) f.surge -= dt;
+        if (!f.gave && f.give > 0.15) { f.gave = true; f.need++; f.prog = f.hits / f.need; this.on('give'); } if (f.spool <= 0) { f.spool = 0; f.give = 0; this.on('spool'); }
+      }
+      if (f.jump > 0 || f.give) { /* en el aire, o con el freno suelto, no carga el sedal */ } else if (f.surge > 0) { f.surge -= dt; f.tension += (7 + f.resist * 11) * soft * f.load * dt; f.pulled += (0.6 + f.force * 6) * dt; if ((f.tug -= dt) <= 0) { f.tug = 0.34 + this.rnd() * 0.22; const k = f.force * (0.75 + this.rnd() * 0.25); f.tension += 5 * k * f.load * f.shock; this.on('tug', k); } } else { f.pulled *= Math.exp(-dt * 0.9); f.tug = 0; f.tension += (1.6 + f.resist * 3.2) * soft * f.load * dt; if ((f.nextSurge -= dt) <= 0) { f.surge = 1.1 + f.resist * 0.9; f.nextSurge = 4.5 - f.resist * 1.6 + this.rnd() * 3; this.on('surge'); } }
       f.shown += (f.prog - f.shown) * Math.min(1, dt * 4);
       // En rojo el sedal se va dañando; fuera del rojo se recupera despacio. Rompe al agotar su aguante, no por un golpe de mala suerte.
       f.out = Math.max(2, lerp(this.target?.r || 12, 4, Math.min(1, f.shown + f.grow * 0.4)) + f.pulled); f.tension = Math.min(f.tension, f.max); const k = f.tension / f.max, red = tensionState(k) === 3;
