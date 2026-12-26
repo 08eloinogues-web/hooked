@@ -18,7 +18,7 @@ export const detailTex = () => detailTex.t ||= (() => {
 export const TRI = `
 vec4 tri(sampler2D s,vec3 p,vec3 w){return texture2D(s,p.zy)*w.x+texture2D(s,p.xz)*w.y+texture2D(s,p.xy)*w.z;}
 vec3 triW(vec3 n){vec3 w=pow(abs(n),vec3(5.));return w/(w.x+w.y+w.z);}
-vec3 bumpN(vec3 N,float h,float k){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),r1=cross(b,N),r2=cross(N,a);float dt=dot(a,r1);vec3 g=sign(dt)*(clamp(dFdx(h)*k,-.6,.6)*r1+clamp(dFdy(h)*k,-.6,.6)*r2);return normalize(abs(dt)*N-g);}
+vec3 bumpN(vec3 N,float h,float k){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),r1=cross(b,N),r2=cross(N,a);float dt=dot(a,r1);vec3 g=sign(dt)*(clamp(dFdx(h)*k,-.6,.6)*r1+clamp(dFdy(h)*k,-.6,.6)*r2);return normalize((abs(dt)+1e-7)*N-g);}
 `;
 
 export function boulder(seed, det = 4) { const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, v = new THREE.Vector3(), r = rng(seed * 97 + 5), cuts = Array.from({ length: 13 }, () => [new THREE.Vector3(r() - .5, (r() - .5) * .8, r() - .5).normalize(), .6 + r() * .22]); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = fbm(v.x * 1.4 + seed + 20, v.y * 1.4 + v.z * 1.7 + seed * 2 + 20, 4); v.multiplyScalar(.8 + n * .4); for (const [d, k] of cuts) { const e = v.dot(d) - k; if (e > 0) v.addScaledVector(d, -e * .9); } const m = 1 + (fbm(v.x * 6 + 40, v.y * 6 + v.z * 5 + 40, 3) - .5) * .07; p.setXYZ(i, v.x * m * 1.08, v.y * m * .82, v.z * m * 1.08); } g.computeVertexNormals(); return g; }

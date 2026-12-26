@@ -106,7 +106,7 @@ export class Fishing {
     }
   }
   wearLine(broke) { const f = this.fight; this.store.addWear?.((0.4 + f.force) * f.load + f.red * 0.7 + (broke ? 5 : 0)); }
-  land() { const f = this.fight; this.wearLine(false); this.catch = { id: f.sp.id, v: f.v, kg: f.kg, cm: f.cm, zone: this.env.zone, clean: f.misses === 0, hot: this.hotIn, perfects: f.perfects }; this.leapt = false; this.go('landing'); }
+  land() { const f = this.fight; this.wearLine(false); this.catch = { id: f.sp.id, v: f.v, kg: f.kg, cm: f.cm, zone: this.env.zone, clean: f.misses === 0, hot: this.hotIn, perfects: f.perfects, ...(this.env.hold ? { hold: true } : {}) }; this.leapt = false; this.go('landing'); }
   update(dt) {
     this.t += dt; if (this.nib > 0) this.nib -= dt;
     if (this.state === 'casting') { if (!this.landed && this.t >= CAST_TIME) { this.landed = true; this.on('splash'); } if (this.t >= CAST_TIME + 0.35) this.beginWait(); }

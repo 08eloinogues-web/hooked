@@ -40,7 +40,7 @@ void feel(out vec3 c,out float r,out float h){
 ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\nvec3 kC;float kR,kH;feel(kC,kR,kH);diffuseColor.rgb*=kC;${room ? 'vec3 e3=smoothstep(vec3(-.1,-.12,-.1),vec3(.75,.7,.75),vec3(4.-abs(vW.x),min(vW.y,3.25-vW.y),3.-abs(vW.z)));diffuseColor.rgb*=mix(.4,1.,e3.x*.4+e3.y*.3+e3.z*.3)*mix(.72,1.,e3.x*e3.y*e3.z);' : ''}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vS.y*kR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vS.z;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if(vS.x>.5){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 g=sign(dt)*(clamp(dFdx(kH),-.01,.01)*r1+clamp(dFdy(kH),-.01,.01)*r2);normal=normalize(abs(dt)*normal-g);}`);
+if(vS.x>.5){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 g=sign(dt)*(clamp(dFdx(kH),-.01,.01)*r1+clamp(dFdy(kH),-.01,.01)*r2);normal=normalize((abs(dt)+1e-7)*normal-g);}`);
   }; m.customProgramCacheKey = () => 'stuff' + room + !!sway; return m;
 }
 

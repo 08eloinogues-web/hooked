@@ -30,6 +30,9 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 `js/nature.js` genera la textura de detalle, rocas, hielo, árboles, exterior de las cabañas y embarcadero; `js/scenery.js` los coloca en cada zona y `js/sky.js` pinta cielo y agua (reflejos, fondo, espuma y lluvia). Las alturas del terreno (`HEIGHT`) no deben cambiar: la navegación y el servidor dependen de ellas. Las imágenes `img/*.webp` son capturas del propio juego.
 
+## Mundo libre
+`js/isles.js` levanta siete islas en un mar abierto; `js/open.js` lleva el control (andar, correr, saltar, nadar, navegar, cámara, recoger y pescar desde la orilla o la barca) y `js/walker.js` el cuerpo animado. En este modo las capturas van a una nevera de 24 peces y se cobran en el mercado de Puerto Calma (`js/market.js`), con precios del día, objetos recogidos en las islas y encargos. Es para una sola persona; las salas en línea siguen como estaban.
+
 ## Pruebas
 
-`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/home.cjs <ancho> <alto> <dir> <ropa|casa|peces>` (personalizar, cabaña y variantes), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`. `feel.cjs camara` va en 390×844 o 1280×720. Para mirar piezas sueltas: `test/room.html#salon;{"ca_s":2}` y `test/gear.html#rod`.
+`npm test` (lógica, progresión, sedales, reglas y servidor). Con Playwright: `sh test/all.sh <dir>`, `node test/feel.cjs <camara|lucha|equipo> <ancho> <alto> <dir>` `node test/save.cjs <dir>` (guardado), `node test/home.cjs <ancho> <alto> <dir> <ropa|casa|peces>` (personalizar, cabaña y variantes), `node test/tricks.cjs <dir>` (trastadas) y `node test/online.cjs <libre|zonas|nuevas|comp> <dir>`. `feel.cjs camara` va en 390×844 o 1280×720. Mundo libre: `node test/libre.cjs <andar|barca|pesca|mercado|tactil> <ancho> <alto> <dir>` y `fotos` con `isla:hora:giro`. Para mirar piezas sueltas: `test/walk.html`, `test/room.html#salon;{"ca_s":2}` y `test/gear.html#rod`.

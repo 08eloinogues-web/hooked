@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#9ab"><canvas id=c></canvas><script type=module>
+import * as THREE from '../vendor/three.module.min.js';import {Walker} from '../js/walker.js';
+const q=new URLSearchParams(location.search),r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.setSize(1500,820);r.toneMapping=THREE.ACESFilmicToneMapping;const s=new THREE.Scene();s.background=new THREE.Color('#8fa6b4');s.add(new THREE.HemisphereLight(0xffffff,0x667766,1.6));const d=new THREE.DirectionalLight(0xfff0dd,3);d.position.set(3,5,4);s.add(d);const g=new THREE.GridHelper(20,40,0x445566,0x778899);s.add(g);
+const cam=new THREE.PerspectiveCamera(q.has('front')?17:24,1500/820,.1,100);cam.position.set(9,1.5,9);cam.lookAt(0,.9,0);const rows=[[0,{}],[1.7,{}],[1.7,{}],[4.6,{}],[4.6,{}],[3,{air:1}],[0,{pick:.5}],[1,{swim:1}]],looks=[{},{ch:1,pa:1,bo:2,go:1},{ch:2,go:4},{ch:3,bo:1,go:2},{ch:4,ac:4},{pa:2,ch:0,go:3},{},{ch:2,pa:1,bo:2}];
+rows.forEach(([v,o],i)=>{const w=new Walker('#ff6b57',['#2b6f7a','#e2b48c','#2a1c14','#c84b31'],i%2,looks[i],q.has('hq'));const k=i-3.5;w.root.position.set(k*.72,0,-k*.72);w.root.rotation.y=q.has('front')?.8:1.3;s.add(w.root);if(o.swim)w.root.position.y=.7;w.ph=i%2?1.2:0;for(let j=0;j<40;j++){const p=w.ph;w.update(1/30,v,o);if(j>25)w.ph=(i%2?1.5:.1)}let n=0;w.root.traverse(m=>{if(m.isMesh)n+=m.geometry.index.count/3});console.log('tri',n)});
+r.render(s,cam);window.ok=1;
+</script>
