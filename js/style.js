@@ -6,14 +6,14 @@ import { VARIANTS, splitFish } from './variants.js';
 export const COLORS = [['Original', null], ['Rojo', '#c8322c'], ['Naranja', '#ee7a26'], ['Amarillo', '#f4c430'], ['Lima', '#9ccc3c'], ['Verde', '#2f7d46'], ['Menta', '#2ee6a6'], ['Turquesa', '#1fb5c4'], ['Azul', '#2f74d0'], ['Marino', '#1c2f55'], ['Morado', '#7a46c4'], ['Rosa', '#f07fb0'], ['Marrón', '#7a4a2c'], ['Arena', '#d8bd8a'], ['Blanco', '#f2f4f3'], ['Gris', '#7d8790'], ['Negro', '#1a1d22']];
 export const SKINS = [['Original', null], ['Muy clara', '#f6d7bd'], ['Clara', '#e8b98e'], ['Media', '#c98d68'], ['Morena', '#a06a44'], ['Oscura', '#6e452c'], ['Muy oscura', '#432a1c']];
 export const HAIRS = [['Original', null], ['Negro', '#14100e'], ['Castaño', '#4a2e1c'], ['Rubio', '#d8ae5c'], ['Pelirrojo', '#b5522c'], ['Canoso', '#b8bcc0'], ['Blanco', '#eef0f0'], ['Azul', '#3f86d8'], ['Rosa', '#e870a8'], ['Verde', '#4fae62']];
-const O = (name, coins = 0, gems = 0, col = null) => ({ name, coins, gems, col });
+const O = (name, coins = 0, gems = 0, col = null) => ({ name, coins, gems, col }), W = (name, how) => ({ ...O(name), how }); // how: no se vende, se consigue
 const opt = (k, name, opts, color) => ({ k, name, opts, color }), pal = (k, name, colors = COLORS) => ({ k, name, colors });
 export const GROUPS = {
   persona: [
     opt('se', 'Cuerpo', [O('Hombre'), O('Mujer')]), pal('pi', 'Piel', SKINS), pal('pe', 'Pelo', HAIRS),
     opt('pl', 'Peinado', [O('Original'), O('Corto'), O('Melena'), O('Coleta'), O('Trenza'), O('Moño')]),
     opt('ba', 'Barba', [O('Original'), O('Sin barba'), O('Barba corta'), O('Barba larga'), O('Bigote')]),
-    opt('go', 'Gorra', [O('De pescador'), O('Gorra', 250), O('Gorro de lana', 300), O('Sombrero de paja', 600), O('Gorra de capitán', 2500), O('Sin gorra')], 'goc'),
+    opt('go', 'Gorra', [O('De pescador'), O('Gorra', 250), O('Gorro de lana', 300), O('Sombrero de paja', 600), O('Gorra de capitán', 2500), O('Sin gorra'), W('Sueste de temporal', 'Sale en la séptima caja del muelle')], 'goc'),
     opt('ch', 'Chaqueta', [O('Jersey'), O('Chaleco de pesca', 400), O('Marinera', 500), O('Chubasquero', 900), O('Plumífero', 1400)], 'chc'),
     opt('pa', 'Pantalón', [O('Largo'), O('Corto', 200), O('Peto', 700)], 'pac'),
     opt('bo', 'Botas', [O('De cuero'), O('De agua', 250), O('Zapatillas', 350)], 'boc'),
@@ -52,7 +52,7 @@ const LATE = ['se', 'pl'], NET = [...ALL.filter(p => p.g !== 'casa' && !LATE.inc
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
 export function cleanStyle(o) { const r = {}; if (isObj(o)) for (const k of KEYS) { const v = o[k]; if (Number.isInteger(v) && v > 0 && v < sizeOf(k)) r[k] = v; } return r; }
 export const cleanOwn = a => Array.isArray(a) ? [...new Set(a.filter(x => { const [k, i] = String(x).split('.'), p = partOf[k]?.opts?.[+i]; return typeof x === 'string' && p && x === `${k}.${+i}`; }))] : [];
-export const owns = (s, k, i) => { const p = partOf[k]?.opts; return !p || !!p[i] && (!p[i].coins && !p[i].gems || s.own.includes(`${k}.${i}`)); };
+export const owns = (s, k, i) => { const p = partOf[k]?.opts; return !p || !!p[i] && (!p[i].coins && !p[i].gems && !p[i].how || s.own.includes(`${k}.${i}`)); };
 // Una partida solo puede llevar puesto lo que tiene.
 export const legalStyle = s => { const r = cleanStyle(s.style); for (const k in r) if (partOf[k]?.opts && !owns(s, k, r[k])) delete r[k]; return r; };
 export const packLook = st => NET.map(k => (st?.[k] || 0).toString(36)).join('').replace(/0+$/, '');

@@ -30,6 +30,12 @@ Juego de pesca arcade 3D para navegador, en solitario y en línea. Sin compilaci
 
 `js/nature.js` genera la textura de detalle, rocas, hielo, árboles, exterior de las cabañas y embarcadero; `js/scenery.js` los coloca en cada zona y `js/sky.js` pinta cielo y agua (reflejos, fondo, espuma y lluvia). Las alturas del terreno (`HEIGHT`) no deben cambiar: la navegación y el servidor dependen de ellas. Las imágenes `img/*.webp` son capturas del propio juego.
 
+### Racha, cofres, fiebre y caja del muelle (3.15.0)
+- Reglas y probabilidades en `js/premios.js`; se guardan con la partida en `js/state.js`. Solo cuentan en la pesca en solitario: las competiciones no cambian.
+- El pez se cobra siempre; la racha solo arriesga el bote extra. Las probabilidades de los cofres se enseñan en Misiones, Cofres. No hay compras con dinero real.
+- `js/tesoro.js`: cofres, caja, luz bajo la sombra y destello del salto. `js/premiosui.js`: su interfaz.
+- Pruebas: `node test/premios.mjs` y `node test/racha.cjs 844 390 <dir>`.
+
 ### Sonido y agua (3.14.0)
 - `js/foley.js` calcula unos 40 sonidos imitando su física, sin grabaciones ni archivos: burbujas para el agua, golpes de metal para el carrete, aire para la caña y gargantas para los animales. Son generadores: `Audio2.prep` los prepara unos milisegundos por fotograma.
 - `js/audio.js`: fondo por zona y hora (`AMB`), animales sueltos (`CALLS`), posición y distancia (`water`), eco de valle o de sitio abierto y sonidos mantenidos (`keep`: freno, manivela y sedal tenso).

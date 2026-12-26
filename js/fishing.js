@@ -1,5 +1,6 @@
 // Lógica de pesca sin dependencias gráficas: lanzamiento, picada, precisión, tensión y captura.
 import { rollVariant } from './variants.js';
+import { BAITS, dryBonus, farBonus, omen } from './premios.js';
 import { lacks, famOf, pullOf, forceOf, loadOf, tensionState, RARITY, SPECIES, TENSION, LEAPS, HUNTERS, speciesById, zoneById, currentEvent } from './data.js';
 
 export const CAST_RELEASE = 0.62, CAST_TIME = 1.55, LAND_TIME = 2.3;
@@ -12,7 +13,7 @@ export function pickSpecies(ctx, rnd = Math.random) {
     const isEv = sp.event && sp.event === ev.id; if (!isEv && !sp.zones.includes(ctx.zone)) continue; if (lacks(sp, ctx.equip).length) continue;
     let w = isEv ? 2.2 : RARITY[sp.rarity].weight; w *= 1 + luck * 0.012 * sp.rarity;
     if (sp.lures.includes(ctx.lure)) w *= 2.1; if (sp.when === ctx.when) w *= 1.6; if (sp.weather === ctx.weather) w *= 1.35;
-    const i = ctx.recent ? ctx.recent.indexOf(sp.id) : -1; if (i >= 0) w *= [0.25, 0.5, 0.75][i] ?? 1; if (sp.rarity > 1) w *= 1 + dry * 0.16; else if (dry >= 7) w *= 0.001;
+    const i = ctx.recent ? ctx.recent.indexOf(sp.id) : -1; if (i >= 0) w *= [0.25, 0.5, 0.75][i] ?? 1; if (ctx.far && sp.rarity > 2) w *= farBonus(ctx.far); if (sp.rarity > 1) w *= dryBonus(dry); else if (dry >= 7) w *= 0.001;
     tot += w; list.push([sp, w]);
   }
   let x = rnd() * tot; for (const [sp, w] of list) if ((x -= w) <= 0) return sp; return list[0][0];
@@ -36,11 +37,21 @@ export const isHot = (hot, p) => hot.some(h => Math.hypot(h.x - p.x, h.z - p.z) 
 // remote: en una sala, el servidor decide puntos calientes, espera y pez. Sin sala vale null y todo ocurre aquí.
 export class Fishing {
   constructor(store, rnd = Math.random) { this.store = store; this.rnd = rnd; this.on = () => {}; this.remote = null; this.state = 'idle'; this.t = 0; this.aim = { x: 0, z: -13 }; this.hot = []; this.luck = { recent: [], dry: store.s.stats.caught < 4 ? 4 : 0 }; this.hold = false; this.env = { zone: 'lago', when: 'dia', weather: 'sol' }; this.clear(); }
-  clear() { this.fight = null; this.plan = null; this.hold = false; this.catch = null; this.hotIn = false; this.nib = 0; }
+  clear() { this.glow = null; this.fight = null; this.plan = null; this.hold = false; this.catch = null; this.hotIn = false; this.nib = 0; }
   go(s) { this.state = s; this.t = 0; this.on('state', s); }
-  start() { this.clear(); this.makeHotspots(); this.setAim(this.aim.x, this.aim.z); this.go('aim'); }
+  // Pesca en solitario y ya aprendida: ahí hay racha, cofres, fiebre y suerte guardada. En salas y competiciones, no.
+  get solo() { return !this.remote && !this.store.s.lent && !!this.store.s.tutorial; }
+  get fever() { return this.solo && this.store.s.fiebre.t > 0; }
+  get bait() { return this.solo && BAITS[this.store.s.cebo] || null; }
+  // Equipo más cebo, para decidir qué pica. En la pelea el cebo no cuenta.
+  lureStats() { const st = this.store.stats(), b = this.bait; if (b?.add) for (const k in b.add) st[k] += b.add[k]; return st; }
+  luckNow() { return luckOf(this.lureStats(), this.target?.r || 12, this.hotIn, this.env) + (this.fever ? 35 : 0); }
+  lose() { this.gone = this.store.addLoss(this.solo); }
+  // Un cofre sube junto al muelle: el botón de acción lo abre.
+  treasure() { this.clear(); this.chest = { kind: this.store.nextChest(), got: null }; this.go('cofre'); this.on('cofre', this.chest.kind); }
+  start() { this.clear(); this.chest = null; if (this.solo && this.store.startFever()) this.on('fiebre'); this.makeHotspots(); this.setAim(this.aim.x, this.aim.z); this.go('aim'); }
   stop() { this.clear(); this.go('idle'); }
-  makeHotspots() { this.hot = this.remote ? this.remote.hot || [] : makeHot(this.store.stats().range, this.rnd, this.store.stats().spots); if (this.env.frenzy) this.hot.push({ x: 0, z: -13, r: 9 }); }
+  makeHotspots() { this.hot = this.remote ? this.remote.hot || [] : makeHot(this.store.stats().range, this.rnd, this.store.stats().spots); if (this.env.frenzy || this.fever) this.hot.push({ x: 0, z: -13, r: 9 }); }
   // Limita el punto elegido al abanico que permite el alcance de la caña.
   setAim(x, z) { const R = this.store.stats().range; let a = Math.atan2(x, -(z + 1)), r = Math.hypot(x, z + 1); a = clamp(a, -0.62, 0.62); r = clamp(r, 6.5, R); this.aim = { x: Math.sin(a) * r, z: -Math.cos(a) * r - 1, r, max: R }; }
 
@@ -53,6 +64,7 @@ export class Fishing {
       case 'bite': return this.hook();
       case 'fight': return this.strike();
       case 'lost': if (this.t > 0.6) this.start(); return;
+      case 'cofre': if (!this.chest.got) { if (this.t > 1.1 && (this.chest.got = this.store.openChest(this.chest.kind))) { this.t = 0; this.on('abrir', this.chest.kind); } } else if (this.t > 1.3) this.start(); return;
     }
   }
   cast() {
@@ -61,23 +73,25 @@ export class Fishing {
   }
   retrieve() { this.plan = null; this.on('retrieve'); this.go('aim'); }
   beginWait() {
-    const st = this.store.stats(); const base = this.remote ? 4 : waitOf(st, this.hotIn, this.rnd);
-    this.wait = this.remote ? Infinity : base + 0.8; this.nibbles = []; const n = Math.floor(this.rnd() * 3); for (let i = 0; i < n; i++) this.nibbles.push(1 + (base - 1.2) * ((i + this.rnd() * 0.7) / n)); this.plan = this.remote ? null : this.choose(); this.go('waiting');
+    const st = this.store.stats(); const hot = this.fever, base = this.remote ? 4 : hot ? 0.5 + this.rnd() * 0.6 : waitOf(st, this.hotIn, this.rnd) * (this.bait?.fast || 1);
+    this.wait = this.remote ? Infinity : base + 0.8; this.nibbles = []; const n = base < 1.6 ? 0 : Math.floor(this.rnd() * 3); for (let i = 0; i < n; i++) this.nibbles.push(1 + (base - 1.2) * ((i + this.rnd() * 0.7) / n)); this.plan = this.remote ? null : this.choose(); this.go('waiting');
   }
   // En solitario el pez existe desde que empieza la espera: su sombra ya ronda la boya.
   choose() {
-    const luck = luckOf(this.store.stats(), this.target.r, this.hotIn, this.env), eq = this.store.s.equip, first = !this.store.s.tutorial;
-    const sp = first ? speciesById.perca : pickSpecies({ ...this.env, ...this.luck, luck, lure: eq.lure, equip: eq }, this.rnd); if (!first) note(this.luck, sp); return { sp, z: this.size(sp) };
+    const luck = this.luckNow(), k = this.solo ? this.store.s.seca : null, eq = this.store.s.equip, first = !this.store.s.tutorial;
+    const sp = first ? speciesById.perca : pickSpecies({ ...this.env, ...this.luck, ...(k ? { dry: k.r, far: k.e } : {}), luck, lure: eq.lure, equip: eq }, this.rnd); if (!first) note(this.luck, sp); if (k) { k.r = sp.rarity > 1 ? 0 : k.r + 1; k.e = sp.rarity > 2 ? 0 : k.e + 1; } const z = this.size(sp); return { sp, z, omen: k ? omen(sp.rarity, z.v, Math.random) : [] };
   }
-  size(sp) { const z = rollFish(sp, this.hotIn, this.rnd); return this.store.s.tutorial ? rollVariant(z, luckOf(this.store.stats(), this.target?.r || 12, this.hotIn, this.env), this.rnd, this.store.stats()) : z; }
+  size(sp) { const z = rollFish(sp, this.hotIn, this.rnd); return this.store.s.tutorial ? rollVariant(z, this.luckNow(), this.rnd, this.lureStats()) : z; }
   bite(sent) {
     const st = this.store.stats(); this.sent = sent;
     const first = !this.store.s.tutorial;
     this.sp = sent ? speciesById[sent.id] : (this.plan ||= this.choose()).sp;
-    this.window = (first ? 3.2 : 1.7 - this.sp.speed * 0.5) * (1 + st.window / 100); this.go('bite'); this.on('bite');
+    if (!sent && !this.remote) this.tell(Infinity); if (this.solo) this.store.useBait(); this.window = (first ? 3.2 : 1.7 - this.sp.speed * 0.5) * (1 + st.window / 100); this.go('bite'); this.on('bite');
   }
+  // La luz bajo la sombra sube de color en su momento.
+  tell(k) { const o = this.plan?.omen; while (o?.length && o[0].at <= k) { const s = o.shift(); this.glow = { r: s.r, c: s.c, t: 0 }; this.on('brillo', s.r); } }
   hook() {
-    if (this.boot) { this.boot = false; this.reason = 'boot'; this.store.addLoss(); this.go('lost'); this.on('boot'); return; }
+    if (this.boot) { this.boot = false; this.reason = 'boot'; this.lose(); this.go('lost'); this.on('boot'); return; }
     const sp = this.sp, z = this.sent || (this.plan?.sp === sp ? this.plan.z : this.size(sp)); this.mk(sp, z);
     // A veces, un cazador ve al pequeño en apuros.
     if (!this.sent && !this.remote && this.store.s.tutorial && sp.rarity < 2 && z.kg < 4 && this.rnd() < 0.12) { const eq = this.store.s.equip, L = SPECIES.filter(s => HUNTERS.has(s.id) && s.zones.includes(this.env.zone) && !lacks(s, eq).length); let x = this.rnd() * L.reduce((a, s) => a + RARITY[s.rarity].weight, 0); this.fight.thief = L.find(s => (x -= RARITY[s.rarity].weight) <= 0) || null; }
@@ -126,7 +140,7 @@ export class Fishing {
     f.lock = 0.16; const off = Math.abs(f.pos - f.zoneC) / (f.zoneW / 2);
     if (off <= 1) {
       const perfect = off < 0.3; f.hits++; if (perfect) f.perfects++; f.prog = f.hits / f.need; f.tension = Math.max(0, f.tension - (perfect ? 24 : 15)); f.surge = 0;
-      f.zoneW *= 0.91 / (1 + f.grow); f.grow = 0; if (f.prog >= 0.5) f.seen = true; f.speed *= 1.065; f.last = { ok: true, perfect, at: f.clock }; this.store.addHit(perfect);
+      f.zoneW *= 0.91 / (1 + f.grow); f.grow = 0; if (f.prog >= 0.5) f.seen = true; f.speed *= 1.065; f.last = { ok: true, perfect, at: f.clock }; this.store.addHit(perfect, this.solo);
       if (f.hits >= f.need) { this.on('hit', f.last); this.land(); return; }
       this.placeZone(); this.on('hit', f.last); if (f.thief) f.stealT = 0.55;
       if (f.hits === f.need - 1 && f.resist > 0.25 && this.store.s.tutorial) f.nextSurge = Math.min(f.nextSurge, 0.7); // el último arreón, al ver la orilla
@@ -137,10 +151,11 @@ export class Fishing {
   wearLine(broke) { const f = this.fight; this.store.addWear?.((0.4 + f.force) * f.load + f.red * 0.7 + (broke ? 5 : 0)); }
   land() { const f = this.fight; this.wearLine(false); this.catch = { id: f.sp.id, v: f.v, kg: f.kg, cm: f.cm, zone: this.env.zone, clean: f.misses === 0, hot: this.hotIn, perfects: f.perfects, ...(f.prey ? { prey: f.prey.id } : {}) }; this.leapt = false; this.go('landing'); }
   update(dt) {
-    this.t += dt; if (this.nib > 0) this.nib -= dt;
+    this.t += dt; if (this.nib > 0) this.nib -= dt; if (this.glow) this.glow.t += dt;
+    if (this.fever && ['aim', 'casting', 'waiting', 'bite', 'fight'].includes(this.state)) { const q = this.store.s.fiebre; q.t -= dt; if (q.t <= 0) { q.t = 0; this.on('calma'); } }
     if (this.state === 'casting') { if (!this.landed && this.t >= CAST_TIME) { this.landed = true; this.on('splash'); } if (this.t >= CAST_TIME + 0.35) this.beginWait(); }
-    else if (this.state === 'waiting') { if (this.nibbles.length && this.t >= this.nibbles[0]) { this.nibbles.shift(); this.nib = 0.45; this.on('nibble'); } if (this.t >= this.wait) this.bite(); }
-    else if (this.state === 'bite') { if (this.t >= this.window) { this.reason = 'late'; this.store.addLoss(); this.go('lost'); this.on('escape'); } }
+    else if (this.state === 'waiting') { if (this.nibbles.length && this.t >= this.nibbles[0]) { this.nibbles.shift(); this.nib = 0.45; this.on('nibble'); } if (this.plan) { this.tell(this.t / this.wait); if (this.wait - this.t < 0.75) this.tell(2); } if (this.t >= this.wait) this.bite(); }
+    else if (this.state === 'bite') { if (this.t >= this.window) { this.reason = 'late'; this.lose(); this.go('lost'); this.on('escape'); } }
     else if (this.state === 'fight') {
       let f = this.fight; if (f.stealT > 0 && (f.stealT -= dt) <= 0) { this.snatch(); f = this.fight; } if (f.lock > 0) f.lock -= dt; this.moveLine(dt); const m = f.zoneW / 2 + 0.03; f.zoneC += f.zoneV * dt; if (f.zoneC < m || f.zoneC > 1 - m) { f.zoneC = clamp(f.zoneC, m, 1 - m); f.zoneV *= -1; }
       const soft = 1 - Math.min(f.power, 90) * 0.004;
@@ -159,7 +174,7 @@ export class Fishing {
       f.out = Math.max(2, lerp(this.target?.r || 12, 4, Math.min(1, f.shown + f.grow * 0.4)) + f.pulled); f.tension = Math.min(f.tension, f.max); const k = f.tension / f.max, red = tensionState(k) === 3;
       if (red) { if (!f.inRed) this.on('red'); f.red += dt; f.strain += dt * (0.24 + (k - 0.86) * 2.6) * f.load * (f.surge > 0 ? 1.25 : 1); } else f.strain = Math.max(0, f.strain - dt * 0.14); f.inRed = red;
       if (f.strain >= f.limit && f.save > 0) { f.save--; f.strain = 0; f.surge = 0; f.tension = f.max * 0.4; f.inRed = false; this.on('saved'); }
-      if (f.strain >= f.limit) { this.wearLine(true); this.lost = { kg: f.kg, ratio: f.ratio, misses: f.misses }; this.reason = 'snap'; this.store.addLoss(); this.go('lost'); this.on('snap'); }
-    } else if (this.state === 'landing') { if (!this.leapt && this.t > 0.5) { this.leapt = true; this.on('leap'); } if (this.t >= LAND_TIME) { this.reward = this.store.addCatch(this.catch); this.go('result'); this.on('caught'); } }
+      if (f.strain >= f.limit) { this.wearLine(true); this.lost = { kg: f.kg, ratio: f.ratio, misses: f.misses }; this.reason = 'snap'; this.lose(); this.go('lost'); this.on('snap'); }
+    } else if (this.state === 'landing') { if (!this.leapt && this.t > 0.5) { this.leapt = true; this.on('leap'); } if (this.t >= LAND_TIME) { this.reward = this.store.addCatch(this.catch, this.solo); this.go('result'); this.on('caught'); } }
   }
 }

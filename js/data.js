@@ -163,6 +163,7 @@ export const GEAR = [
   E('mitico', 'h_aureo', 'line', 'Hilo Áureo', 4, 22000, 30, { mitico: 200, strength: 94, kg: 240, shock: 72, dura: 300 }, { mitico: 35, strength: 6, kg: 53, shock: 4, dura: 39 }, 'Un hilo de sol. No hay criatura que lo haya roto dos veces.', ['#ffd23c']),
   E('mitico', 'c_aureo', 'rod', 'Caña Áurea', 4, 38000, 40, { mitico: 300, power: 88, range: 30 }, { mitico: 50, power: 5, range: 0.8 }, 'La caña que late. Solo despierta cuando hay un aura cerca.', ['#7a5410', '#1c1710', '#ffd23c']),
   G('talisman', 'acc', 'Talismán del coleccionista', 3, 16000, 25, { gigante: 80, albino: 80, cromatico: 80, mitico: 80 }, { gigante: 30, albino: 30, cromatico: 30, mitico: 30 }, 'Cuatro escamas, una de cada rareza. Las llama a todas.', ['#ffd23c']),
+  { ...G('centenaria', 'rod', 'Caña Centenaria', 3, 0, 0, { power: 72, range: 28, luck: 10 }, { power: 5, range: 1, luck: 1 }, 'Bambú partido, hilo de seda y latón. Ha pasado de mano en mano en este muelle y no está a la venta.', ['#8a5a26', '#c9a25e', '#b8322a']), how: 'Se consigue al abrir 30 cajas del muelle' },
 ];
 export const gearById = Object.fromEntries(GEAR.map(g => [g.id, g]));
 // Especies que se abren gracias a una pieza concreta (para mostrarlo en Equipo).
