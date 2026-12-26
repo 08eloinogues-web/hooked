@@ -5,7 +5,7 @@ import { WebSocketServer } from 'ws';
 import { Room, cleanName, cleanRoom, cleanCode, cleanCfg, PHRASES, SIZES, TRICKS, TRICK_MAX, TRICK_REST } from '../js/match.js';
 import { Store } from '../js/state.js';
 import { cleanLook } from '../js/style.js'; import { rollVariant } from '../js/variants.js';
-import { pickSpecies, rollFish, needOf, luckOf, waitOf, makeHot, isHot, whenOf, CAST_TIME } from '../js/fishing.js';
+import { pickSpecies, rollFish, needOf, luckOf, waitOf, makeHot, isHot, whenOf, note, CAST_TIME } from '../js/fishing.js';
 import { zoneById, gearById } from '../js/data.js';
 import { lendGear, LENT_SPEED } from '../js/lend.js';
 import { canMove, spawnFor, ROW, YAW } from '../js/nav.js';
@@ -26,14 +26,32 @@ function partida(q, r) {
     if (b.length > PART * PARTS || !/^[zp][\w-]{20,}$/.test(b)) { r.writeHead(400, h).end(); return; } const set = []; for (let i = 0; i < PARTS; i++) { const c = b.slice(i * PART, (i + 1) * PART); if (c || had['partida' + i]) set.push(`partida${i}=${c}; Path=/partida; Max-Age=${c ? 34560000 : 0}; HttpOnly; SameSite=Strict${SAFE}`); }
     r.writeHead(204, { ...h, 'set-cookie': set }).end(); });
 }
+// El juego se sirve bajo /v/<huella>/: esa dirección no cambia nunca de contenido y el navegador la guarda para siempre.
+// La portada, en cambio, siempre es la última. Así se actualiza al instante y la segunda visita no descarga nada.
+const list = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? list(d + '/' + e.name) : [d + '/' + e.name]);
+const FILES = ['js', 'css', 'vendor', 'fonts', 'img'].flatMap(list).sort(), HASH = FILES.reduce((h, f) => h.update(f).update(fs.readFileSync(path.join(ROOT, f))), createHash('sha256')).digest('hex').slice(0, 12), VER = `v/${HASH}/`;
+// Todos los módulos que hacen falta para arrancar, para pedirlos a la vez y no uno detrás de otro.
+export const modules = (() => { const seen = new Set(), go = f => { if (seen.has(f)) return; seen.add(f); for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(?:from|import)\s*['"](\.[^'"]+\.js)['"]/g)) go(path.posix.join(path.posix.dirname(f), m[1])); }; go('js/main.js'); return [...seen]; })();
+const PAGE = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/(href|src)="(css|js|vendor|fonts)\//g, `$1="${VER}$2/`).replace('</head>', modules.map(m => `<link rel="modulepreload" href="${VER}${m}">`).join('\n') + `\n</head>`).replace('</body>', `<script>addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch{}})</script>\n</body>`), PTAG = `"p-${createHash('sha256').update(PAGE).digest('hex').slice(0, 16)}"`;
+// Copia local: si el servidor está dormido o no hay red, el juego abre igual con lo guardado. Las salas y la partida nunca pasan por aquí.
+const SW = `const C='hondo-${HASH}',V='/${VER}',ALL=${JSON.stringify([...modules, 'css/style.css', 'vendor/react.production.min.js', 'vendor/react-dom.production.min.js'].map(f => '/' + VER + f))};
+addEventListener('install',e=>{skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll([...ALL,'/'])))});
+addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('hondo-')&&n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim()))});
+const put=(q,r)=>{if(r.ok){const k=r.clone();caches.open(C).then(c=>c.put(q,k)).catch(()=>{})}return r};
+addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);if(q.method!=='GET'||u.origin!==location.origin)return;
+if(q.mode==='navigate'&&(u.pathname==='/'||u.pathname==='/index.html')){e.respondWith((async()=>{const old=await caches.match('/'),net=fetch(q).then(r=>{if(!r.ok||!(r.headers.get('etag')||'').includes('p-'))throw 0;return put('/',r)});if(!old)return net;return Promise.race([net.catch(()=>old),new Promise(k=>setTimeout(()=>k(old),3000))])})());return}
+if(/^\\/(v\\/[^/]+|img|fonts)\\//.test(u.pathname))e.respondWith(caches.match(q).then(h=>h||fetch(q).then(r=>put(q,r))))});`;
 function serve(q, r) {
   let p; try { p = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400).end(); return; }
   if (p === '/salud') { r.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, salas: rooms.size, v: VERSION })); return; }
   if (p === '/partida') { partida(q, r); return; }
   if (!['GET', 'HEAD'].includes(q.method)) { r.writeHead(405).end(); return; } if (p === '/') p = '/index.html';
+  if (p === '/index.html') { const h = { 'content-type': TYPES['.html'], etag: PTAG, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }; if ((q.headers['if-none-match'] || '').includes(PTAG)) r.writeHead(304, h).end(); else r.writeHead(200, h).end(q.method === 'HEAD' ? '' : PAGE); return; }
+  if (p === '/sw.js') { r.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(q.method === 'HEAD' ? '' : SW); return; }
+  let keep = 'no-cache'; { const m = /^\/v\/([0-9a-f]{12})(\/.+)$/.exec(p); if (m) { p = m[2]; if (m[1] === HASH) keep = 'public, max-age=31536000, immutable'; } else if (/^\/(img|fonts)\//.test(p)) keep = 'public, max-age=86400'; }
   if (!/^\/(index\.html$|(js|css|vendor|fonts|img)\/)/.test(p) || p.includes('\0')) { r.writeHead(404).end('No encontrado'); return; }
   const f = path.join(ROOT, p); if (!f.startsWith(ROOT + path.sep)) { r.writeHead(404).end(); return; }
-  fs.stat(f, (e, s) => { if (e || !s.isFile()) { r.writeHead(404).end('No encontrado'); return; } const tag = `"${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}"`, h = { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', etag: tag, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }; if (q.headers['if-none-match'] === tag) { r.writeHead(304, h).end(); return; } r.writeHead(200, { ...h, 'content-length': s.size }); if (q.method === 'HEAD') r.end(); else fs.createReadStream(f).on('error', () => r.destroy()).pipe(r); });
+  fs.stat(f, (e, s) => { if (e || !s.isFile()) { r.writeHead(404).end('No encontrado'); return; } const tag = `"${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}"`, h = { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', etag: tag, 'cache-control': keep, 'x-content-type-options': 'nosniff' }; if (q.headers['if-none-match'] === tag) { r.writeHead(304, h).end(); return; } r.writeHead(200, { ...h, 'content-length': s.size }); if (q.method === 'HEAD') r.end(); else fs.createReadStream(f).on('error', () => r.destroy()).pipe(r); });
 }
 
 // --- Salas
@@ -90,7 +108,7 @@ class Live {
       case 'land': { if (f?.st !== 'lucha' || f.hits < f.need || n - f.th < f.need * 160) { send(p.c, { t: 'no' }); return; } p.f = null; const c = { id: f.fish.id, kg: f.fish.kg, cm: f.fish.cm, clean: f.miss === 0, ...(f.fish.v ? { v: f.fish.v } : {}) }, r = this.room.caught(id, c); if (!r) return; if (c.clean && this.s.phase === 'ronda' && this.s.cfg.olas && this.s.cfg.mode === 'comp') p.waves = Math.min(2, (p.waves || 0) + 1); if (this.s.phase === 'ronda') p.car = Math.min(TRICK_MAX, (p.car || 0) + 1); this.cast({ t: 'got', id, sp: c.id, kg: c.kg, cm: c.cm, rec: r.rec, v: c.v }); this.newHot(p); this.push(); return; }
     }
   }
-  bites(n) { for (const [id, p] of this.P) { const f = p.f; if (!f || !p.c) continue; if (f.st === 'espera' && n >= f.bite && this.fishing) { const e = this.scene, st = this.stats(p), sp = pickSpecies({ zone: e.zone, when: whenOf(e.hour), weather: e.weather, luck: luckOf(st, f.r, f.hot, { when: whenOf(e.hour), weather: e.weather }), lure: p.store.s.equip.lure, equip: { ...p.store.s.equip, lent: p.lent } }, rnd), luck = luckOf(st, f.r, f.hot, { when: whenOf(e.hour), weather: e.weather }), z = rollVariant(rollFish(sp, f.hot, rnd), luck, rnd); f.st = 'pica'; f.tb = n; f.fish = { id: sp.id, ...z }; f.need = needOf(sp, z.k, st.power, z.v); f.hits = f.miss = f.perf = 0; send(p.c, { t: 'pica', f: f.fish }); this.act(id, 'bite'); } else if (f.st === 'pica' && n - f.tb > 9000) { p.f = null; send(p.c, { t: 'tarde' }); this.newHot(p); this.act(id, 'lost', {}); } } }
+  bites(n) { for (const [id, p] of this.P) { const f = p.f; if (!f || !p.c) continue; if (f.st === 'espera' && n >= f.bite && this.fishing) { const e = this.scene, st = this.stats(p), sp = pickSpecies({ ...(p.luck ||= {}), zone: e.zone, when: whenOf(e.hour), weather: e.weather, luck: luckOf(st, f.r, f.hot, { when: whenOf(e.hour), weather: e.weather }), lure: p.store.s.equip.lure, equip: { ...p.store.s.equip, lent: p.lent } }, rnd), luck = luckOf(st, f.r, f.hot, { when: whenOf(e.hour), weather: e.weather }), z = rollVariant(rollFish(sp, f.hot, rnd), luck, rnd); note(p.luck, sp); f.st = 'pica'; f.tb = n; f.fish = { id: sp.id, ...z }; f.need = needOf(sp, z.k, st.power, z.v); f.hits = f.miss = f.perf = 0; send(p.c, { t: 'pica', f: f.fish }); this.act(id, 'bite'); } else if (f.st === 'pica' && n - f.tb > 9000) { p.f = null; send(p.c, { t: 'tarde' }); this.newHot(p); this.act(id, 'lost', {}); } } }
   move(p, m) {
     if (this.s.phase !== 'libre' || !p.at) return; const x = num(m.x, -80, 80), z = num(m.z, -80, 80), a = num(m.a, -YAW, YAW), n = Date.now(); if (x == null || z == null || a == null) return; const d = Math.hypot(x - p.at.x, z - p.at.z), max = Math.min(6, ROW * 1.35 * (n - p.mv) / 1000 + .6);
     if (p.f || d > max || !canMove(this.s.free.zone, p.at, x, z, a, this.others(p))) { send(p.c, { t: 'sitio', at: p.at }); return; } p.at = { x, z, a }; p.mv = n; this.moved = true;

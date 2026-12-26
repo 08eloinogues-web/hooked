@@ -53,7 +53,7 @@ export class Sky {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 10; // lo último de lo opaco: solo se pinta el cielo que se ve
   }
   set(P) { const u = this.u; u.uTop.value.copy(P.top); u.uMid.value.copy(P.mid); u.uHor.value.copy(P.hor); u.uFog.value.copy(P.fogC); u.uSunC.value.copy(P.sun); u.uCloud.value.copy(P.cloud); u.uSun.value.copy(P.dir); u.uStars.value = P.stars; u.uCover.value = P.cover; u.uNight.value = P.night; u.uAur.value = P.aurora || 0; }
 }
@@ -144,12 +144,15 @@ float k=uSw*smoothstep(0.,.75,q)*mix(1.,smoothstep(14.,70.,length(w.xz-uFlat.xy)
         float f=1.-exp(-uFog*uFog*d*d*1.1);col=mix(col,uFogC,f*.93);gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }` })); this.mesh.frustumCulled = false;
+      }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.res = res; this.n = 0; this.every = 1;
   }
+  // Ahorro: reflejo más pequeño y refrescado cada varios fotogramas (la proyección guardada sigue siendo la suya).
+  lite(k) { this.every = [1, 2, 3][k]; const r = Math.round(this.res * [1, .75, .55][k]); if (r !== this.rt.width) { this.rt.setSize(r, r); this.n = 0; } }
   ring(x, z, t, a = 1) { this.rings[this.ri].set(x, z, t, a); this.ri = (this.ri + 1) % 8; }
   set(P) { const u = this.u; u.uSun.value.copy(P.dir); u.uSunC.value.copy(P.sun).multiplyScalar(P.sunI * .42); addC(u.uAmb.value.copy(P.amb).multiplyScalar(P.ambI * .95), P.sun, P.sunI * .1 * P.dir.y); u.uFogC.value.copy(P.fogC); u.uFog.value = P.fog; u.uRain.value = P.wet; }
   // Cámara espejo respecto a y=0 con plano cercano oblicuo para no dibujar lo sumergido.
   render(r, scene, cam) {
+    if (this.n++ % this.every) return;
     const m = this.cam, p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), R = new THREE.Matrix4().extractRotation(cam.matrixWorld), look = new THREE.Vector3(0, 0, -1).applyMatrix4(R).add(p); look.y *= -1; m.up.set(0, 1, 0).applyMatrix4(R); m.up.y *= -1; m.up.negate(); m.position.set(p.x, -p.y, p.z); m.lookAt(look); m.up.set(0, 1, 0);
     m.projectionMatrix.copy(cam.projectionMatrix); m.updateMatrixWorld(); m.matrixWorldInverse.copy(m.matrixWorld).invert();
     this.tm.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);

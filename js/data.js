@@ -1,11 +1,11 @@
 export const NAME = 'HONDO'; // nombre del juego: se cambia aquí (y en el <title> de index.html)
 // Catálogo del juego: rarezas, zonas, especies, equipo, misiones, logros y eventos.
 export const RARITY = [
-  { id: 0, name: 'Común', plural: 'Comunes', color: '#a9bac6', weight: 60, coins: 22, xp: 14 },
-  { id: 1, name: 'Poco común', plural: 'Poco comunes', color: '#3fe0a0', weight: 30, coins: 48, xp: 26 },
-  { id: 2, name: 'Raro', plural: 'Raros', color: '#46a6ff', weight: 14, coins: 115, xp: 50 },
-  { id: 3, name: 'Épico', plural: 'Épicos', color: '#a865ff', weight: 5, coins: 290, xp: 110 },
-  { id: 4, name: 'Legendario', plural: 'Legendarios', color: '#ffb02e', weight: 1.5, coins: 820, xp: 280 },
+  { id: 0, name: 'Común', plural: 'Comunes', color: '#a9bac6', weight: 42, coins: 22, xp: 14 },
+  { id: 1, name: 'Poco común', plural: 'Poco comunes', color: '#3fe0a0', weight: 32, coins: 48, xp: 26 },
+  { id: 2, name: 'Raro', plural: 'Raros', color: '#46a6ff', weight: 20, coins: 115, xp: 50 },
+  { id: 3, name: 'Épico', plural: 'Épicos', color: '#a865ff', weight: 7, coins: 290, xp: 110 },
+  { id: 4, name: 'Legendario', plural: 'Legendarios', color: '#ffb02e', weight: 1.9, coins: 820, xp: 280 },
   { id: 5, name: 'Mítico', plural: 'Míticos', color: '#ff4a5e', weight: 0.6, coins: 2600, xp: 750 },
 ];
 
@@ -53,6 +53,10 @@ export const SPECIES = [
   S('leviatan', 'Leviatán', 5, ['abismo'], [900, 5200], [900, 2400], 7, 1.10, 0.97, 'abisal', ['luminoso'], 'noche', 'lluvia', 'Los mapas antiguos terminaban donde empezaba él.'),
   // Especies con equipo mínimo: needs indica el nivel de caña y sedal, y a veces el señuelo, sin los que no pican.
   N({ }, 'bass', 'Perca negra', 1, ['lago', 'manglar'], [0.5, 5], [22, 70], 3, 0.70, 0.30, 'rafagas', ['rana', 'minnow'], 'alba', 'sol', 'Boca enorme y peor carácter. Ataca a todo lo que se mueve en la superficie.'),
+  S('bagre', 'Bagre gigante', 2, ['lago'], [8, 52], [70, 152], 5, 0.56, 0.52, 'calmo', ['lombriz', 'calamar'], 'noche', 'lluvia', 'Sube del cieno al caer la tarde. Primero parece que has enganchado el fondo; luego el fondo se mueve.'),
+  S('lacustre', 'Trucha lacustre', 3, ['lago'], [5, 31], [65, 142], 5, 0.84, 0.58, 'rafagas', ['cuchara', 'minnow', 'mosca'], 'alba', 'niebla', 'Vive donde el lago no tiene fondo y pasa años sin dejarse ver. Cuando corre, no hay freno que la pare.'),
+  S('pejelagarto', 'Pejelagarto', 4, ['lago', 'manglar'], [28, 148], [140, 305], 6, 0.92, 0.80, 'quiebros', ['minnow', 'calamar', 'rana'], 'dia', 'sol', 'Hocico de caimán y escamas de armadura. En el lago nadie te creerá hasta que lo saques.'),
+  S('tigre', 'Pez tigre goliat', 3, ['rio', 'manglar'], [6, 58], [70, 152], 5, 1.00, 0.66, 'rafagas', ['minnow', 'cuchara'], 'dia', 'lluvia', 'Treinta y dos dientes como puñales. Se come a los que se comen a los demás.'),
   N({ line: 1, rod: 1 }, 'huchen', 'Salmón del Danubio', 3, ['rio'], [8, 52], [80, 165], 6, 0.90, 0.70, 'rafagas', ['minnow', 'cuchara'], 'alba', 'niebla', 'El señor de los rápidos. Hay quien lo busca durante años.'),
   N({}, 'anguila', 'Anguila', 0, ['manglar'], [0.3, 4], [35, 120], 3, 0.60, 0.24, 'quiebros', ['lombriz'], 'noche', 'lluvia', 'Se escurre entre las raíces y cruza prados enteros si hace falta.'),
   N({}, 'pirana', 'Piraña roja', 1, ['manglar'], [0.3, 3.5], [14, 40], 4, 0.82, 0.30, 'quiebros', ['calamar', 'lombriz'], 'dia', 'sol', 'Pequeña, puntual y nunca viene sola.'),
@@ -81,6 +85,9 @@ export const SPECIES = [
 ];
 // Equipo mínimo de una especie: qué falta para que pueda picar. Las especies sin requisitos pican siempre; con equipo prestado (competiciones) solo cuenta el señuelo.
 export function lacks(sp, equip) { const n = sp.needs, o = []; if (!n || !equip) return o; for (const k of equip.lent ? [] : ['rod', 'line']) if (n[k] && (gearById[equip[k]]?.tier ?? 0) < n[k]) o.push(k); if (n.lure && !n.lure.includes(equip.lure)) o.push('lure'); return o; }
+// Los que saltan durante la pelea, y los que pueden quitarte del anzuelo un pez pequeño.
+export const LEAPS = new Set(['trucha', 'salmon', 'lucio', 'bass', 'lacustre', 'pejelagarto', 'tigre', 'dorado', 'huchen', 'barramundi', 'tarpon', 'arapaima', 'mahi', 'vela', 'barracuda', 'espada', 'salvelino', 'fenix', 'martillo']);
+export const HUNTERS = new Set(['lucio', 'lucioperca', 'bagre', 'lacustre', 'pejelagarto', 'siluro', 'tigre', 'dorado', 'huchen', 'barramundi', 'tarpon', 'barracuda', 'mahi', 'atun', 'martillo', 'rape', 'dragon', 'espada', 'fletan', 'boreal', 'morena', 'brasero']);
 export const speciesById = Object.fromEntries(SPECIES.map(s => [s.id, s]));
 
 export const EVENTS = [

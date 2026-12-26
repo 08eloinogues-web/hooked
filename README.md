@@ -37,6 +37,14 @@ Tesoros, sorpresas y mejoras: `js/quest.js` guarda las reglas (mapas, doce pieza
 
 Personajes y retos: `js/tales.js` guarda las tres historias (doce encargos encadenados que llevan a El Abuelo, un pez que solo vive en la Fosa) y `js/people.js` coloca a los personajes, sus campamentos y las piezas que piden. `js/rally.js` define los seis retos, sus medallas y el reto del día; `js/course.js` genera los recorridos sobre el terreno real y mide el tiempo. Se prueban con `node test/libre.cjs gente 1280 720 <dir> <farero|exploradora|pescador>` y `node test/libre.cjs retos 1280 720 <dir> [reto…]`.
 
+### Fluidez, pelea y variedad (3.11.0)
+- `js/pace.js`: elige la calidad inicial según la tarjeta gráfica y, en Automática, ajusta resolución, reflejo y sombras mientras se juega. Lo aprendido se guarda en el navegador, aparte de la partida.
+- `server/index.mjs` sirve el juego bajo `/v/<huella>/` (se guarda para siempre en el navegador), pide todos los módulos a la vez y entrega `/sw.js`, que permite abrir el juego con el servidor dormido. Las salas y la partida nunca pasan por esa copia.
+- `js/fishing.js`: carreras, saltos (`JUMP`: ceder alivia, tirar castiga), recoger manteniendo pulsado (`hold`), depredador que roba el pez pequeño (`snatch`, solo en solitario) y memoria de lo que ha picado (`note`) para no repetir.
+- `js/bar.js`: visor de la pelea. El pez se pinta con los mismos datos que su modelo 3D y es una silueta hasta que se deja ver.
+- `js/world.js` `swimFish`: sombra que ronda la boya y pez real durante la pelea.
+- Pruebas: `test/fluidez.mjs`, `test/pelea.cjs`, `test/carga.cjs`.
+
 ### Personas y vegetación (3.10.0)
 - **Personas** (`js/person.js`): piel con poros y luz que la atraviesa, arrugas y ojos más vivos, manos con nudillos, tendones y uñas, lana con canalé y pelusa, vaqueros con costuras y bolsillos.
 - **Vegetación** (`js/nature.js`, `js/scenery.js`): hojas, agujas, palmas y helechos dibujados pieza a pieza, corteza con relieve y musgo. Las hojas pegadas a la cámara se funden sin rejilla de puntos.

@@ -40,7 +40,7 @@ export class Saver {
   async boot() {
     try { navigator.storage?.persist?.()?.catch?.(() => {}); } catch { /* sin permiso */ }
     const job = Object.keys(this.V).map(k => this.open(k)), quick = Object.keys(this.V).filter(k => !this.V[k].slow).map(k => job[Object.keys(this.V).indexOf(k)]);
-    await timed(Promise.all(quick), 2500).catch(() => {}); this.settle(true); await this.link(); this.booted = true; setInterval(() => this.beat(), 1000); this.beat();
+    await timed(Promise.all(quick), untouched(this.s) ? 2500 : 700).catch(() => {}); this.settle(true); await this.link(); this.booted = true; setInterval(() => this.beat(), 1000); this.beat();
   }
   async open(k) { const v = this.V[k]; try { const t = await timed(v.read(), v.slow ? 90000 : 8000); v.ok = true; if (t) { const s = await unpack(t); if (s && (!this.pend || ahead(s, this.pend))) this.pend = s; } } catch { /* se intenta más tarde */ if ((v.tries = (v.tries || 0) + 1) < 5) { setTimeout(() => this.open(k), 15000); } } this.app.bump(); }
   // Aplica una copia mejor que la partida actual, solo cuando no interrumpe.

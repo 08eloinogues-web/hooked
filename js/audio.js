@@ -35,6 +35,9 @@ export class Audio2 {
       case 'miss': this.tone(150, t, .26, { g: .24, type: 'sawtooth', to: 82 }); this.hiss(t, .2, 900, 300, .25, 1); break;
       case 'tug': { const n = 3 + Math.round(x * 13); for (let i = 0; i < n; i++) this.tone(1250 + x * 500 + i * 14, t + i * .02, .014, { g: .02 + x * .03, type: 'square' }); if (x > .35) this.tone(118 - x * 40, t, .16 + x * .14, { g: x * .26, to: 42 }); break; }
       case 'boom': this.tone(64, t, .75, { g: .34, to: 27, rv: .5 }); this.hiss(t, .9, 1500, 190, .45, .5, 'lowpass'); break;
+      case 'freno': this.tone(1350 + x * 700 + Math.random() * 60, t, .016, { g: .03 + x * .03, type: 'square' }); this.tone(1750 + x * 700, t + .028, .014, { g: .022 + x * .02, type: 'square' }); if (Math.random() < .3) this.hiss(t, .1, 2400, 1700, .03 + x * .05, 3); break;
+      case 'recoge': this.tone(2050, t, .012, { g: .026, type: 'square' }); this.hiss(t, .03, 3400, 2600, .03, 2, 'bandpass', .002); break;
+      case 'salto': this.hiss(t, .55, 700, 3600, .34, .7, 'bandpass', .02); this.hiss(t + .05, .5, 3000, 700, .3, .5, 'lowpass'); break;
       case 'red': for (let i = 0; i < 5; i++) this.tone(300 + i * 34, t + i * .05, .07, { g: .05, type: 'sawtooth', to: 260 + i * 34 }); break;
       case 'gull': for (let i = 0; i < 3; i++) { this.tone(1500 - i * 90, t + i * .2, .19, { g: .07, type: 'sawtooth', to: 820 - i * 60, rv: .4 }); } break;
       case 'surge': this.hiss(t, .8, 1800, 380, .4, .5, 'lowpass'); for (let i = 0; i < 22; i++) this.tone(1500, t + i * .035, .018, { g: .035, type: 'square' }); break;

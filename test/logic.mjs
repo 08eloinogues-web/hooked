@@ -4,7 +4,7 @@ const real = globalThis.setTimeout; globalThis.setTimeout = () => 0;
 // jugador simulado: pulsa en la zona con error humano
 function play(st, zone, skill, max = 1) { const g = new Fishing(st); g.env = { zone, when: 'dia', weather: 'sol' }; g.start(); let time = 0, casts = 0, react = 0; const dt = 1 / 60; let res = null;
   while (casts < max || g.state !== 'aim') { if (g.state === 'aim') { g.press(); casts++; } g.update(dt); time += dt;
-    if (g.state === 'bite' && g.t > 0.45) g.press(); if (g.state === 'fight') { const f = g.fight; react -= dt; const err = (Math.random() - .5) * skill * f.speed; if (react <= 0 && Math.abs(f.pos + err - f.zoneC) < f.zoneW * .3) { g.press(); react = .45; } }
+    if (g.state === 'bite' && g.t > 0.45) g.press(); if (g.state === 'fight') { const f = g.fight; react -= dt; const err = (Math.random() - .5) * skill * f.speed; if (react <= 0 && !(f.jump > 0) && Math.abs(f.pos + err - f.zoneC) < f.zoneW * .3) { g.press(); react = .45; } }
     if (g.state === 'result' || g.state === 'lost') { res = g.state; if (g.state === 'lost') g.t = 1; g.start(); } if (time > 1e5) throw 'loop'; } return { time, res }; }
 { const d = mem(), st = new Store(d); const c0 = st.s.coins; const r = play(st, 'lago', 0); assert.equal(r.res, 'result'); assert(st.s.coins > c0); assert.equal(Object.keys(st.s.fish).length, 1); assert.equal(st.s.fish.perca.n, 1);
   const again = new Store(d); assert.deepEqual(again.s, JSON.parse(JSON.stringify(st.s))); const st2 = new Store(mem()); assert(st2.import(st.export())); assert.deepEqual(st2.s.fish, st.s.fish); assert(!st2.import('x')); }
