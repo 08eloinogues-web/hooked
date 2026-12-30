@@ -31,11 +31,15 @@ export abstract class Production {
   after(_dt: number) {}
   render(_k: number, _dt: number) {}
   chase: ((cam: THREE.PerspectiveCamera, dt: number) => void) | null = null;
+  /** a view the production chooses for someone on foot, while it is set */
+  direct: ((cam: THREE.PerspectiveCamera, dt: number) => void) | null = null;
   /** how far playback may pan off the frame, in radians */
   slack = 0.22;
   clip(): [number, number] { return [Math.max(0, this.t - 13), this.t + 1.2]; }
   /** where the camera operator should look during playback */
   subject(s: PlayerState): P3 { return [s.x, s.y + 1.1, s.z]; }
+  /** Clears the picture camera's own body out of the picture. */
+  hideRig: (on: boolean) => void = () => {};
   dispose() {}
   look?(dx: number): void;
   /** seconds of warning, longer with a radio */
@@ -59,7 +63,7 @@ export abstract class Production {
   /** `desk` puts the controls somewhere other than the camera itself. */
   protected cameraJob(desk?: Spot): Task {
     const h = this.h, c = this.camera, H = c.h ?? 1.35; const legs = h.fixture('hero', c.x, 0, c.z, c.yaw); legs.scale.y = H / 1.35; const head = h.fixture('head', c.x, H, c.z, c.yaw); h.solid(c.x, 0.6, c.z, 0.22, 0.6, 0.22); const f: Frame = this.frame = { x: c.x, y: H + 0.16, z: c.z, yaw: c.yaw + 0.42, pitch: 0.12, fov: c.fov ?? 40 }; let slide = 0, locked = false; const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
-    const place = () => { f.x = c.x - rx * slide; f.z = c.z - rz * slide; head.position.set(f.x, H, f.z); legs.position.set(f.x, 0, f.z); head.rotation.set(-f.pitch, f.yaw, 0, 'YXZ'); }; place(); this.framing = 0.2;
+    const place = () => { f.x = c.x - rx * slide; f.z = c.z - rz * slide; head.position.set(f.x, H, f.z); legs.position.set(f.x, 0, f.z); head.rotation.set(-f.pitch, f.yaw, 0, 'YXZ'); }; place(); this.framing = 0.2; this.hideRig = (on) => { head.scale.setScalar(on ? 1e-4 : 1); legs.scale.set(on ? 1e-4 : 1, on ? 1e-4 : H / 1.35, on ? 1e-4 : 1); };
     const st: Station & { view: boolean } = { view: true, get x() { return desk ? desk.x : f.x - Math.sin(c.yaw) * 0.8; }, get z() { return desk ? desk.z : f.z - Math.cos(c.yaw) * 0.8; }, yaw: desk ? desk.yaw : c.yaw, label: desk ? 'Open the remote camera' : 'Look through the camera', reach: 1.3, enabled: () => true, step: (k) => { this.used += 1 / 60; f.yaw = c.yaw + clamp(wrap(f.yaw - c.yaw) - k.aimX * 0.0011 * (f.fov / 45), -1.3, 1.3); f.pitch = clamp(f.pitch - k.aimY * 0.0011 * (f.fov / 45), -0.6, 0.7); f.fov = clamp(f.fov - k.lift * 0.35, 18, 62); slide = clamp(slide + clamp(k.turn, -0.13, 0.13) * 0.14, -2.4, 2.4); place(); const s = this.score(f); this.framing = s.score; this.finder = s; if (desk) return false; const g = h.p, sn = Math.sin(f.yaw), cs = Math.cos(f.yaw); g.handR = [f.x - sn * 0.28 - cs * 0.12, H + 0.02, f.z - cs * 0.28 + sn * 0.12]; g.handL = [f.x - sn * 0.1 + cs * 0.16, H + 0.12, f.z - cs * 0.1 - sn * 0.16]; g.bend = 0.12; return false; }, end: () => { this.finder = null; if (this.used > 0.6) { locked = true; h.audio.clunk(0.6); } }, hints: () => [], camera: (cam) => { cam.position.set(f.x, f.y, f.z); cam.rotation.set(f.pitch, f.yaw + Math.PI, 0, 'YXZ'); cam.fov = f.fov; cam.updateProjectionMatrix(); head.visible = false; } };
     h.every(() => { if (h.at !== st) head.visible = true; }); h.stations.push(st);
     return { id: 'camera', text: 'Frame the shot', done: () => locked, count: () => (locked ? Math.round(this.framing * 100) + '%' : ''), spot: () => (desk ? [desk.x, 1.4, desk.z] : [f.x, H + 0.4, f.z]), finish: () => { const [a, b] = this.best(f, c); f.yaw = a; f.pitch = b; f.fov = 50; place(); this.framing = this.score(f).score; locked = true; } };

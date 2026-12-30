@@ -10,8 +10,8 @@ const FX = 3.0, FZ = 7.2;
 const BEATS = ['Break through the crates', 'Pull the switch', 'Stand under the window', 'Catch the plant', 'Set it on the mark', 'Run the ramp and jump'];
 /** Six beats, no cuts. Everything the player has learned, in one line across the studio. */
 export class PerfectTake extends Production {
-  start: Spot = { x: -8.6, z: 7.2, yaw: Math.PI / 2 }; camera = { x: 3.3, z: 4.2, yaw: 0.2, fov: 60 }; slack = 1.35; crew: Record<Who, Spot> = { mara: { x: 6.6, z: 3.4, yaw: 0.1 }, theo: { x: 9.6, z: 4.6, yaw: -0.6 }, dov: { x: -3.4, z: 11.4, yaw: 2.6 } };
-  interest: P3[] = [[FX, 0, FZ - 2], [FX, 4.9, FZ], [FX + 2.7, 0, FZ], [FX + 2.7, 1.8, FZ], [0.6, 1.6, 9]]; intro: [Who, string][] = [['mara', 'One take. No cuts. If you sneeze we start again from the beginning of time.'], ['theo', 'I have practised throwing the plant! I have broken four plants!']];
+  start: Spot = { x: -8.6, z: 7.2, yaw: Math.PI / 2 }; camera = { x: 3.6, z: 3.4, yaw: 0.05, fov: 60 }; slack = 1.35; crew: Record<Who, Spot> = { mara: { x: 6.6, z: 3.4, yaw: 0.1 }, theo: { x: 9.6, z: 4.6, yaw: -0.6 }, dov: { x: -3.4, z: 11.4, yaw: 2.6 } };
+  interest: P3[] = [[FX + 2.7, 0, FZ], [FX + 2.7, 1.8, FZ], [7.9, 0, 7.9], [7.9, 1.8, 7.9], [7.4, 2.6, 12.4]]; intro: [Who, string][] = [['mara', 'One take. No cuts. If you sneeze we start again from the beginning of time.'], ['theo', 'I have practised throwing the plant! I have broken four plants!']];
   private f!: Facade; private lever!: ReturnType<Stage['leverAt']>; private beat = 0; private got: boolean[] = []; private bt = 0; private catcher!: Catch; private put!: Slot; private crates = 0; private struck = false; private pulled = false; private aim!: Marker; private quality = 1; private pre: Slot[] = []; private late = 0; private leverObj!: ReturnType<Stage['fixture']>;
   constructor(h: Stage, d: Difficulty) { super(h, 'perfect_take', d); }
   build() {

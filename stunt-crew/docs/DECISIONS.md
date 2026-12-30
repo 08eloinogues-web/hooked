@@ -14,8 +14,25 @@
 
 **Quality.** `TIERS` in `src/core/settings.ts` lists everything a tier switches on. Resolution drops first when frames run long; Auto steps down a tier only if that is not enough.
 
+## Career mode
+
+**Layers.** `src/career/` holds rules and data with no 3D in it: the catalogue, the pure `settle()` function that turns an `Outcome` into a pay slip, and the save. `src/play/Shoot.ts` runs one job from offer to pay slip. `src/play/productions/` holds one class per contract. A production only sees `Stage`, the toolkit, so a new contract is one file and one catalogue entry.
+
+**One set of interactions, used everywhere.** `Stage` provides placement slots, wheels and cranks, pumps, levers, taps, pouring, cables and the film camera. Each is driven by the same `Command` as movement, so the test bot plays through the same path as a person.
+
+**Pay follows the take.** Nothing in a production awards money. It reports goals, performance, damage and time, and `settle()` does the rest.
+
+**Upgrades are measured.** `test/career.mjs` compares each gameplay item with and without it in the running game. An item that makes no measurable difference fails.
+
+**Replays are recorded states, not video.** `Rushes` samples players, props and set pieces during the take, then plays them back through the camera the player framed.
+
+**The house front.** The view turns to face the performer until the wall is down, because from behind the player would only see the back of it.
+
+**Walking.** Steps on slopes follow the ground just ahead of the feet, because the physics library otherwise stalls at the foot of the stairs. Shallow invisible skirts (`tools/env/skirts.py`) cover low kerbs.
+
 ## Known limits
 
 - Frame rate has not been measured on real graphics hardware. Development used a software renderer, which can check correctness but not speed.
 - Sound was checked only for errors, not by ear.
+- Career difficulty was tuned with a scripted player. It has not been balanced with real people.
 - A gamepad is supported in code but has not been tried with a physical one.

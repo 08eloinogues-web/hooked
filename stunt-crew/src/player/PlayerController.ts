@@ -90,7 +90,10 @@ export class PlayerController {
       const hit = this.ph.world.castRayAndGetNormal(new RAPIER.Ray({ x: s.x + (s.vx / hs) * k, y: s.y + 0.6, z: s.z + (s.vz / hs) * k }, { x: 0, y: -1, z: 0 }), 0.75, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups(G.PLAYER, G.WORLD));
       if (hit && hit.normal.y > 0.58 && hit.normal.y < 0.995) { into = s.vx * hit.normal.x + s.vz * hit.normal.z; if (into < -0.02) { climb = true; ny = hit.normal.y; cs = 0.35 + 0.65 * ny; break; } }
     }
-    this.cc.computeColliderMovement(this.col, { x: s.vx * dt * cs, y: climb ? (-into / ny) * dt * cs : s.vy * dt, z: s.vz * dt * cs }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, filter, (k) => !this.held || this.props.byCollider.get(k.handle) !== this.held);
+    const sweep = (y: number) => this.cc.computeColliderMovement(this.col, { x: s.vx * dt * cs, y, z: s.vz * dt * cs }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, filter, (k) => !this.held || this.props.byCollider.get(k.handle) !== this.held);
+    sweep(climb ? (-into / ny) * dt * cs : s.vy * dt);
+    // now and then the solver swallows a whole step against a floor that is merely flat; the same step without the downward press goes through
+    if (grounded && s.vy <= 0 && hs > 0.3) { const m0 = this.cc.computedMovement(); if (Math.hypot(m0.x, m0.z) < hs * dt * cs * 0.6) { let wall = false; for (let i = 0; i < this.cc.numComputedCollisions(); i++) if (this.cc.computedCollision(i)!.normal1.y < 0.95) wall = true; if (!wall) sweep(0.002); } }
     const mv = this.cc.computedMovement(), g = this.cc.computedGrounded(); s.x += mv.x; s.y += mv.y; s.z += mv.z; this.body.setNextKinematicTranslation({ x: s.x, y: s.y + FOOT, z: s.z });
     const rvx = mv.x / dt, rvz = mv.z / dt; const block = sp > 0.6 && !(climb && (rvx * s.vx + rvz * s.vz) / (sp * sp) > cs - 0.3) ? 1 - Math.min(1, (rvx * s.vx + rvz * s.vz) / (sp * sp)) : 0; if (block > 0.05) { s.vx = THREE.MathUtils.lerp(s.vx, rvx, 0.5); s.vz = THREE.MathUtils.lerp(s.vz, rvz, 0.5); }
     if (!grounded && s.vy > 0 && mv.y < s.vy * dt * 0.4) s.vy = 0;

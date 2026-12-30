@@ -18,7 +18,7 @@ export const DIFFICULTY = [
 export type ItemId = 'gloves' | 'boots' | 'pads' | 'tap' | 'winch' | 'store' | 'radio' | 'bcam' | 'runner' | 'insurance' | 'tyres' | 'cage' | 'engine' | 'kestrel_r' | 'look_bone' | 'look_red' | 'look_navy';
 export interface Item { id: ItemId; name: string; group: 'Performer' | 'Workshop' | 'Crew' | 'Vehicle' | 'Wardrobe'; price: number; level: number; effect: string; needs?: ItemId }
 export const ITEMS: Item[] = [
-  { id: 'gloves', name: 'Grip gloves', group: 'Performer', price: 600, level: 0, effect: 'Carry 30% faster, throw 15% further' },
+  { id: 'gloves', name: 'Grip gloves', group: 'Performer', price: 600, level: 0, effect: 'Carry 30% faster, throw 15% harder' },
   { id: 'boots', name: 'Sprint boots', group: 'Performer', price: 900, level: 0, effect: 'Sprint at 7.3 m/s instead of 6.6' },
   { id: 'pads', name: 'Body armour', group: 'Performer', price: 1100, level: 1, effect: 'Take higher falls, get up twice as fast' },
   { id: 'tap', name: 'High-flow tap', group: 'Workshop', price: 400, level: 0, effect: 'Fills twice as fast' },
@@ -49,16 +49,16 @@ export interface Contract {
 }
 /** `par` is the take length, in seconds, that earns the whole time bonus. */
 export const CONTRACTS: Contract[] = [
-  { id: 'green_thumb', title: 'GREEN THUMB', company: 'Fern & Daughters', mark: 'leaf', place: 'warehouse', level: 0, base: 400, rep: 30, quality: 200, par: 24, timeBonus: 100,
+  { id: 'green_thumb', title: 'GREEN THUMB', company: 'Fern & Daughters', mark: 'leaf', place: 'warehouse', level: 0, base: 450, rep: 30, quality: 250, par: 0, timeBonus: 0,
     pitch: 'We sell houseplants. We want it to feel like a war film.', brief: 'Water the cast. Then catch them.',
     goals: [{ id: 'main', text: 'Save four falling plants', pay: 250 }, { id: 'all', text: 'Save all six', pay: 200, optional: true }, { id: 'dry', text: 'Do not flood the studio', pay: 80, optional: true }] },
   { id: 'last_second', title: 'LAST SECOND', company: 'Blackwick Pictures', mark: 'box', place: 'warehouse', level: 0, base: 600, rep: 36, quality: 300, par: 12, timeBonus: 0,
     pitch: 'You leave the tower as the clock hits zero. Not before. Definitely not after.', brief: 'Build the box rig, power the clock, then jump on zero.',
     goals: [{ id: 'main', text: 'Jump clear and land in the boxes', pay: 350 }, { id: 'close', text: 'Leave with under a second left', pay: 300, optional: true }] },
-  { id: 'collapsing_set', title: 'THE COLLAPSING SET', company: 'Marrow Lane', mark: 'arch', place: 'warehouse', level: 1, base: 1200, rep: 52, quality: 500, par: 20, timeBonus: 200,
+  { id: 'collapsing_set', title: 'THE COLLAPSING SET', company: 'Marrow Lane', mark: 'arch', place: 'warehouse', level: 1, base: 1200, rep: 52, quality: 500, par: 14, timeBonus: 200,
     pitch: 'The house falls on you. There is a window. Stand where the window is.', brief: 'Raise the house front, set your mark, then trust it.',
     goals: [{ id: 'main', text: 'Let the house fall around you', pay: 600 }, { id: 'out', text: 'Get off the set', pay: 250 }, { id: 'clean', text: 'Nothing hits you', pay: 300, optional: true }] },
-  { id: 'big_escape', title: 'THE BIG ESCAPE', company: 'Overpass Films', mark: 'wave', place: 'port', level: 1, base: 2500, rep: 64, quality: 600, par: 40, timeBonus: 400,
+  { id: 'big_escape', title: 'THE BIG ESCAPE', company: 'Overpass Films', mark: 'wave', place: 'port', level: 1, base: 2500, rep: 64, quality: 600, par: 22, timeBonus: 400,
     pitch: 'He steals the car. He jumps the dock. The car is a rental, so please be careful.', brief: 'Get the car ready, lose the chase, jump the slip.',
     goals: [{ id: 'main', text: 'Stop in the box', pay: 1000 }, { id: 'jump', text: 'Jump the slip', pay: 500 }, { id: 'car', text: 'Keep the car above 70%', pay: 300, optional: true }] },
   { id: 'wrong_hero', title: 'THE WRONG HERO', company: 'Second Lunch Comedy', mark: 'mask', place: 'warehouse', level: 1, base: 1500, rep: 56, quality: 500, par: 0, timeBonus: 0,
@@ -67,7 +67,7 @@ export const CONTRACTS: Contract[] = [
   { id: 'high_speed', title: 'HIGH SPEED', company: 'Vantage Motor Unit', mark: 'chevron', place: 'port', level: 2, base: 3600, rep: 78, quality: 900, par: 0, timeBonus: 0,
     pitch: 'You, a camera car, four metres between you. Hold it there.', brief: 'Check the car, then stay in the frame at speed.',
     goals: [{ id: 'main', text: 'Hold formation for 60% of the lap', pay: 1400 }, { id: 'tight', text: 'Hold it for 85%', pay: 800, optional: true }, { id: 'car', text: 'Never touch the camera car', pay: 400, optional: true }] },
-  { id: 'perfect_take', title: 'THE PERFECT TAKE', company: 'Halcyon', mark: 'ring', place: 'warehouse', level: 3, base: 6000, rep: 110, quality: 1600, par: 27, timeBonus: 800,
+  { id: 'perfect_take', title: 'THE PERFECT TAKE', company: 'Halcyon', mark: 'ring', place: 'warehouse', level: 3, base: 6000, rep: 110, quality: 1600, par: 16, timeBonus: 800,
     pitch: 'One shot. No cuts. Everyone has said it cannot be done, mostly Theo.', brief: 'Six beats, one unbroken take.',
     goals: [{ id: 'main', text: 'Finish the shot', pay: 2000 }, { id: 'beats', text: 'Hit all six beats', pay: 1200, optional: true }, { id: 'clean', text: 'Do not break anything you were not asked to', pay: 600, optional: true }] },
 ];

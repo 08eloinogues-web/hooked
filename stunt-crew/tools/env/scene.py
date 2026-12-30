@@ -37,6 +37,7 @@ def make(k, size=4096):
         nt.links.new(sh.outputs[0], out.inputs[0]); me.materials.append(mt)
         o = bpy.data.objects.new(me.name, me); sc.collection.objects.link(o); objs[(g, m)] = o
         if m in EMI or m in SKIP: o.visible_shadow = False; o.visible_diffuse = False
+        if m.startswith('decal'): o.visible_shadow = False; o.visible_diffuse = False      # printed on the wall behind, so it must not shade it
         if m in SKIP: o.hide_render = True
     lights = []
     for l in list(W.LIVE) + list(W.BAKED):
