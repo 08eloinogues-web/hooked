@@ -1,0 +1,57 @@
+import * as THREE from 'three/webgpu';
+import { Fn, clamp, float, mix, pass, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, time, uniform, vec2, vec3, vec4, interleavedGradientNoise } from 'three/tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { smaa } from 'three/addons/tsl/display/SMAANode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
+import type { Tier } from '../core/settings';
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
+
+/** Renderer, post pipeline and resolution scaling. One place decides how a frame is finished. */
+export class View {
+  renderer!: THREE.WebGPURenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.08, 120); backend: 'WebGPU' | 'WebGL 2' = 'WebGPU'; tier!: Tier;
+  /** 1 = open, 0 = black */
+  exposure = uniform(1); focus = uniform(9); blur = uniform(0);
+  scale = 1; private pipe: THREE.RenderPipeline | null = null; private lens: THREE.RenderPipeline | null = null; private ema = 16; private hold = 0; private cooldown = 2; onSlow: () => void = () => {};
+
+  constructor(private canvas: HTMLCanvasElement) {}
+  async init(forceWebGL: boolean) {
+    const mk = (gl: boolean) => new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: gl, powerPreference: 'high-performance' });
+    this.renderer = mk(forceWebGL); await this.renderer.init(); this.backend = (this.renderer.backend as N).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+    const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.5; r.outputColorSpace = THREE.SRGBColorSpace; addEventListener('resize', () => this.resize());
+  }
+  configure(t: Tier) { this.tier = t; this.scale = 1; this.cooldown = 2; this.resize(); this.build(); }
+  resize() { const w = innerWidth, h = innerHeight; if (!this.tier || !w || !h) return; this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.tier.pixelRatio) * this.scale); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+
+  /** Two finishes: a clean one for play, and one with depth of field for the screens where the room is a backdrop. */
+  private build() { this.pipe?.dispose(); this.lens?.dispose(); this.pipe = this.finish(false); this.lens = this.tier.dof ? this.finish(true) : null; }
+  private finish(lens: boolean) {
+    const t = this.tier, p = new THREE.RenderPipeline(this.renderer); p.outputColorTransform = false;
+    const scene: N = pass(this.scene, this.camera); let c: N = scene.getTextureNode('output'); const depth: N = scene.getTextureNode('depth');
+    if (t.ao) { const g: N = (ao as N)(depth, null, this.camera); g.resolutionScale = t.ao.scale; g.samples.value = t.ao.samples; g.radius.value = 0.42; g.thickness.value = 0.6; g.distanceExponent.value = 1.4; const a: N = g.getTextureNode(), px: N = vec2(1).div((screenSize as N)).mul(1 / t.ao.scale);
+      // 3 x 3 box over the noise tile, otherwise it prints a fine grid into smooth surfaces
+      let sum: N = float(0); for (const x of [-1.5, 0, 1.5]) for (const y of [-1.5, 0, 1.5]) sum = sum.add(a.sample((screenUV as N).add(px.mul(vec2(x, y)))).r); c = vec4(c.rgb.mul(mix(float(0.35), float(1), sum.div(9))), 1); }
+    if (lens) c = (dof as N)(c, scene.getViewZNode(), this.focus, float(7), this.blur);
+    if (t.bloom) {      // capped and masked at the frame edge, so a lamp entering frame cannot flare across the whole picture
+      const e: N = (smoothstep as N)(0, 0.03, (screenUV as N).x).mul((smoothstep as N)(1, 0.97, (screenUV as N).x)).mul((smoothstep as N)(0, 0.045, (screenUV as N).y)).mul((smoothstep as N)(1, 0.955, (screenUV as N).y));
+      c = c.add((bloom as N)(vec4(c.rgb.min(3.5).mul(e), 1), 0.13, 0.5, 1.15));
+    }
+    const graded: N = (renderOutput as N)(vec4(c.rgb.mul(this.exposure), 1)); const src: N = t.aa === 'smaa' ? (smaa as N)(graded) : (fxaa as N)(graded);
+    // lens: gentle falloff and a trace of grain, both below the threshold of notice
+    p.outputNode = Fn(() => { const q: N = src.toVar(); const d: N = (screenUV as N).sub(0.5).mul(vec2(1.0, 0.82)).length(); const g: N = (interleavedGradientNoise as N)((screenCoordinate as N).xy.add(time.mul(60).floor().mod(64).mul(5.588))).sub(0.5); const v: N = float(1).sub(smoothstep(0.36, 0.86, d).mul(0.38)); const o: N = q.rgb.mul(v); const l: N = (o as N).dot(vec3(0.3, 0.59, 0.11)); const s: N = (mix as N)(vec3(l), o, 1.06); return vec4((clamp as N)(s.sub(0.5).mul(1.045).add(0.497), 0, 1).add(g.mul(0.018)), 1); })();
+    return p;
+   
+  }
+  async compile() { await this.renderer.compileAsync(this.scene, this.camera); }
+  render() { (this.lens && this.blur.value > 0.04 ? this.lens : this.pipe!).render(); }
+
+  /** Keeps the frame rate steady by trading resolution first; asks for a lower tier only when that is not enough. */
+  govern(ms: number, dt: number) {
+    if (document.hidden || ms > 400) return; this.ema += (ms - this.ema) * 0.06; this.cooldown -= dt; if (this.cooldown > 0) return; const t = this.tier;
+    if (this.ema > 20.5) { if (this.scale > t.minScale + 0.01) { this.scale = Math.max(t.minScale, this.scale - 0.1); this.resize(); this.cooldown = 1.2; this.hold = 0; } else { this.hold += dt; if (this.hold > 3 && this.ema > 24) { this.hold = 0; this.cooldown = 4; this.onSlow(); } } }
+    else { this.hold = 0; if (this.ema < 13 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.1); this.resize(); this.cooldown = 4; } }
+  }
+  get frameMs() { return this.ema; }
+}

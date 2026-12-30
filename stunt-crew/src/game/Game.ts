@@ -1,0 +1,118 @@
+import * as THREE from 'three/webgpu';
+import { Audio } from '../audio/Audio';
+import { Input } from '../core/Input';
+import { Quality, settings, TIERS } from '../core/settings';
+import { Physics, RAPIER, STEP, G, groups } from '../physics/Physics';
+import { KINDS, Props } from '../physics/Props';
+import { Animator } from '../player/Animator';
+import { CrewModel } from '../player/CrewModel';
+import { dressCrew } from '../player/crewMaterials';
+import { PlayerCamera } from '../player/PlayerCamera';
+import { Command, idleCommand, PlayerController } from '../player/PlayerController';
+import { sat, smooth } from '../player/pose';
+import { View } from '../render/View';
+import { loadAssets } from '../world/assets';
+import { occluders } from '../world/materials';
+import { Mover, Studio } from '../world/Studio';
+import { ShotCamera } from './shots';
+import { Prompt, ui } from './state';
+import { zoneAt } from './zones';
+
+const MARK = { x: -6.9, y: 0, z: 3.7, yaw: 2.5 };          // where the performer waits on the cover
+const ORDER: Quality[] = ['low', 'medium', 'high', 'ultra'];
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Owns the loop. The simulation runs at a fixed 60 Hz from Commands; everything visual interpolates. */
+export class Game {
+  view: View; input: Input; audio = new Audio(); ph!: Physics; props!: Props; player!: PlayerController; crew!: CrewModel; anim!: Animator; cam!: PlayerCamera; studio!: Studio; shots = new ShotCamera();
+  private crewFx!: ReturnType<typeof dressCrew>; private last = 0; private acc = 0; private enter = 1; private enterFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 46, focus: 8, shift: 0 }; private yaw = 0; private ambient = 1; private fadeV = 0; private fadeTo = 1; private zone = ''; private taught: Record<string, number> = {}; private guided = false; private autoTier: Quality = 'high'; private manual = false; private shift = -1; private playT = 0;
+  /** test hook: replaces device input when set */
+  script: ((s: PlayerController['s']) => Partial<Command>) | null = null;
+
+  constructor(canvas: HTMLCanvasElement) { this.view = new View(canvas); this.input = new Input(canvas); }
+
+  async start() {
+    const q = new URLSearchParams(location.search); this.manual = q.has('manual'); await this.view.init(q.has('webgl'));
+    ui.set({ backend: this.view.backend }); this.autoTier = this.view.backend === 'WebGPU' ? 'high' : 'medium';
+    const forced = q.get('quality'); if (forced && forced in TIERS) this.autoTier = forced as Quality;
+    const a = await loadAssets((p) => ui.set({ progress: p * 0.86 })); const scene = this.view.scene;
+    this.ph = await Physics.create(a.world.colliders); this.studio = new Studio(a, scene); this.props = new Props(this.ph, this.studio.propParts); scene.add(this.props.group); this.props.dress();
+    this.player = new PlayerController(this.ph, this.props); this.crewFx = dressCrew(a.crew, a.crewTex); this.crew = new CrewModel(a.crew); scene.add(this.crew.root); this.cam = new PlayerCamera(this.ph);
+    this.anim = new Animator(this.crew, (x, y, z) => { const h = this.ph.world.castRay(new RAPIER.Ray({ x, y: y + 0.55, z }, { x: 0, y: -1, z: 0 }), 1.1, true, undefined, groups(G.PLAYER, G.WORLD | G.SOFT)); return h ? y + 0.55 - h.timeOfImpact : null; });
+    this.wire(); this.placeOnMark(); for (let i = 0; i < 45; i++) this.tick(idleCommand()); ui.set({ progress: 0.9 });
+    this.applyQuality(); settings.subscribe(() => this.applyQuality()); this.shots.cut('cover'); this.view.exposure.value = 0; this.fadeTo = 1; this.frame(1 / 60); await this.view.compile(); ui.set({ progress: 0.97 }); for (let i = 0; i < 3; i++) { this.frame(1 / 60); if (i === 0) this.view.blur.value = 0; this.view.render(); await new Promise((r) => setTimeout(r)); }
+    ui.set({ progress: 1, screen: 'cover' }); this.last = performance.now(); if (!this.manual) this.view.renderer.setAnimationLoop(() => this.loop());
+  }
+
+  private placeOnMark() { this.player.teleport(MARK.x, MARK.y, MARK.z, MARK.yaw); this.anim.reset(); }
+  private tierName(): Quality { const s = settings.get().quality; return s === 'auto' ? this.autoTier : s; }
+  private applyQuality() { const n = this.tierName(); if (this.view.tier === TIERS[n]) return; const t = TIERS[n]; this.studio.configure(t); this.view.configure(t); ui.set({ quality: n }); }
+
+  private wire() {
+    const inp = this.input, p = this.player;
+    inp.onLook = (x, y) => this.cam.look(x, y); inp.onZoom = (d) => this.cam.zoom(d); inp.onSwap = () => this.cam.swap(); inp.onPause = () => this.pause(); inp.onDevice = (device) => ui.set({ device });
+    this.view.onSlow = () => { if (settings.get().quality !== 'auto') return; const i = ORDER.indexOf(this.autoTier); if (i > 0) { this.autoTier = ORDER[i - 1]; this.applyQuality(); } };
+    this.props.onImpact = (i) => this.audio.impact(i.sound, i.energy, i);
+    this.anim.onFootstep = (_s, v) => { const z = p.s.y > 0.25 ? (p.s.x > 17 && p.s.z < 0 ? 'metal' : 'wood') : 'concrete'; this.audio.step(v, z, ui.get().screen === 'play' ? 1 : 0.25); };
+    p.onEvent = (e, k) => { if (e === 'land') this.audio.land(k); else if (e === 'jump' || e === 'pickup' || e === 'drop') this.audio.cloth(1.2); else if (e === 'throw' || e === 'shove') { this.audio.whoosh(1); if (e === 'shove' && k) this.cam.shake(0.14); } };
+  }
+
+  // ------------------------------------------------------------------ flow
+  toMenu() { this.audio.start(); this.audio.ui('select'); ui.set({ screen: 'menu' }); this.shots.go('menu', 1.6); }
+  toCover() { this.audio.ui('back'); ui.set({ screen: 'cover' }); this.shots.go('cover', 1.6); }
+  openSettings() { this.audio.ui('select'); ui.set({ settings: true }); if (ui.get().screen === 'menu') this.shots.go('settings', 1.2); }
+  closeSettings() { this.audio.ui('back'); ui.set({ settings: false }); if (ui.get().screen === 'menu') this.shots.go('menu', 1.2); }
+  /** `guided` shows each control once, the first time it is useful. */
+  play(guided: boolean) {
+    this.audio.start(); this.audio.clap(); this.guided = guided; this.taught = {}; this.playT = 0; const c = this.view.camera; this.enterFrom.p.copy(c.position); this.enterFrom.q.copy(c.quaternion); this.enterFrom.fov = c.fov; this.enterFrom.focus = this.shots.focus; this.enterFrom.shift = this.shots.shift; this.enter = 0; this.cam.snap(this.player.s.yaw + Math.PI); ui.set({ screen: 'play', entering: true, zone: '', prompts: [] }); this.zone = ''; this.input.enabled = true; this.input.lock();
+  }
+  pause() { if (ui.get().screen !== 'play') return; this.input.enabled = false; this.input.release(); this.audio.ui('back'); this.audio.duck(true); ui.set({ screen: 'paused', prompts: [] }); }
+  resume() { this.audio.ui('select'); this.audio.duck(false); ui.set({ screen: 'play', settings: false }); this.input.enabled = true; this.input.lock(); }
+  resetSet() { this.black(() => { this.player.drop(0); this.player.held = null; this.props.reset(); this.placeOnMark(); this.cam.snap(MARK.yaw + Math.PI); this.settle(); this.resume(); }); }
+  quit() { this.black(() => { this.player.drop(0); this.props.reset(); this.placeOnMark(); this.settle(); this.audio.duck(false); ui.set({ screen: 'menu', settings: false, prompts: [], zone: '' }); this.shots.cut('menu'); }); }
+  private settle() { for (let i = 0; i < 45; i++) this.tick(idleCommand()); }
+  private pending: (() => void) | null = null;
+  private black(f: () => void) { this.fadeTo = 0; this.pending = f; }
+
+  // ------------------------------------------------------------------ loop
+  private loop() { const n = performance.now(), ms = n - this.last; this.last = n; if (document.hidden) return; this.frame(Math.min(ms / 1000, 0.1)); this.view.render(); this.view.govern(ms, ms / 1000); }
+
+  tick(c: Command) { this.props.capture(); this.player.step(c); this.ph.world.step(this.ph.events); this.props.afterStep(); }
+
+  /** Advance and pose everything for one displayed frame, without drawing it. */
+  frame(dt: number) {
+    const st = ui.get(), playing = st.screen === 'play', live = st.screen !== 'paused'; this.input.poll(dt); this.fadeV += (this.fadeTo - this.fadeV) * (1 - Math.exp(-dt * (this.fadeTo ? 2.6 : 9))); if (this.pending && this.fadeV < 0.02) { const f = this.pending; this.pending = null; f(); this.fadeTo = 1; } this.view.exposure.value = this.fadeV;
+    if (live) {
+      this.acc = Math.min(this.acc + dt, 0.1); while (this.acc >= STEP) { this.acc -= STEP; let c = playing && this.enter > 0.55 ? this.input.command(this.cam.yaw, this.cam.pitch) : idleCommand(); if (!playing || this.enter <= 0.55) c.lookYaw = this.player.s.yaw; if (this.script) c = { ...c, ...this.script(this.player.s) }; this.tick(c); }
+      const s = this.player.s, p = this.player.prev, a = this.acc / STEP; const x = p.x + (s.x - p.x) * a, y = p.y + (s.y - p.y) * a, z = p.z + (s.z - p.z) * a; this.yaw = p.yaw + wrap(s.yaw - p.yaw) * a; this.props.render(a); this.anim.update({ ...s, x, y, z, yaw: this.yaw }, dt); this.crew.root.position.set(x, y, z); this.crew.root.rotation.y = this.yaw; this.contacts(x, y, z);
+      this.ambient += (THREE.MathUtils.clamp(this.studio.ambient(x, z), 0.55, 1.5) - this.ambient) * Math.min(1, dt * 5); this.crewFx.setAmbient(this.ambient * 0.85);
+      if (playing) this.playCamera(x, y, z, dt); else { this.shots.update(dt, this.view.camera); this.offset(this.shots.shift); }
+      this.view.focus.value = playing ? 6 : this.shots.focus; this.view.blur.value = playing ? Math.max(0, this.view.blur.value - dt * 0.9) : 0.9; const movers: Mover[] = [{ x, y, z }]; for (const o of this.props.list) if (o.moving && movers.length < 40) movers.push(o.pos); this.studio.refreshShadows(movers);
+      if (playing) this.context(dt); const c = this.view.camera.position; this.audio.listener(c.x, c.y, c.z, this.cam.yaw);
+    }
+  }
+
+  private playCamera(x: number, y: number, z: number, dt: number) {
+    const c = this.view.camera; if (this.enter < 1) { c.fov = this.enterFrom.fov; }
+    this.cam.update(this.player.s, x, y, z, dt, c);
+    if (this.enter < 1) { this.enter = Math.min(1, this.enter + dt / 1.9); const e = smooth(this.enter); c.position.lerpVectors(this.enterFrom.p, this._p.copy(c.position), e); c.quaternion.slerpQuaternions(this.enterFrom.q, this._q.copy(c.quaternion), e); c.fov = this.enterFrom.fov + (settings.get().fov - this.enterFrom.fov) * e; this.offset(this.enterFrom.shift * (1 - e)); c.updateProjectionMatrix(); if (this.enter > 0.7 && ui.get().entering) ui.set({ entering: false }); } else this.offset(0);
+    this.crewFx.fade.value = this.cam.near; const near = this.cam.near > 0.15 || this.enter < 1; if (this.crew.root.visible !== near) this.crew.root.visible = near;
+  }
+  private _p = new THREE.Vector3(); private _q = new THREE.Quaternion();
+  /** Lens shift, so menu text and subject share the frame without tilting the room. */
+  private offset(k: number) { const c = this.view.camera, w = innerWidth, h = innerHeight; if (k) { c.setViewOffset(w, h, -w * k, 0, w, h); this.shift = k; } else if (this.shift) { c.clearViewOffset(); this.shift = 0; } c.updateProjectionMatrix(); }
+
+  private contacts(x: number, y: number, z: number) {
+    const j = this.crew.joint, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); const put = (i: number, n: string, r: number, dy = 0) => { const q = j[n]; occluders[i].set(x + q.x * cy + q.z * sy, y + q.y + dy, z - q.x * sy + q.z * cy, r); }; put(0, 'toeL', 0.12, 0.03); put(1, 'toeR', 0.12, 0.03); put(2, 'shinL', 0.13); put(3, 'shinR', 0.13); put(4, 'hips', 0.24); const o = this.player.held; if (o) occluders[5].set(o.pos.x, o.pos.y, o.pos.z, 0.34); else put(5, 'chest', 0.24);
+  }
+
+  /** What the HUD should say right now: nearly always nothing. */
+  private context(dt: number) {
+    if (this.enter < 1) return; const s = this.player.s, p = this.player, out: Prompt[] = []; this.playT += dt; const z = zoneAt(s.x, s.y, s.z); if (z && z !== this.zone) { this.zone = z; ui.set({ zone: z, zoneId: ui.get().zoneId + 1 }); }
+    const L = this.taught, did = (k: string, on: boolean) => { if (on) L[k] = (L[k] ?? 0) + dt; }; did('move', s.speed > 1); did('sprint', s.speed > 5.4); did('jump', s.mode === 'air' && s.vy > 0);
+    if (p.held) { out.push({ key: 'interact', text: 'Put down' }, { key: 'action', text: 'Throw' }); } else if (p.target) { out.push({ key: 'interact', text: 'Pick up ' + KINDS[p.target.kind].label.toLowerCase() }); if (p.target.kind === 'crate') out.push({ key: 'action', text: 'Break' }); }
+    else if (this.guided) { if ((L.move ?? 0) < 0.7) out.push({ key: 'move', text: 'Move' }, { key: 'look', text: 'Look' }); else if ((L.sprint ?? 0) < 0.8 && this.playT > 3) out.push({ key: 'sprint', text: 'Sprint' }); else if ((L.jump ?? 0) < 0.05 && (L.sprint ?? 0) >= 0.8) out.push({ key: 'jump', text: 'Jump' }); }
+    const old = ui.get().prompts; if (old.length !== out.length || old.some((o, i) => o.text !== out[i].text)) ui.set({ prompts: out });
+  }
+  get debug() { return { sat, state: this.player.s, ms: this.view.frameMs, scale: this.view.scale }; }
+}
