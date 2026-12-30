@@ -1,6 +1,7 @@
 import { settings } from '../core/settings';
 
-type Mat = 'card' | 'wood' | 'metal' | 'rubber' | 'cloth';
+type Mat = 'card' | 'wood' | 'metal' | 'rubber' | 'cloth' | 'clay';
+export type Loop = 'water' | 'engine' | 'skid' | 'chase' | 'sea';
 /** Synthesised foley: filtered noise bodies plus a few damped modes per material. No audio files. */
 export class Audio {
   private ctx?: AudioContext; private out!: GainNode; private room!: ConvolverNode; private noise!: AudioBuffer; private hum!: GainNode; private voices = 0; private L = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -24,6 +25,7 @@ export class Audio {
     if (m === 'card') { this.burst(b, t, 0.09, 'lowpass', 900 * r, 180, 0.9, g * 1.2); this.mode(b, t, 105 * r, 0.1, g * 0.5); this.burst(b, t + 0.01, 0.13, 'bandpass', 1900 * r, 900, 0.6, g * 0.28); }
     else if (m === 'wood') { this.burst(b, t, 0.05, 'lowpass', 2400 * r, 300, 0.8, g); for (const [f, d] of [[190, 0.12], [417, 0.08], [860, 0.05]]) this.mode(b, t, f * r, d, g * 0.42); if (e > 8) for (let i = 0; i < 6; i++) this.burst(b, t + Math.random() * 0.14, 0.05, 'bandpass', 1400 + Math.random() * 2400, 900, 1.4, g * 0.6); }
     else if (m === 'metal') { this.burst(b, t, 0.03, 'highpass', 3000, 2400, 0.6, g * 0.5); for (const [f, d, a] of [[143, 0.7, 0.5], [287, 0.55, 0.32], [463, 0.42, 0.22], [811, 0.3, 0.14], [1370, 0.2, 0.08]]) this.mode(b, t, f * r, d, g * a); }
+    else if (m === 'clay') { for (let i = 0; i < 5; i++) { const q = t + i * 0.018 * r; this.burst(b, q, 0.05, 'bandpass', (1500 + i * 520) * r, 1200, 2.2, g * 0.7); this.mode(b, q, (920 + i * 310) * r, 0.05, g * 0.16); } this.burst(b, t, 0.07, 'lowpass', 700, 180, 0.8, g); }
     else if (m === 'rubber') { this.burst(b, t, 0.08, 'lowpass', 500 * r, 110, 1, g * 1.3); this.mode(b, t, 82 * r, 0.12, g * 0.6); } else this.burst(b, t, 0.16, 'lowpass', 520 * r, 90, 0.7, g * 1.6);
   }
   whoosh(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.22, 'bandpass', 500, 1500, 0.9, 0.05 * p); }
@@ -32,5 +34,32 @@ export class Audio {
   ui(k: 'hover' | 'select' | 'back') { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); if (k === 'hover') this.burst(b, t, 0.022, 'bandpass', 3800, 3000, 2, 0.02); else { this.burst(b, t, 0.03, 'bandpass', k === 'back' ? 1500 : 2300, 1200, 1.5, 0.07); this.mode(b, t, k === 'back' ? 128 : 172, 0.09, 0.05); } }
   /** Clapperboard: marks the cut from menu to gameplay. */
   clap() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.035, 'highpass', 1400, 900, 0.7, 0.34); this.burst(b, t, 0.08, 'bandpass', 1050, 700, 1.6, 0.42); this.mode(b, t, 640, 0.06, 0.12); }
+  // ------------------------------------------------ hands-on work, vehicles and messages
+  private loops = new Map<Loop, { g: GainNode; set: (p: number) => void }>();
+  /** Continuous sounds: level 0 is silent. `p` is pitch or strain, 0..1. */
+  loop(k: Loop, level: number, p = 0) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime; let l = this.loops.get(k);
+    if (!l) {
+      if (level <= 0) return; const g = c.createGain(); g.gain.value = 0; g.connect(this.out); const noise = (type: BiquadFilterType, f: number, q: number, a: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const v = c.createGain(); v.gain.value = a; s.connect(fl).connect(v).connect(g); s.start(); return fl; };
+      if (k === 'water') { const a = noise('bandpass', 1500, 0.7, 0.5), b = noise('lowpass', 420, 2, 0.5); l = { g, set: (q) => { a.frequency.setTargetAtTime(1100 + q * 1500, c.currentTime, 0.08); b.frequency.setTargetAtTime(300 + q * 420, c.currentTime, 0.08); } }; }
+      else if (k === 'sea') { noise('lowpass', 380, 0.4, 0.6); noise('bandpass', 900, 0.3, 0.08); l = { g, set: () => {} }; }
+      else if (k === 'skid') { const a = noise('bandpass', 1250, 3.2, 0.8), b = noise('bandpass', 2300, 5, 0.3); l = { g, set: (q) => { a.frequency.setTargetAtTime(900 + q * 600, c.currentTime, 0.05); b.frequency.setTargetAtTime(1900 + q * 800, c.currentTime, 0.05); } }; }
+      else { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.Q.value = 1.2; lp.connect(g); const os = [1, 0.5, 1.505].map((m, i) => { const o = c.createOscillator(); o.type = i ? 'square' : 'sawtooth'; const a = c.createGain(); a.gain.value = [0.5, 0.34, 0.12][i]; o.connect(a).connect(lp); o.start(); return { o, m }; }); const air = noise('bandpass', 700, 0.6, 0.3); const base = k === 'chase' ? 40 : 46; l = { g, set: (q) => { for (const { o, m } of os) o.frequency.setTargetAtTime((base + q * 150) * m, c.currentTime, 0.04); lp.frequency.setTargetAtTime(360 + q * 1700, c.currentTime, 0.05); air.frequency.setTargetAtTime(500 + q * 1500, c.currentTime, 0.05); } }; }
+      this.loops.set(k, l);
+    }
+    l.g.gain.setTargetAtTime(level, t, 0.06); l.set(p);
+  }
+  silence() { for (const k of this.loops.keys()) this.loop(k, 0); }
+  ratchet(p = 0) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.022, 'bandpass', 2600 + p * 900, 1700, 2.5, 0.16); this.mode(b, t, 330 + p * 120, 0.04, 0.03); }
+  clunk(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.05, 'lowpass', 900, 160, 1, 0.34 * p); this.mode(b, t, 148, 0.14, 0.14 * p); this.burst(b, t + 0.02, 0.03, 'highpass', 2500, 2000, 0.7, 0.07 * p); }
+  hiss(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.3, 'bandpass', 2100, 3400, 0.8, 0.1 * p); }
+  beep(high = false) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.mode(b, t, high ? 1480 : 990, 0.09, 0.07, 'square'); }
+  boom() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 1.5, 'lowpass', 900, 40, 0.6, 1.1); this.burst(b, t, 0.18, 'highpass', 900, 500, 0.5, 0.4); this.mode(b, t, 44, 1.1, 0.7); this.mode(b, t, 61, 0.7, 0.4); for (let i = 0; i < 9; i++) this.burst(b, t + 0.15 + Math.random() * 0.8, 0.06, 'bandpass', 800 + Math.random() * 2600, 700, 1.4, 0.1); }
+  /** Timber deciding whether to hold. */
+  burstCreak() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); for (let i = 0; i < 6; i++) { const q = t + i * 0.13 + Math.random() * 0.06; this.burst(b, q, 0.1, 'bandpass', 340 + Math.random() * 500, 240, 9, 0.5); this.mode(b, q, 120 + i * 13, 0.09, 0.05, 'sawtooth'); } }
+  splash() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 1.1, 'bandpass', 1500, 380, 0.5, 0.8); this.burst(b, t + 0.1, 1.6, 'highpass', 2600, 1500, 0.4, 0.22); this.mode(b, t, 58, 0.5, 0.5); }
+  whistle() { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.7, 'bandpass', 2400, 900, 5, 0.07); }
+  /** Two notes for a message, a rising figure for a good result, a falling one for a bad one. */
+  sting(k: 'message' | 'good' | 'bad' | 'tick' | 'coin') { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); const n = k === 'message' ? [523, 784] : k === 'good' ? [392, 523, 659, 1047] : k === 'bad' ? [330, 262, 196] : k === 'coin' ? [1568] : [2200]; const g = k === 'tick' ? 0.006 : k === 'coin' ? 0.025 : 0.055; n.forEach((f, i) => { this.mode(b, t + i * 0.09, f, k === 'tick' ? 0.02 : 0.5, g); if (k !== 'tick') this.mode(b, t + i * 0.09, f * 2.01, 0.25, g * 0.3); }); }
   duck(on: boolean) { if (this.ctx) this.hum.gain.setTargetAtTime(on ? 0.25 : 0.7, this.ctx.currentTime, 0.4); }
 }

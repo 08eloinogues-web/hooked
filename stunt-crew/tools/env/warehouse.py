@@ -439,7 +439,7 @@ def stunt_zone(k):
         for t in np.linspace(.03,1,6): x = sx0+(sx1-sx0)*t; k.cyl(m, (x,sy+s,H*t), (x,sy+s,H*t+1.0), .014, 8)
     for i in range(ns): t = (i+.8)/ns; k.box('steel_grate', (sx0+(sx1-sx0)*t,sy,H*t-.03), (.27,.82,.03), b=.003)
     k.col(((sx0+sx1)/2+math.sin(an)*-.0,sy,H/2-.1), (math.hypot(H,run)+.1,.84,.12), R=roty(an), tag='stairs')
-    for s in (-.46,.46): k.col(((sx0+sx1)/2,sy+s,H/2+.55), (math.hypot(H,run),.05,1.0), R=roty(an))
+    for s in (-.46,.46): k.col(((sx0+sx1)/2-.62*math.cos(an),sy+s,H/2+.55+.62*math.sin(an)), (math.hypot(H,run)-1.24,.05,1.0), R=roty(an))     # stops short of the bottom: the foot is boxed in by the wall and has to be entered from the side
     k.box('wood_plank', (sx1-.55,sy,H-.02), (1.12,.95,.04)); k.col((sx1-.55,sy,H-.05),(1.12,1.0,.1),tag='deck')
     k.cyl(m, (sx1-1.1,sy-.45,.04), (sx1-1.1,sy-.45,H+1.05), .024, 10); k.cyl(m, (sx1,sy-.45,.04), (sx1,sy-.45,H+1.05), .024, 10); k.cyl(m, (sx1-1.1,sy-.45,H+1.0),(sx1,sy-.45,H+1.0),.022,8); k.cyl(m,(sx1-1.1,sy-.45,H+1.0),(sx1-1.1,sy+.4,H+1.0),.022,8)
     k.col((sx1-.55,sy-.48,H+.6),(1.12,.05,1.2)); k.col((sx1-1.12,sy,H+.6),(.05,1.0,1.2))

@@ -5,7 +5,7 @@ type V3 = [number, number, number];
 interface Kind {
   shape: 'box' | 'cyl' | 'cone'; half: V3; density: number; friction: number; bounce: number; damping: number;
   /** weight class for the player: liftable by hand, or push only */
-  carry?: boolean; soft?: boolean; label: string; sound: 'card' | 'wood' | 'metal' | 'rubber' | 'cloth';
+  carry?: boolean; soft?: boolean; label: string; sound: 'card' | 'wood' | 'metal' | 'rubber' | 'cloth' | 'clay';
 }
 export const KINDS: Record<string, Kind> = {
   carton_l: { shape: 'box', half: [0.31, 0.31, 0.31], density: 22, friction: 0.55, bounce: 0.04, damping: 0.5, carry: true, soft: true, label: 'Stunt box', sound: 'card' },
@@ -18,11 +18,22 @@ export const KINDS: Record<string, Kind> = {
   mat: { shape: 'box', half: [1.2, 0.17, 0.7], density: 30, friction: 0.9, bounce: 0, damping: 0.8, soft: true, label: 'Crash mat', sound: 'cloth' },
   barricade: { shape: 'box', half: [0.85, 0.5, 0.26], density: 42, friction: 0.6, bounce: 0.08, damping: 0.2, label: 'Barricade', sound: 'metal' },
   case: { shape: 'box', half: [0.4, 0.42, 0.275], density: 120, friction: 0.18, bounce: 0.05, damping: 0.25, label: 'Flight case', sound: 'metal' },
+  can: { shape: 'cyl', half: [0.14, 0.15, 0.14], density: 250, friction: 0.7, bounce: 0.05, damping: 0.6, carry: true, label: 'Watering can', sound: 'metal' },
+  pot: { shape: 'cyl', half: [0.16, 0.15, 0.16], density: 260, friction: 0.7, bounce: 0.02, damping: 0.6, carry: true, label: 'Plant', sound: 'clay' },
+  plug: { shape: 'box', half: [0.05, 0.05, 0.11], density: 900, friction: 0.8, bounce: 0.05, damping: 1, carry: true, label: 'Power cable', sound: 'rubber' },
+  sandbag: { shape: 'box', half: [0.2, 0.08, 0.2], density: 470, friction: 1, bounce: 0, damping: 1, carry: true, label: 'Sandbag', sound: 'cloth' },
+  jerry: { shape: 'box', half: [0.085, 0.24, 0.17], density: 430, friction: 0.7, bounce: 0.05, damping: 0.5, carry: true, label: 'Fuel can', sound: 'metal' },
+  dummy: { shape: 'cyl', half: [0.2, 0.85, 0.2], density: 70, friction: 0.7, bounce: 0.05, damping: 0.5, carry: true, label: 'Derek', sound: 'cloth' },
+  flat: { shape: 'box', half: [0.9, 1.35, 0.04], density: 60, friction: 0.7, bounce: 0.02, damping: 0.3, label: 'Scenery', sound: 'wood' },
+  beam: { shape: 'box', half: [1.2, 0.085, 0.085], density: 110, friction: 0.7, bounce: 0.1, damping: 0.3, label: 'Foam beam', sound: 'wood' },
+  par: { shape: 'box', half: [0.17, 0.2, 0.2], density: 220, friction: 0.6, bounce: 0.1, damping: 0.4, label: 'Lamp', sound: 'metal' },
+  bumper: { shape: 'box', half: [0.075, 0.075, 0.8], density: 300, friction: 0.5, bounce: 0.15, damping: 0.3, label: 'Bumper', sound: 'metal' },
+  shard: { shape: 'box', half: [0.055, 0.012, 0.05], density: 900, friction: 0.7, bounce: 0.1, damping: 0.5, label: '', sound: 'clay' },
   slat_a: { shape: 'box', half: [0.39, 0.01, 0.075], density: 480, friction: 0.6, bounce: 0.15, damping: 0.3, label: '', sound: 'wood' },
   slat_b: { shape: 'box', half: [0.2, 0.01, 0.075], density: 480, friction: 0.6, bounce: 0.15, damping: 0.3, label: '', sound: 'wood' },
   slat_c: { shape: 'box', half: [0.042, 0.011, 0.4], density: 480, friction: 0.6, bounce: 0.15, damping: 0.3, label: '', sound: 'wood' },
 };
-const CAP: Record<string, number> = { carton_l: 80, carton_m: 40, carton_s: 24, crate: 8, drum: 12, cone: 18, tyre: 24, mat: 4, barricade: 4, case: 4, slat_a: 90, slat_b: 90, slat_c: 60 };
+const CAP: Record<string, number> = { shard: 90, pot: 14, can: 2, plug: 2, sandbag: 6, dummy: 2, beam: 12, flat: 8, par: 6, carton_l: 90, carton_m: 40, carton_s: 24, crate: 8, drum: 12, cone: 44, tyre: 24, mat: 4, barricade: 4, case: 4, slat_a: 90, slat_b: 90, slat_c: 60 };
 
 export interface Prop { id: number; kind: string; body: RAPIER.RigidBody; slot: number; prev: THREE.Vector3; prevQ: THREE.Quaternion; pos: THREE.Vector3; quat: THREE.Quaternion; home: { p: V3; ry: number }; alive: boolean; born: number; lastHit: number; moving: boolean }
 export interface Impact { kind: string; sound: Kind['sound']; energy: number; x: number; y: number; z: number }
@@ -35,6 +46,8 @@ export class Props {
   byCollider = new Map<number, Prop>();
   onImpact: (i: Impact) => void = () => {};
   group = new THREE.Group();
+  /** Every pose that reaches the screen passes through here, so a take can be recorded and shown again. */
+  onWrite: ((kind: string, slot: number, p: THREE.Vector3 | null, q: THREE.Quaternion | null) => void) | null = null;
   private meshes: Record<string, THREE.InstancedMesh[]> = {};
   private used: Record<string, number> = {};
   private free: Record<string, number[]> = {};
@@ -54,7 +67,7 @@ export class Props {
 
   spawn(kind: string, p: V3, ry = 0, q?: THREE.Quaternion): Prop | null {
     const k = KINDS[kind]; const slot = this.free[kind].pop() ?? this.used[kind]++; if (slot >= (CAP[kind] ?? 8)) { this.used[kind]--; return null; }
-    const rot = q ?? _q.setFromAxisAngle(_p.set(0, 1, 0), ry).clone(); const debris = kind.startsWith('slat');
+    const rot = q ?? _q.setFromAxisAngle(_p.set(0, 1, 0), ry).clone(); const debris = kind.startsWith('slat') || kind === 'shard';
     const body = this.ph.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...p).setRotation(rot).setLinearDamping(k.damping * 0.4).setAngularDamping(k.damping).setCcdEnabled(!debris && kind !== 'mat').setSleeping(!debris));
     const [x, y, z] = k.half; const r = 0.012;
     const d = k.shape === 'box' ? (debris ? RAPIER.ColliderDesc.cuboid(x, y, z) : RAPIER.ColliderDesc.roundCuboid(x - r, y - r, z - r, r)) : k.shape === 'cyl' ? RAPIER.ColliderDesc.cylinder(y, x) : RAPIER.ColliderDesc.cylinder(0.02, x).setTranslation(0, -y + 0.02, 0);
@@ -69,7 +82,7 @@ export class Props {
   remove(o: Prop) {
     if (!o.alive) return; o.alive = false;
     for (let i = 0; i < o.body.numColliders(); i++) this.byCollider.delete(o.body.collider(i).handle);
-    this.ph.world.removeRigidBody(o.body); this.free[o.kind].push(o.slot); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, ZERO); m.instanceMatrix.needsUpdate = true; } this.list.splice(this.list.indexOf(o), 1);
+    this.ph.world.removeRigidBody(o.body); this.onWrite?.(o.kind, o.slot, null, null); this.free[o.kind].push(o.slot); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, ZERO); m.instanceMatrix.needsUpdate = true; } this.list.splice(this.list.indexOf(o), 1);
   }
 
   /** Splits a crate into its own planks, inheriting its motion. */
@@ -108,16 +121,31 @@ export class Props {
     });
     for (const o of this.broken) this.shatter(o); this.broken.length = 0;
     for (const o of [...this.list]) {
-      const asleep = o.body.isSleeping(); if (asleep && !o.moving) { if (o.kind.startsWith('slat') && this.clock - o.born > 45) this.remove(o); continue; }
+      const asleep = o.body.isSleeping(); if (asleep && !o.moving) { if ((o.kind.startsWith('slat') || o.kind === 'shard') && this.clock - o.born > 45) this.remove(o); continue; }
       o.moving = !asleep; const t = o.body.translation(), r = o.body.rotation(); o.pos.set(t.x, t.y, t.z); o.quat.set(r.x, r.y, r.z, r.w); if (asleep) { o.prev.copy(o.pos); o.prevQ.copy(o.quat); this.write(o, o.pos, o.quat); }
       if (t.y < -4) { o.body.setTranslation({ x: o.home.p[0], y: o.home.p[1] + 0.5, z: o.home.p[2] }, true); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
     }
   }
 
-  private write(o: Prop, p: THREE.Vector3, q: THREE.Quaternion) { _m.compose(p, q, ONE); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, _m); m.instanceMatrix.needsUpdate = true; } }
+  /** Terracotta gives up all at once. */
+  smash(o: Prop) {
+    if (!o.alive) return; const v = o.body.linvel(), c = o.pos.clone(); this.remove(o); this.onImpact({ kind: 'pot', sound: 'clay', energy: 9, x: c.x, y: c.y, z: c.z });
+    for (let i = 0; i < 11; i++) { const a = i * 2.4, s = this.spawn('shard', [c.x + Math.cos(a) * 0.1, Math.max(c.y - 0.05 + (i % 3) * 0.06, 0.05), c.z + Math.sin(a) * 0.1], a); if (!s) return; s.body.setLinvel({ x: v.x * 0.4 + Math.cos(a) * (1 + Math.random() * 1.6), y: 1 + Math.random() * 2, z: v.z * 0.4 + Math.sin(a) * (1 + Math.random() * 1.6) }, true); s.body.setAngvel({ x: Math.random() * 14 - 7, y: Math.random() * 14 - 7, z: Math.random() * 14 - 7 }, true); }
+  }
+  /** Put a prop somewhere exactly, at rest. */
+  place(o: Prop, x: number, y: number, z: number, yaw = 0) { _q.setFromAxisAngle(_p.set(0, 1, 0), yaw); o.body.setTranslation({ x, y, z }, true); o.body.setRotation(_q, true); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); o.body.setAngvel({ x: 0, y: 0, z: 0 }, true); o.pos.set(x, y, z); o.quat.copy(_q); o.prev.copy(o.pos); o.prevQ.copy(o.quat); o.moving = true; this.write(o, o.pos, o.quat); }
+  /** Raw pose for playback; null hides the slot. */
+  show(kind: string, slot: number, p: THREE.Vector3 | null, q: THREE.Quaternion | null) { const m4 = p && q ? _m.compose(p, q, ONE) : ZERO; for (const m of this.meshes[kind] ?? []) { m.setMatrixAt(slot, m4); m.instanceMatrix.needsUpdate = true; } }
+  /** Poses of everything alive right now. */
+  poses() { return this.list.map((o) => ({ kind: o.kind, slot: o.slot, p: o.pos.clone(), q: o.quat.clone() })); }
+  refresh() { for (const o of this.list) this.write(o, o.pos, o.quat); }
+  private write(o: Prop, p: THREE.Vector3, q: THREE.Quaternion) { this.onWrite?.(o.kind, o.slot, p, q); _m.compose(p, q, ONE); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, _m); m.instanceMatrix.needsUpdate = true; } }
   render(alpha: number) { for (const o of this.list) if (o.moving) this.write(o, _p.lerpVectors(o.prev, o.pos, alpha), _q.slerpQuaternions(o.prevQ, o.quat, alpha)); }
 
-  reset() { for (const o of [...this.list]) this.remove(o); this.dress(); }
+  /** What this place looks like before anyone has touched it. */
+  layout: () => void = () => this.dress();
+  clear() { for (const o of [...this.list]) this.remove(o); }
+  reset() { this.clear(); this.layout(); }
 
   /** Opening layout of the studio. */
   dress() {

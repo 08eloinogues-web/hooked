@@ -1,0 +1,68 @@
+import * as THREE from 'three/webgpu';
+import { G, Physics, RAPIER, STEP, groups } from '../physics/Physics';
+import type { Command } from '../player/PlayerController';
+import type { Studio } from '../world/Studio';
+
+export interface CarSpec { mass: number; power: number; top: number; grip: number; armour: number }
+const AX = 1.33, TRACK = 0.76, RIDE = 0.55, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)); const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
+const damp = (r: number, dt: number) => 1 - Math.exp(-r * dt);
+
+/** The picture car. Model space is +x forward; heading `yaw` uses the same convention as people (0 faces +z). */
+export class Car {
+  root = new THREE.Group(); wheels: THREE.Object3D[] = []; bumper: THREE.Object3D; body: RAPIER.RigidBody; col: RAPIER.Collider; health = 1; speed = 0; slip = 0; airborne = 0; airTime = 0; bestAir = 0; hits = 0; yaw = 0; wet = false; throttle = 0; onHit: (dv: number) => void = () => {}; onLand: (t: number) => void = () => {};
+  private vc: RAPIER.DynamicRayCastVehicleController; private steer = 0; private v0 = { x: 0, y: 0, z: 0 }; private settle = 0; private spin = [0, 0, 0, 0]; private prev = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private now = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+  constructor(private ph: Physics, studio: Studio, public spec: CarSpec) {
+    this.root.add(studio.make('car')); this.bumper = studio.make('bumper'); this.bumper.position.set(2.33, -0.11, 0); this.root.add(this.bumper); for (let i = 0; i < 4; i++) { const w = studio.make('wheel'); if (i % 2) w.rotation.y = Math.PI; const g = new THREE.Group(); g.add(w); this.wheels.push(g); this.root.add(g); }
+    const m = spec.mass; this.body = ph.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true).setCanSleep(false).setAngularDamping(0.35).setLinearDamping(0.02).setAdditionalMassProperties(m, { x: 0.05, y: -0.28, z: 0 }, { x: m * 0.42, y: m * 1.7, z: m * 1.5 }, { x: 0, y: 0, z: 0, w: 1 }));
+    this.col = ph.world.createCollider(RAPIER.ColliderDesc.roundCuboid(2.2, 0.2, 0.74, 0.08).setTranslation(0, 0.03, 0).setDensity(0).setFriction(0.25).setRestitution(0.12).setCollisionGroups(groups(G.PROP, 0xffff)), this.body); ph.world.createCollider(RAPIER.ColliderDesc.cuboid(1.0, 0.22, 0.6).setTranslation(-0.45, 0.6, 0).setDensity(0).setFriction(0.25).setCollisionGroups(groups(G.PROP, 0xffff)), this.body);
+    const vc = this.vc = ph.world.createVehicleController(this.body); vc.indexUpAxis = 1; vc.setIndexForwardAxis = 0;
+    for (const [x, z] of [[AX, TRACK], [AX, -TRACK], [-AX, TRACK], [-AX, -TRACK]]) vc.addWheel({ x, y: 0.06, z }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, 0.32, 0.33);
+    for (let i = 0; i < 4; i++) { vc.setWheelSuspensionStiffness(i, 34); vc.setWheelSuspensionCompression(i, 2.6); vc.setWheelSuspensionRelaxation(i, 3.4); vc.setWheelMaxSuspensionTravel(i, 0.28); vc.setWheelMaxSuspensionForce(i, m * 40); vc.setWheelFrictionSlip(i, (i < 2 ? 2.0 : 1.85) * spec.grip); vc.setWheelSideFrictionStiffness(i, i < 2 ? 1.0 : 0.92); }
+  }
+  /** Put it somewhere, whole again if `fresh`. */
+  put(x: number, z: number, yaw: number, fresh = true, y = 0) {
+    const q = _q.setFromEuler(_e.set(0, yaw - Math.PI / 2, 0)); this.body.setTranslation({ x, y: y + RIDE + 0.03, z }, true); this.body.setRotation(q, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.now.p.set(x, y + RIDE + 0.03, z); this.now.q.copy(q); this.prev.p.copy(this.now.p); this.prev.q.copy(q); this.v0 = { x: 0, y: 0, z: 0 }; this.settle = 0.5; this.steer = this.speed = this.airTime = this.bestAir = this.airborne = 0; this.wet = false; this.yaw = yaw; if (fresh) { this.health = 1; this.hits = 0; this.bumper.visible = true; }
+  }
+  get pos() { return this.now.p; }
+  /** Driver input: `z` is throttle/brake, `x` steering, jump is the handbrake. Null leaves the car parked. */
+  step(c: { throttle: number; steer: number; brake: boolean } | null) {
+    const b = this.body, vc = this.vc, S = this.spec; this.prev.p.copy(this.now.p); this.prev.q.copy(this.now.q); const f = _v.set(1, 0, 0).applyQuaternion(this.now.q), v = b.linvel(); const along = f.x * v.x + f.y * v.y + f.z * v.z; this.speed = along; let engine = 0, brake = 0; const a = Math.abs(along);
+    if (c) { this.throttle += (Math.max(0, c.throttle) - this.throttle) * 0.2; if (c.throttle > 0.02) { if (along < -1) brake = 34; else engine = S.power * c.throttle * Math.max(0, 1 - (a / S.top) ** 2); } else if (c.throttle < -0.02) { if (along > 1.2) brake = 40; else if (along > -7) engine = S.power * 0.55 * c.throttle; } else brake = 1.4; const lim = 0.58 / (1 + (a / 13) ** 1.5); this.steer += (c.steer * lim - this.steer) * (Math.abs(c.steer) > 0.05 ? 0.11 : 0.18); } else { brake = 60; this.throttle *= 0.9; }
+    const pull = 1 - (1 - this.health) * 0.3; for (let i = 0; i < 4; i++) { const front = i < 2; vc.setWheelSteering(i, front ? -this.steer : 0); vc.setWheelEngineForce(i, front ? 0 : (engine * pull) / 2); vc.setWheelBrake(i, (front ? 1.2 : 0.8) * brake * (S.mass / 1150) + (c?.brake && !front ? 55 : 0)); vc.setWheelFrictionSlip(i, (front ? 2.0 : c?.brake ? 1.05 : 1.85) * S.grip); }
+    vc.updateVehicle(STEP, undefined, groups(G.PLAYER, G.WORLD)); let down = 0; for (let i = 0; i < 4; i++) if (vc.wheelIsInContact(i)) down++; this.airborne = down === 0 ? 1 : 0;
+    if (down <= 1) { this.airTime += STEP; if (this.airTime > 0.12) { const w = b.angvel(), e = _e.setFromQuaternion(this.now.q, 'YXZ'); b.setAngvel({ x: w.x * 0.97, y: w.y * 0.985, z: w.z * 0.97 }, true); const up = _v.set(0, 1, 0).applyQuaternion(this.now.q); b.applyTorqueImpulse({ x: up.z * -S.mass * 0.035, y: 0, z: up.x * S.mass * 0.035 }, true); void e; } } else { if (this.airTime > 0.25) { this.bestAir = Math.max(this.bestAir, this.airTime); this.onLand(this.airTime); } this.airTime = 0; }
+    // a car pressed onto the road by its own shape, so it stays planted at speed
+    if (down > 2) b.applyImpulse({ x: 0, y: -a * a * 0.35 * STEP * (S.mass / 1150), z: 0 }, true);
+  }
+  after() {
+    const t = this.body.translation(), r = this.body.rotation(), v = this.body.linvel(); this.now.p.set(t.x, t.y, t.z); this.now.q.set(r.x, r.y, r.z, r.w); const f = _v.set(1, 0, 0).applyQuaternion(this.now.q); this.yaw = Math.atan2(f.x, f.z); const lat = Math.abs(-f.z * v.x + f.x * v.z); this.slip += (Math.min(1, Math.max(0, lat - 1.6) / 5) * (this.airborne ? 0 : 1) - this.slip) * 0.2;
+    if (this.settle > 0) this.settle -= STEP; else { const dv = Math.hypot(v.x - this.v0.x, (v.y - this.v0.y) * 0.45, v.z - this.v0.z); if (dv > 1.7) { this.hits++; this.health = Math.max(0, this.health - Math.min(0.34, (dv - 1.1) * 0.034) / this.spec.armour); this.onHit(dv); } } this.v0 = { x: v.x, y: v.y, z: v.z }; if (t.y < -0.9) this.wet = true;
+  }
+  render(k: number, dt: number) {
+    this.root.position.lerpVectors(this.prev.p, this.now.p, k); this.root.quaternion.slerpQuaternions(this.prev.q, this.now.q, k);
+    this.wheels.forEach((w, i) => { const l = this.vc.wheelSuspensionLength(i) ?? 0.3, front = i < 2; w.position.set(front ? AX : -AX, 0.06 - l, (i % 2 ? -1 : 1) * TRACK); this.spin[i] -= (this.speed / 0.33) * dt; w.rotation.set(0, front ? -this.steer : 0, 0); w.children[0].rotation.set(0, i % 2 ? Math.PI : 0, i % 2 ? -this.spin[i] : this.spin[i]); });
+  }
+  loose() { this.bumper.visible = false; }
+  dispose() { this.ph.world.removeVehicleController(this.vc); this.ph.world.removeRigidBody(this.body); }
+}
+/** Camera that chases a car: low, wide, and slow to swing so slides read as slides. */
+export class ChaseCamera {
+  private yaw = 0; private p = new THREE.Vector3(); private fov = 60; private look = 0; private t = 0; private init = false;
+  reset(c: Car) { this.yaw = c.yaw; this.init = false; this.look = 0; }
+  nudge(dx: number) { this.look = THREE.MathUtils.clamp(this.look - dx * 0.003, -1.6, 1.6); this.t = 0; }
+  update(c: Car, dt: number, cam: THREE.PerspectiveCamera, shake: number, blocked: (a: THREE.Vector3, d: THREE.Vector3, l: number) => number) {
+    this.t += dt; if (this.t > 0.8) this.look *= 1 - damp(3, dt); const o = c.root.position, sp = Math.min(1, Math.abs(c.speed) / 26); this.yaw = wrap(this.yaw + wrap(c.yaw - this.yaw) * damp(4.2, dt)); const a = this.yaw + this.look; const D = 5.4 + sp * 1.0; const dir = _v.set(-Math.sin(a) * D, 1.55 + sp * 0.2, -Math.cos(a) * D); const l = dir.length(); dir.divideScalar(l); const from = new THREE.Vector3(o.x, o.y + 0.75, o.z); const d = blocked(from, dir, l); const want = from.addScaledVector(dir, d); if (!this.init) { this.p.copy(want); this.init = true; } this.p.x += (want.x - this.p.x) * damp(22, dt); this.p.z += (want.z - this.p.z) * damp(22, dt); this.p.y += (want.y - this.p.y) * damp(9, dt); cam.position.copy(this.p); if (cam.position.y < 0.4) cam.position.y = 0.4; cam.up.set(0, 1, 0); cam.lookAt(o.x + Math.sin(c.yaw) * 1.6, o.y + 0.62, o.z + Math.cos(c.yaw) * 1.6); const q = shake * shake * 0.03 + sp * 0.0012; cam.rotateX((Math.random() - 0.5) * q); cam.rotateY((Math.random() - 0.5) * q); this.fov += (56 + sp * 13 - this.fov) * damp(3, dt); cam.fov = this.fov; cam.updateProjectionMatrix();
+  }
+}
+
+/** A second vehicle that keeps to a line: pursuit car or camera car. Solid, but not simulated. */
+export class LineCar {
+  root = new THREE.Group(); private wheels: THREE.Object3D[] = []; body: RAPIER.RigidBody; s = 0; v = 0; yaw = 0; readonly length: number; pos = new THREE.Vector3(); private spin = 0; private prev = new THREE.Vector3(); private prevYaw = 0; side = 0;
+  constructor(private ph: Physics, studio: Studio, kind: 'camcar' | 'chaser', public curve: THREE.CatmullRomCurve3) { this.root.add(studio.make(kind)); { const b = studio.make('bumper'); b.position.set(2.33, -0.11, 0); this.root.add(b); } for (let i = 0; i < 4; i++) { const w = studio.make('wheel'), g = new THREE.Group(); if (i % 2) w.rotation.y = Math.PI; g.add(w); g.position.set(i < 2 ? AX : -AX, -0.22, (i % 2 ? -1 : 1) * TRACK); this.wheels.push(g); this.root.add(g); } this.length = curve.getLength(); this.body = ph.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); ph.world.createCollider(RAPIER.ColliderDesc.cuboid(2.28, 0.4, 0.82).setFriction(0.2).setCollisionGroups(groups(G.PROP, 0xffff)), this.body); this.at(0); this.prev.copy(this.pos); this.prevYaw = this.yaw; }
+  at(s: number) { this.s = s; const L = this.length, u = this.curve.closed ? ((s % L) + L) % L / L : Math.min(1, Math.max(0, s / L)); const p = this.curve.getPointAt(u), t = this.curve.getTangentAt(u); this.yaw = Math.atan2(t.x, t.z); this.pos.set(p.x + t.z * this.side, RIDE, p.z - t.x * this.side); const q = _q.setFromEuler(_e.set(0, this.yaw - Math.PI / 2, 0)); this.body.setNextKinematicTranslation(this.pos); this.body.setNextKinematicRotation(q); }
+  warp(s: number) { this.at(s); this.body.setTranslation(this.pos, true); this.prev.copy(this.pos); this.prevYaw = this.yaw; this.v = 0; }
+  step(target: number, acc = 7) { this.v += Math.max(-10 * STEP, Math.min(acc * STEP, target - this.v)); this.prev.copy(this.pos); this.prevYaw = this.yaw; this.at(this.s + this.v * STEP); }
+  render(k: number, dt: number) { const y = this.prevYaw + wrap(this.yaw - this.prevYaw) * k; this.root.position.lerpVectors(this.prev, this.pos, k); this.root.rotation.set(0, y - Math.PI / 2, 0); this.spin -= (this.v / 0.33) * dt; this.wheels.forEach((w, i) => { w.children[0].rotation.z = i % 2 ? -this.spin : this.spin; }); }
+  dispose() { this.ph.world.removeRigidBody(this.body); }
+}
+export const driver = (c: Command, camYaw: number, carYaw: number) => { /* commands are camera-relative on foot; for a car, undo that */ const s = Math.sin(camYaw), k = Math.cos(camYaw); void carYaw; const x = c.x * k - c.z * s, y = -c.x * s - c.z * k; return { throttle: Math.max(-1, Math.min(1, y)), steer: Math.max(-1, Math.min(1, x)), brake: c.brake }; };

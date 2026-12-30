@@ -1,7 +1,7 @@
 """Turns the kit buffers into Blender meshes, lights and bake materials."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(__file__))
-import bpy, numpy as np, mathutils
-import warehouse as W, kit
+import bpy, importlib, numpy as np, mathutils, kit
+W = importlib.import_module(os.environ.get('SET', 'warehouse'))       # which location module to build
 
 # average linear albedo used for light bounce, emission for the reflection probe
 ALB = dict(car_cover=(.17,.175,.185), floor=(.12,.117,.113), brick=(.26,.24,.22), cladding=(.075,.08,.085), cladding_flat=(.075,.08,.085), roof=(.09,.095,.1), concrete=(.3,.29,.28), steel_dark=(.045,.048,.052),
@@ -12,6 +12,7 @@ ALB = dict(car_cover=(.17,.175,.185), floor=(.12,.117,.113), brick=(.26,.24,.22)
   glass_dark=(.02,.02,.025), decal=(.4,.4,.4), screen=(.02,.02,.02))
 EMI = dict(emis_hibay=((1,.8,.56),14), emis_warm=((1,.76,.5),12), emis_soft=((1,.86,.68),6), emis_panel=((1,.9,.76),6), emis_tally=((1,.1,.05),4), emis_led=((.3,1,.5),2), screen=((.5,.65,.8),.6), glass_win=((.70,.82,1),1.0), glass_win_warm=((1,.7,.4),1.2), glass_sky=((.72,.84,1),3.5), sky_out=((1,.96,.9),6))
 SKIP = {'glass_clear'}
+ALB.update(getattr(W, 'ALB', {}))
 
 def make(k, size=4096):
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
@@ -38,7 +39,7 @@ def make(k, size=4096):
         if m in EMI or m in SKIP: o.visible_shadow = False; o.visible_diffuse = False
         if m in SKIP: o.hide_render = True
     lights = []
-    for l in W.LIVE + W.BAKED:
+    for l in list(W.LIVE) + list(W.BAKED):
         d = bpy.data.lights.new('l', l['type']); d.energy = l['energy']; d.color = l['color']; o = bpy.data.objects.new('l', d); sc.collection.objects.link(o)
         if l['type'] == 'SUN': dr = mathutils.Vector(l['dir']); d.angle = .012
         else: o.location = l['pos']; dr = mathutils.Vector(l.get('aim', (0,0,0))) - o.location
@@ -48,6 +49,11 @@ def make(k, size=4096):
         if l['type'] != 'POINT': o.rotation_euler = dr.to_track_quat('-Z', 'Y').to_euler()
         o.visible_camera = False; lights.append((o, l))
     w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0,0,0,1); sc.world = w
+    if hasattr(W, 'SKY'):         # open air: a graded sky lights the bake
+        wn = w.node_tree; hs, h, z, st = W.SKY; tc = wn.nodes.new('ShaderNodeTexCoord'); sx = wn.nodes.new('ShaderNodeSeparateXYZ'); wn.links.new(tc.outputs['Generated'], sx.inputs[0])
+        ramp = wn.nodes.new('ShaderNodeValToRGB'); e = ramp.color_ramp.elements; e[0].position = 0; e[0].color = (*h,1); e[1].position = .55; e[1].color = (*z,1); wn.links.new(sx.outputs[2], ramp.inputs[0])
+        sd = -np.array(W.SUN['dir']); dt = wn.nodes.new('ShaderNodeVectorMath'); dt.operation = 'DOT_PRODUCT'; wn.links.new(tc.outputs['Generated'], dt.inputs[0]); dt.inputs[1].default_value = tuple(sd); pw = wn.nodes.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.use_clamp = True; wn.links.new(dt.outputs['Value'], pw.inputs[0]); pw.inputs[1].default_value = 5
+        mx = wn.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; wn.links.new(pw.outputs[0], mx.inputs[0]); wn.links.new(ramp.outputs[0], mx.inputs[6]); mx.inputs[7].default_value = (*hs,1); bg = wn.nodes['Background']; wn.links.new(mx.outputs[2], bg.inputs[0]); bg.inputs[1].default_value = st
     sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 5; sc.cycles.use_denoising = True; sc.cycles.sample_clamp_indirect = 8
     sc.view_settings.view_transform = 'AgX'
     return sc, objs, lights, dens
@@ -62,6 +68,7 @@ if __name__ == '__main__':       # python scene.py out_dir samples name...
     import json; k = W.build(); sc, objs, lights, dens = make(k); print('texels/m', dens, 'charts', len(k.charts))
     V = dict(cover=((-12.5,-9.5,1.7),(3,6,3.0),58), stage=((3,-4.5,1.8),(4,12,2.8),60), stunt=((8,-4,2.2),(20,-11,2),65), vehicle=((-8,-4,2),(-18,-13,1.5),65), props=((-10,1.5,2),(-22,12,2),65), east=((9,1,2),(24,10,3),65), back=((12,15.4,2),(0,13.5,2.3),70), wide=((-24,-15.5,7.5),(8,6,1),75))
     sc.cycles.samples = spp
+    V = getattr(W, 'VIEWS', V)
     for n, (p, l, f) in V.items():
         if only and n not in only: continue
         camera(sc, p, l, f); sc.render.filepath = f'{out}/{n}.png'; sc.view_settings.exposure = 0; bpy.ops.render.render(write_still=True)

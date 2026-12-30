@@ -6,7 +6,7 @@ usage: bake.py <mode> <out> [size] [spp]   mode: geo | lm_a | lm_b | vc | probe
 Each stage writes raw .npy into <out>; pack.py combines them."""
 import sys, os, json, math, time; sys.path.insert(0, os.path.dirname(__file__))
 import bpy, numpy as np
-import warehouse as W, scene as S, glb
+import scene as S, glb; W = S.W
 mode, out = sys.argv[1], sys.argv[2]; size = int(sys.argv[3]) if len(sys.argv) > 3 else 4096; spp = int(sys.argv[4]) if len(sys.argv) > 4 else 32
 os.makedirs(out, exist_ok=True); t0 = time.time(); k = W.build()
 if mode == 'geo':
@@ -21,9 +21,10 @@ if mode == 'geo':
         ms.append((f'{g}__{m}', m, at, b.f))
     np.savez(out+'/geo.npz', **{f'{n}|{a}': v for n, m, at, f in ms for a, v in at.items()}, **{f'{n}|F': glb.tris(f) for n, m, at, f in ms})
     P = []
-    for n, kk in W.dynamic_props().items():
+    import gear; dyn = {**W.dynamic_props(), **gear.gear()} if hasattr(W, 'dynamic_props') else {}
+    for n, kk in dyn.items():
         for (g, m), b in kk.bufs.items(): P.append((f'{n}__{m}', m, dict(POSITION=np.concatenate(b.v), NORMAL=np.concatenate(b.n), TEXCOORD_0=np.concatenate(b.uv)), b.f))
-    glb.write(out+'/props.glb', P)
+    if P: glb.write(out+'/props.glb', P)
     A = np.array([[1,0,0],[0,0,1],[0,-1,0.0]])    # Blender -> three axes
     import mathutils
     cols = []
@@ -36,10 +37,10 @@ if mode == 'geo':
         if l['type'] == 'SUN': d.update(dir=(A@np.array(l['dir'])).tolist(), intensity=l['energy'])
         else: d.update(pos=(A@np.array(l['pos'])).tolist(), aim=(A@np.array(l['aim'])).tolist(), intensity=l['energy']/(4*math.pi), angle=l['size'], penumbra=l['blend'])
         L.append(d)
-    json.dump(dict(colliders=cols, lights=L), open(out+'/world.json','w'), separators=(',',':')); print('geo done', time.time()-t0); sys.exit()
+    json.dump(dict(colliders=cols, lights=L, ground=getattr(W, 'GROUND', 'floor'), bounds=getattr(W, 'BOUNDS', (-26,-17,52,34))), open(out+'/world.json','w'), separators=(',',':')); print('geo done', time.time()-t0); sys.exit()
 sc, objs, lights, dens = S.make(k, size); sc.cycles.samples = spp; sc.cycles.use_denoising = False
 if mode == 'probe':
-    c = S.camera(sc, (2.0,-4.0,2.0), (2,10,2), 60, (1024,512)); c.data.type = 'PANO'; c.data.panorama_type = 'EQUIRECTANGULAR'; sc.cycles.use_denoising = True
+    c = S.camera(sc, *getattr(W, 'PROBE', ((2.0,-4.0,2.0),(2,10,2))), 60, (1024,512)); c.data.type = 'PANO'; c.data.panorama_type = 'EQUIRECTANGULAR'; sc.cycles.use_denoising = True
     sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.filepath = out+'/probe.exr'; sc.view_settings.view_transform = 'Standard'; bpy.ops.render.render(write_still=True); print('probe', time.time()-t0); sys.exit()
 def only(live):
     for o, l in lights: o.hide_render = bool(l.get('live')) != live
@@ -55,7 +56,7 @@ if mode.startswith('lm'):
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'INDIRECT'} if live else {'DIRECT','INDIRECT'}, margin=3, margin_type='EXTEND', use_clear=True)
     a = np.empty(size*size*4, 'f'); img.pixels.foreach_get(a); np.save(f'{out}/{mode}.npy', a.reshape(size,size,4)[...,:3].astype('f2'))
 else:
-    obs = [o for (g, m), o in objs.items() if g == 'vc' and m not in S.EMI and m not in S.SKIP]; res = {}
+    obs = [o for (g, m), o in objs.items() if g == 'vc' and m not in S.EMI and m not in S.SKIP and m != 'far']; res = {}
     for o in obs: at = o.data.color_attributes.new('L', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = at
     select(obs)
     for i, live in enumerate((False, True)):

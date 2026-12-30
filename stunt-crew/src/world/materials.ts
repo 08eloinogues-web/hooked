@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, pmremTexture, reflectVector, roughness, smoothstep,
-  texture, uniformArray, uv, vec2, vec3, min, normalize, time, sin, fract, step, mx_noise_float,
+  texture, uniformArray, uv, vec2, vec3, min, normalize, time, uniform, sin, fract, step, mx_noise_float,
 } from 'three/tsl';
 
 /* TSL's generated typings are far stricter than the graph they describe; nodes are handled as `N` here. */
@@ -11,7 +11,9 @@ type N = any;
 export interface TextureSet { d?: THREE.Texture; c?: THREE.Texture; nr: THREE.Texture }
 export interface MaterialAssets {
   sets: Record<string, TextureSet>; decals: THREE.Texture; floorMask: THREE.Texture; lightmap: THREE.Texture;
-  env: THREE.Texture; lightScale: number; vertexScale: number;
+  gear?: THREE.Texture; env: THREE.Texture; lightScale: number; vertexScale: number;
+  /** open air: reflections come from infinitely far away, not from the walls of a room */
+  outdoor?: boolean;
 }
 
 /** Surface table. `tint` is linear albedo, `m` metres per texture tile, `r` the roughness range the map is remapped to. */
@@ -59,10 +61,28 @@ const S: Record<string, Surface> = {
   apron: { set: 'plaster', tint: [0.4, 0.39, 0.37], m: 3, r: [0.8, 1] },
   carpet: { set: 'linen', tint: [0.045, 0.047, 0.052], m: 0.5, r: [0.9, 1] },
   panel_int: { set: 'paint', tint: [0.17, 0.175, 0.18], m: 1.6, r: [0.5, 0.8] },
+  // gear and vehicles
+  terracotta: { set: 'plaster', tint: [0.42, 0.155, 0.075], m: 0.4, r: [0.75, 0.98] },
+  soil: { set: 'plaster', tint: [0.03, 0.02, 0.013], m: 0.12, r: [0.9, 1], n: 3 },
+  canvas_dummy: { set: 'linen', tint: [0.5, 0.39, 0.25], m: 0.22, r: [0.85, 1], n: 1.4 },
+  car_trim: { set: 'plaster', tint: [0.018, 0.018, 0.02], m: 0.4, r: [0.42, 0.62], n: 0.4 },
+  car_matte: { set: 'plaster', tint: [0.026, 0.027, 0.029], m: 0.8, r: [0.5, 0.62], n: 0.2 },
+  car_stripe: { set: 'paint', tint: [0.6, 0.075, 0.025], m: 1, r: [0.2, 0.34], k: 0.4, n: 0.2 },
+  // port
+  cont_rust: { set: 'paint', tint: [0.24, 0.072, 0.034], m: 1.7, r: [0.5, 0.85], k: 2.1 },
+  cont_navy: { set: 'paint', tint: [0.032, 0.056, 0.092], m: 1.7, r: [0.42, 0.75], k: 2 },
+  cont_bone: { set: 'paint', tint: [0.46, 0.43, 0.37], m: 1.7, r: [0.45, 0.78], k: 1.6 },
+  cont_char: { set: 'paint', tint: [0.05, 0.053, 0.057], m: 1.7, r: [0.42, 0.75], k: 2 },
+  cont_red: { set: 'paint', tint: [0.42, 0.06, 0.028], m: 1.7, r: [0.4, 0.74], k: 1.8 },
+  cont_grey: { set: 'paint', tint: [0.17, 0.19, 0.2], m: 1.7, r: [0.45, 0.78], k: 1.8 },
+  line_white: { set: 'plaster', tint: [0.42, 0.41, 0.37], m: 0.9, r: [0.55, 0.9], k: 2.2 },
+  line_accent: { set: 'plaster', tint: [0.5, 0.08, 0.028], m: 0.9, r: [0.55, 0.9], k: 2.2 },
+  steel_rail: { set: 'brushed', tint: [0.3, 0.27, 0.24], m: 0.6, r: [0.25, 0.55], metal: 0.9 },
   chroma: { set: 'linen', tint: [0.05, 0.22, 0.075], m: 0.5, r: [0.85, 1] },
 };
 const EMISSIVE: Record<string, [number, number, number, number]> = {
   emis_hibay: [1, 0.8, 0.56, 6], emis_warm: [1, 0.74, 0.46, 8], emis_soft: [1, 0.86, 0.7, 3.4], emis_panel: [1, 0.9, 0.76, 4], emis_tally: [1, 0.09, 0.03, 5], emis_led: [0.35, 1, 0.55, 2],
+  emis_head: [1, 0.93, 0.8, 5], emis_tail: [1, 0.05, 0.02, 1.6], emis_amber: [1, 0.36, 0.04, 0.7],
   glass_win: [0.7, 0.82, 1, 0.85], glass_win_warm: [1, 0.68, 0.36, 0.9], glass_sky: [0.74, 0.85, 1, 2.6], sky_out: [1, 0.95, 0.88, 3.2],
 };
 
@@ -92,9 +112,9 @@ const boxReflect = Fn(() => {
 /** Specular-only environment for baked surfaces: their diffuse light already lives in the bake. */
 class BakedEnvironment extends THREE.LightingNode {
   static get type() { return 'BakedEnvironment'; }
-  constructor(private env: THREE.Texture, private occ: N) { super(); }
+  constructor(private env: THREE.Texture, private occ: N, private outdoor: boolean) { super(); }
   setup(builder: N) {
-    builder.context.radiance.addAssign((pmremTexture as N)(this.env, boxReflect(), roughness).mul(this.occ));
+    builder.context.radiance.addAssign((pmremTexture as N)(this.env, this.outdoor ? reflectVector : boxReflect(), roughness).mul(this.occ));
     return undefined as N;
   }
 }
@@ -103,6 +123,9 @@ class BakedMaterial extends THREE.MeshStandardNodeMaterial {
   specEnv: N = null;
   setupEnvironment() { return this.specEnv; }
 }
+
+/** Paint colour of the picture car, linear. */
+export const carPaint = uniform(new THREE.Color(0.62, 0.585, 0.51));
 
 export class MaterialLibrary {
   private cache = new Map<string, THREE.Material>();
@@ -128,11 +151,21 @@ export class MaterialLibrary {
       if (n === 'emis_tally') c = c.mul(step(0.35, fract(time.mul(0.8))).mul(0.85).add(0.15));
       m.colorNode = c; return m;
     }
+    if (n === 'leaf') {
+      const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.55 }); const q: N = uv(); const rib: N = smoothstep(0.0, 0.07, abs(q.x.sub(0.5))); m.colorNode = mix(vec3(0.12, 0.2, 0.045), vec3(0.03, 0.095, 0.022), rib).mul(mix(0.7, 1.25, q.y)); m.emissiveNode = vec3(0.012, 0.03, 0.005).mul(q.y); return m;
+    }
+    if (n === 'car_paint') { const m: N = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.09 }); m.colorNode = (carPaint as N).mul((mx_noise_float as N)(uv().mul(3)).mul(0.03).add(1)); return m; }
+    if (n === 'car_glass') return new THREE.MeshStandardNodeMaterial({ color: 0x050607, roughness: 0.06, metalness: 0.1 });
+    if (n === 'car_well') return new THREE.MeshBasicNodeMaterial({ color: 0x040404 });
+    if (n === 'far') return new THREE.MeshBasicNodeMaterial({ color: 0x2a3038 });
     const live = g === 'dyn'; const m: N = live ? new THREE.MeshStandardNodeMaterial() : new BakedMaterial();
     if (n === 'glass_dark') { m.color.set(0x07080a); m.roughness = 0.08; }
     else if (n === 'decal') {
       const t: N = texture(this.a.decals, uv()); m.colorNode = t.rgb; m.opacityNode = t.a; m.transparent = true; m.roughness = 0.75; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2;
-    } else if (n === 'screen') {
+    } else if (n === 'decal2') {
+      const t: N = texture(this.a.gear!, uv()); m.colorNode = t.rgb; m.opacityNode = t.a; m.transparent = true; m.roughness = 0.6; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2;
+    } else if (n === 'quay') this.quay(m);
+    else if (n === 'screen') {
       const q: N = uv(); const t: N = texture(this.a.decals, q); m.color.set(0x050506); m.roughness = 0.22;
       const roll: N = sin(positionWorld.y.mul(190)).mul(0.04).add(0.96).mul(sin(time.mul(1.7).add(positionWorld.x.mul(3))).mul(0.03).add(0.97)); m.emissiveNode = t.rgb.mul(t.rgb.mul(0.5).add(0.6)).mul(1.5).mul(roll);
     } else if (n === 'floor') this.floor(m);
@@ -145,6 +178,7 @@ export class MaterialLibrary {
       m.colorNode = base.mul(age); m.roughnessNode = mix(s.r[0], s.r[1], nr.b); m.metalness = s.metal ?? 0; m.side = s.side ?? THREE.FrontSide;
       m.normalNode = (normalMap as N)(vec3(nr.xy, 1), vec2(s.n ?? 0.8));
     }
+    if (n.startsWith('line_')) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
     if (!live && n !== 'screen') this.bake(m, g);
     else if (n !== 'decal') m.envMapIntensity = 1;
     return m;
@@ -153,7 +187,16 @@ export class MaterialLibrary {
   private bake(m: N, g: string) {
     const L: N = this.baked(g).toVar(); const c: N = contact().toVar(); m.lightMapNode = L.mul(c).mul(Math.PI);
     // reflections fade where little light arrives, a cheap stand-in for specular occlusion
-    const lum: N = dot(L, vec3(0.3, 0.59, 0.11)); m.specEnv = new BakedEnvironment(this.a.env, clamp(lum.mul(5).add(0.12), 0, 1).mul(c.mul(0.6).add(0.4)));
+    const lum: N = dot(L, vec3(0.3, 0.59, 0.11)); m.specEnv = new BakedEnvironment(this.a.env, clamp(lum.mul(5).add(0.12), 0, 1).mul(c.mul(0.6).add(0.4)), !!this.a.outdoor);
+  }
+
+  /** Port apron: worn asphalt in broad bays, damp patches that catch the sky, tyre rubber along the lanes. */
+  private quay(m: N) {
+    const { d, nr } = this.a.sets.asphalt as Required<TextureSet>; const w: N = positionWorld.xz; const a: N = w.div(2.6), b: N = vec2(w.y, w.x.negate()).div(7.3).add(0.21); const det: N = (texture(d!, a) as N).r.mul(0.6).add((texture(d!, b) as N).r.mul(0.4)); const n1: N = texture(nr, a);
+    const big: N = (mx_noise_float as N)(vec3(w.x.mul(0.06), 0, w.y.mul(0.09))).mul(0.5).add(0.5), mid: N = (mx_noise_float as N)(vec3(w.x.mul(0.35), 3, w.y.mul(0.35))).mul(0.5).add(0.5); const wet: N = smoothstep(0.56, 0.74, big.mul(0.75).add(mid.mul(0.3)));
+    const jx: N = abs(fract(w.x.div(12).add(0.5)).sub(0.5)).mul(12), jz: N = abs(fract(w.y.div(8)).sub(0.5)).mul(8); const joint: N = smoothstep(0.012, 0.045, min(jx, jz)); const lane: N = smoothstep(2.2, 0.4, abs(abs(w.y.add(30)).sub(0.9)).mul(2)).max(smoothstep(2.2, 0.4, abs(abs(w.y.sub(25)).sub(0.85)).mul(2))).mul(mid.mul(0.6).add(0.1));
+    const c: N = vec3(0.118, 0.115, 0.111).mul(det.mul(2).sub(1).mul(1.5).add(1).max(0.2)).mul(mid.mul(0.35).add(0.82)); m.colorNode = c.mul(joint.mul(0.6).add(0.4)).mul(float(1).sub(lane.mul(0.55))).mul(float(1).sub(wet.mul(0.5)));
+    m.roughnessNode = mix(mix(0.72, 0.98, n1.b), float(0.14), wet.mul(0.86)); m.normalNode = (normalMap as N)(vec3(n1.xy, 1), vec2(mix(float(1), float(0.12), wet))); m.metalness = 0;
   }
 
   /** Polished slab: two decorrelated scales of concrete, painted markings that wear, rubber and oil. */

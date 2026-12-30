@@ -5,6 +5,7 @@ import { cadence, dutyAt, gaitPose } from './gait';
 import { N, P, Pose, damp, mixPose, pose, rad, sat, smooth } from './pose';
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const _w = new THREE.Vector3();
 interface Foot { x: number; z: number; yaw: number; fx: number; fz: number; fyaw: number; t: number; dur: number }
 /** World height under a point, or null when nothing is within reach. */
 export type GroundProbe = (x: number, y: number, z: number) => number | null;
@@ -46,7 +47,7 @@ export class Animator {
     const save = [o[P.nyaw], o[P.np], o[P.syaw], o[P.hy], o[P.lfy], o[P.rfy]]; o[P.nyaw] += this.look.y * 0.8; o[P.np] += this.look.p; o[P.syaw] += this.look.y * 0.2; o[P.hy] += w.hip; o[P.lfy] += w.l; o[P.rfy] += w.r;
     this.m.apply(o); [o[P.nyaw], o[P.np], o[P.syaw], o[P.hy], o[P.lfy], o[P.rfy]] = save;
   }
-  private lead = 1;
+  private lead = 1; private work = { L: 0, R: 0 }; private workAt = { L: new THREE.Vector3(), R: new THREE.Vector3() }; private bend = 0;
 
   private idle(s: PlayerState, dt: number, t: number) {
     const o = this.stand; o.fill(0); const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); const home = (i: number) => { const lx = i ? -0.115 : 0.115, lz = i ? -0.045 : 0.045; return { x: s.x + lx * cy + lz * sy, z: s.z - lx * sy + lz * cy, yaw: s.yaw + (i ? -0.2 : 0.17) }; };
@@ -82,6 +83,9 @@ export class Animator {
     for (const [k, m] of [['L', 1], ['R', -1]] as const) {
       const h = H[k]; if (cw >= pw) h.pos.set(m * (Math.min(hx, 0.32) + 0.035), y - hy * 0.25, d - 0.05); else h.pos.set(m * 0.19, 1.16 - s.pushing * 0.06, 0.43 + this.shoveW * 0.26); h.w = Math.max(cw, pw);
     }
+    // working hands: a wheel, a lever, a gesture
+    let work = 0; for (const [k, t] of [['L', s.handL], ['R', s.handR]] as const) { this.work[k] += ((t ? 1 : 0) - this.work[k]) * damp(t ? 9 : 7, dt); const w = this.work[k], q = this.workAt[k]; if (t) { const dx = t[0] - s.x, dz = t[2] - s.z, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); const n = _w.set(dx * cy - dz * sy, t[1] - s.y, dx * sy + dz * cy); if (w < 0.06) q.copy(n); else q.lerp(n, damp(26, dt)); } if (w > 0.004 && w * smooth(w) >= H[k].w) { H[k].pos.copy(q); H[k].w = smooth(w); } work = Math.max(work, w); }
+    this.bend += (s.bend * (s.handL || s.handR ? 1 : 0) - this.bend) * damp(6, dt); c[P.sp] += this.bend * 0.55; c[P.hp] += this.bend * 0.42; c[P.hy] -= this.bend * 0.16; c[P.hz] -= this.bend * 0.13; c[P.np] -= this.bend * 0.45; if (work > 0.01) { c[P.lcu] += (0.8 - c[P.lcu]) * this.work.L; c[P.rcu] += (0.8 - c[P.rcu]) * this.work.R; }
     c[P.sp] += -cw * 0.09 + pw * 0.2; c[P.hp] += pw * 0.12; c[P.hy] -= pw * 0.05; c[P.np] -= pw * 0.2; if (cw > 0.01) { c[P.lcu] += (0.18 - c[P.lcu]) * cw; c[P.rcu] += (0.18 - c[P.rcu]) * cw; } if (pw > 0.01) { c[P.lcu] *= 1 - pw * 0.8; c[P.rcu] *= 1 - pw * 0.8; }
   }
 

@@ -3,12 +3,13 @@ import { useStore } from '../core/store';
 import { resetSettings, Settings, settings } from '../core/settings';
 import type { Game } from '../game/Game';
 import { Prompt, ui } from '../game/state';
+import { CareerHud, Phone, SlipLayer, TravelCard } from './Career';
 
 export function Wordmark({ small }: { small?: boolean }) {
   return <h1 className={'mark' + (small ? ' small' : '')} aria-label="STUNT CREW">{['STUNT', 'CREW'].map((w) => <span key={w} aria-hidden><i>{w}</i><i>{w}</i></span>)}</h1>;
 }
 /** Full-screen layer that fades. Hidden layers stay mounted so leaving is as smooth as arriving. */
-function Layer({ on, className = '', children }: { on: boolean; className?: string; children: ReactNode }) {
+export function Layer({ on, className = '', children }: { on: boolean; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (on) ref.current?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true }); else if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); }, [on]);
   return <div ref={ref} className={`layer ${className}${on ? ' on' : ''}`} inert={!on}>{children}</div>;
@@ -38,16 +39,16 @@ function SettingsSheet({ game, on }: { game: Game; on: boolean }) {
   </div></Layer>;
 }
 
-const KEYS: Record<Prompt['key'], [string[], string]> = { interact: [['E'], 'X'], action: [['Click'], 'RT'], jump: [['Space'], 'A'], sprint: [['Shift'], 'LT'], move: [['W', 'A', 'S', 'D'], 'L'], look: [['Mouse'], 'R'] };
+const KEYS: Record<Prompt['key'], [string[], string]> = { interact: [['E'], 'X'], action: [['Click'], 'RT'], jump: [['Space'], 'A'], sprint: [['Shift'], 'LT'], move: [['W', 'A', 'S', 'D'], 'L'], look: [['Mouse'], 'R'], hold: [['Hold click'], 'RT'], turn: [['Circle the mouse', 'A', 'D'], 'R'], updown: [['W', 'S'], 'L'], pull: [['S'], 'L'], rotate: [['R'], 'B'], leave: [['E'], 'X'], aim: [['Mouse'], 'R'], slide: [['A', 'D'], 'L'], zoom: [['W', 'S'], 'L'], phone: [['Tab'], 'View'], drive: [['W', 'A', 'S', 'D'], 'L'], handbrake: [['Space'], 'A'], yes: [['Y'], '▲'], no: [['N'], '▼'] };
 function Hud() {
   const p = useStore(ui, (s) => s.prompts), pad = useStore(ui, (s) => s.device) === 'pad', zone = useStore(ui, (s) => s.zone), id = useStore(ui, (s) => s.zoneId);
   return <>{zone && <div className="zone" key={id}>{zone}</div>}<div className="prompts" aria-live="polite">{p.map((i) => <div className="prompt" key={i.text}>{(pad ? [KEYS[i.key][1]] : KEYS[i.key][0]).map((k) => <kbd key={k}>{k}</kbd>)}{i.text}</div>)}</div></>;
 }
 
 export function App({ game }: { game: Game }) {
-  const s = useStore(ui, (v) => v.screen), set = useStore(ui, (v) => v.settings), prog = useStore(ui, (v) => v.progress), err = useStore(ui, (v) => v.error); const hover = () => game.audio.ui('hover');
+  const s = useStore(ui, (v) => v.screen), phase = useStore(ui, (v) => v.phase), set = useStore(ui, (v) => v.settings), prog = useStore(ui, (v) => v.progress), err = useStore(ui, (v) => v.error); const hover = () => game.audio.ui('hover');
   useEffect(() => {
-    const back = () => { const v = ui.get(); if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
+    const back = () => { const v = ui.get(); if (v.phone) game.shoot?.phone(false); else if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
     const key = (e: globalThis.KeyboardEvent) => { if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.dataset.keys = ''; if (e.code === 'Escape' && !e.repeat && !e.defaultPrevented && !game.input.enabled) back(); }; addEventListener('keydown', key);
     game.input.onMenu = (a) => { const root = [...document.querySelectorAll('.layer.on')].pop(); if (!root) return; if (a === 'ok') (document.activeElement as HTMLElement)?.click(); else if (a === 'back') back(); else step(root, a === 'down' ? 1 : -1); };
     const mouse = () => delete document.documentElement.dataset.keys; addEventListener('pointerdown', mouse);
@@ -55,9 +56,10 @@ export function App({ game }: { game: Game }) {
   }, [game]);
   return <>
     <Layer on={s === 'cover'} className="shade"><div className="column"><div className="rise"><Wordmark /><p className="tagline">MAKE THE SCENE. SURVIVE THE TAKE.</p></div><button className="btn" data-first style={{ marginTop: 'var(--s6)' }} onClick={() => game.toMenu()}>PLAY</button></div></Layer>
-    <Layer on={s === 'menu' && !set} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: 'PLAY', note: 'First take, with guidance', run: () => game.play(true) }, { label: 'CAREER', note: 'Not in this build yet' }, { label: 'FREE STUDIO', note: 'The whole set, no guidance', run: () => game.play(false) }, { label: 'CHALLENGES', note: 'Not in this build yet' }, { label: 'SETTINGS', run: () => game.openSettings() }]} /></div></Layer>
-    {s === 'play' && <Hud />}
-    <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Paused</h2><Nav onHover={hover} items={[{ label: 'RESUME', run: () => game.resume() }, { label: 'RESET THE SET', run: () => game.resetSet() }, { label: 'SETTINGS', run: () => game.openSettings() }, { label: 'MAIN MENU', run: () => game.quit() }]} /></div></Layer>
+    <Layer on={s === 'menu' && !set} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: 'PLAY', note: 'First take, with guidance', run: () => game.play(true) }, { label: 'CAREER', note: 'Take jobs, get paid, get better', run: () => game.career() }, { label: 'FREE STUDIO', note: 'The whole set, no guidance', run: () => game.play(false) }, { label: 'CHALLENGES', note: 'Not in this build yet' }, { label: 'SETTINGS', run: () => game.openSettings() }]} /></div></Layer>
+    {s === 'play' && <Hud />}{s === 'play' && <CareerHud game={game} />}
+    <TravelCard /><Phone game={game} /><SlipLayer game={game} />
+    <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Paused</h2><Nav onHover={hover} items={[{ label: 'RESUME', run: () => game.resume() }, ...(!phase ? [{ label: 'RESET THE SET', run: () => game.resetSet() }] : phase !== 'office' ? [{ label: 'WALK OFF SET', note: 'Leave this job unpaid', run: () => { game.resume(); game.shoot?.walkOff(); } }] : []), { label: 'SETTINGS', run: () => game.openSettings() }, { label: 'MAIN MENU', run: () => game.quit() }]} /></div></Layer>
     <SettingsSheet game={game} on={set} />
     <Layer on={s === 'loading' || s === 'error'} className="loading"><div className="column"><Wordmark small />{s === 'error' ? <p>{err}</p> : <div className="bar" role="progressbar" aria-label="Loading" aria-valuenow={Math.round(prog * 100)}><i style={{ transform: `scaleX(${prog})` }} /></div>}</div></Layer>
   </>;

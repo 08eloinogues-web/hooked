@@ -6,9 +6,9 @@ import type { WorldCollider } from '../physics/Physics';
 import type { TextureSet } from './materials';
 
 export interface LiveLight { type: 'sun' | 'spot'; color: [number, number, number]; intensity: number; dir?: [number, number, number]; pos?: [number, number, number]; aim?: [number, number, number]; angle?: number; penumbra?: number }
-export interface WorldData { colliders: WorldCollider[]; lights: LiveLight[]; lightScale: number; vertexScale: number; ambient?: number[] }
+export interface WorldData { colliders: WorldCollider[]; lights: LiveLight[]; lightScale: number; vertexScale: number; ambient?: number[]; bounds?: [number, number, number, number] }
 export interface Assets {
-  world: WorldData; studio: THREE.Group; props: THREE.Group; crew: THREE.Group; sets: Record<string, TextureSet>; decals: THREE.Texture; floorMask: THREE.Texture; lightmap: THREE.Texture; probe: THREE.DataTexture; crewTex: Record<string, THREE.Texture>;
+  world: WorldData; studio: THREE.Group; props: THREE.Group; gear: THREE.Group; gearTex: THREE.Texture; crew: THREE.Group; sets: Record<string, TextureSet>; decals: THREE.Texture; floorMask: THREE.Texture; lightmap: THREE.Texture; probe: THREE.DataTexture; crewTex: Record<string, THREE.Texture>;
 }
 const BASE = './assets/';
 const SETS: Record<string, string> = { concrete: 'd', asphalt: 'd', card: 'd', brick: 'c', brickset: 'c', linen: 'd', plaster: 'd', paint: 'd', brushed: 'd', grain: 'd' };
@@ -21,9 +21,23 @@ export async function loadAssets(onProgress: (p: number) => void): Promise<Asset
   const sets: Record<string, TextureSet> = {}; const jobs = Object.entries(SETS).map(async ([k, c]) => { const [a, nr] = await Promise.all([tex(`tex/${k}_${c}.jpg`, c === 'c'), tex(`tex/${k}_nr.jpg`)]); sets[k] = c === 'c' ? { c: a, nr } : { d: a, nr }; });
   const crewTex: Record<string, THREE.Texture> = {}; const CT: [string, string, boolean][] = [['outfit_c', 'jpg', true], ['outfit_n', 'jpg', false], ['shoes_c', 'jpg', true], ['shoes_n', 'jpg', false], ['skin_c', 'jpg', true], ['hair', 'webp', true], ['brows', 'webp', true], ['lashes', 'webp', true], ['eyes', 'webp', true]];
   const cj = CT.map(async ([n, e, s]) => { crewTex[n] = await tex(`crew/${n}.${e}`, s, true, false); });
-  const [world, studio, props, crew, decals, floorMask, lightmap, probe] = await Promise.all([
-    track(fetch(BASE + 'world.json').then((r) => r.json() as Promise<WorldData>)), glb('studio.glb', 6), glb('props.glb', 1), glb('crew.glb', 2), tex('tex/decals.webp', true, false), tex('tex/floor_mask.jpg', false, false), tex('lightmap.webp', false, false, false), track(new HDRLoader().loadAsync(BASE + 'probe.hdr'), 2), ...jobs, ...cj,
+  const [world, studio, props, gear, gearTex, crew, decals, floorMask, lightmap, probe] = await Promise.all([
+    track(fetch(BASE + 'world.json').then((r) => r.json() as Promise<WorldData>)), glb('studio.glb', 6), glb('props.glb', 1), glb('gear.glb', 1), tex('tex/gear.webp', true, false), glb('crew.glb', 2), tex('tex/decals.webp', true, false), tex('tex/floor_mask.jpg', false, false), tex('lightmap.webp', false, false, false), track(new HDRLoader().loadAsync(BASE + 'probe.hdr'), 2), ...jobs, ...cj,
   ]);
   probe.mapping = THREE.EquirectangularReflectionMapping; decals.anisotropy = 16;
-  return { world, studio, props, crew, sets, decals, floorMask, lightmap, probe, crewTex };
+  gearTex.anisotropy = 8;
+  return { world, studio, props, gear, gearTex, crew, sets, decals, floorMask, lightmap, probe, crewTex };
+}
+
+/** What a second location needs beyond the shared materials, props and people. */
+export interface PlaceAssets { world: WorldData; studio: THREE.Group; lightmap: THREE.Texture; probe: THREE.DataTexture }
+export async function loadPlace(id: string, onProgress: (p: number) => void): Promise<PlaceAssets> {
+  let done = 0; const step = <T>(p: Promise<T>) => p.then((v) => { onProgress(++done / 4); return v; }); const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const at = `${BASE}${id}/`;
+  const [world, studio, lightmap, probe] = await Promise.all([step(fetch(at + 'world.json').then((r) => { if (!r.ok) throw new Error('missing ' + id); return r.json() as Promise<WorldData>; })), step(gl.loadAsync(at + 'studio.glb').then((g) => g.scene as unknown as THREE.Group)), step(new THREE.TextureLoader().loadAsync(at + 'lightmap.webp')), step(new HDRLoader().loadAsync(at + 'probe.hdr'))]);
+  lightmap.colorSpace = THREE.NoColorSpace; lightmap.flipY = false; probe.mapping = THREE.EquirectangularReflectionMapping; return { world, studio, lightmap, probe };
+}
+/** One supporting character. */
+export async function loadCast(id: string) {
+  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const at = `${BASE}cast/${id}/`, tex: Record<string, THREE.Texture> = {}; const T = new THREE.TextureLoader();
+  const [scene] = await Promise.all([gl.loadAsync(at + 'crew.glb').then((g) => g.scene as unknown as THREE.Group), ...['outfit_c.jpg', 'outfit_n.jpg', 'shoes_c.jpg', 'skin_c.jpg', 'hair.webp', 'brows.webp', 'lashes.webp', 'eyes.webp'].map(async (f) => { const t = await T.loadAsync(at + f); t.flipY = false; t.colorSpace = f === 'outfit_n.jpg' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[f.split('.')[0]] = t; })]); return { scene, tex };
 }

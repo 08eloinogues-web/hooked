@@ -15,11 +15,10 @@ def target(n, w=1.0):
     if not c: return                                      # an empty target is the neutral shape
     i = np.cumsum(ta['idx'][o:o+c].astype(int))        # indices are stored as gaps
     d = np.stack([np.cumsum((ta[a+'lo'][o:o+c].astype('u2') | ta[a+'hi'][o:o+c].astype('u2')<<8), dtype='u2').astype('i2') for a in 'xyz'], 1)*s; assert np.abs(d).max() < 12, n; np.add.at(V, i, d*w)
-# athletic adult male, slightly above average height
-target('macrodetails/caucasian-male-young', .72); target('macrodetails/african-male-young', .14); target('macrodetails/asian-male-young', .14)
-U = [n for n in tm['targets'] if n.startswith('macrodetails/universal-male-young')]; print(U)
-target('macrodetails/universal-male-young-averagemuscle-averageweight', .55); target('macrodetails/universal-male-young-maxmuscle-averageweight', .45)
-target('macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions', .6)
+# body: "target:weight,..." - default is an athletic adult male, slightly above average height
+SHAPE = os.environ.get('SHAPE','macrodetails/caucasian-male-young:.72,macrodetails/african-male-young:.14,macrodetails/asian-male-young:.14,macrodetails/universal-male-young-averagemuscle-averageweight:.55,macrodetails/universal-male-young-maxmuscle-averageweight:.45,macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions:.6')
+for q in SHAPE.split(','): n, w = q.rsplit(':',1); target(n, float(w))
+CAST = 'SHAPE' in os.environ                         # supporting cast keep their own clothes, tinted, at half the texture size
 body = V.copy()
 
 # --- rig reduction --------------------------------------------------------
@@ -61,7 +60,7 @@ def bake_mesh(P, W, T, TU, uvs, push=0):
     uv = uvs[t].copy(); uv[:,1] = 1-uv[:,1]; return dict(P=P[v], N=N[v], W=W[v], uv=uv, T=inv.reshape(-1,3))
 def proxy(path, push=0):
     m, a = pack(path); R = a['refs'].reshape(-1,3); w = a['weights'].reshape(-1,3); o = a['offsets'].reshape(-1,3).astype(float)
-    sc = [abs(body[p][i]-body[q][i])/d for i,(p,q,d) in enumerate(m['scale'])] if m.get('scale') else [1,1,1]
+    sc = [abs(body[t[0]][i]-body[t[1]][i])/t[2] if t else 1 for i,t in enumerate(m['scale'])] if m.get('scale') else [1,1,1]
     P = (body[R]*w[...,None]).sum(1)+o*np.array(sc); W = (Wd[R]*w[...,None]).sum(1); W = np.maximum(W,0); W /= np.maximum(W.sum(1,keepdims=True),1e-9)
     fs = a['faceSizes']; fv, fu = a['faceVerts'], a['faceUVs']
     if len(fv) == 4*len(fs) and fs.min() < 4: pad = np.arange(len(fv)).reshape(-1,4); keep = np.concatenate([pad[i,:s] for i,s in enumerate(fs)]); fv, fu = fv[keep], fu[keep]
@@ -69,7 +68,7 @@ def proxy(path, push=0):
 def pick(kind, i): return next(x for x in cat[kind] if x['id'] == i)
 OUTFIT = os.environ.get('OUTFIT','male_casualsuit02'); SHOES = os.environ.get('SHOES','shoes04'); HAIR = os.environ.get('HAIR','short02')
 hidden = np.zeros(len(V), bool); parts = {}
-for n, kind, i, push in (('outfit','outfits',OUTFIT,.03),('shoes','shoes',SHOES,0),('hair','hair',HAIR,0),('brows','eyebrows','eyebrow001',0),('lashes','eyelashes','eyelashes01',0)):
+for n, kind, i, push in (('outfit','outfits',OUTFIT,.03),('shoes','shoes',SHOES,0),('hair','hair',HAIR,0),('brows','eyebrows',os.environ.get('BROW','eyebrow001'),0),('lashes','eyelashes','eyelashes01',0)):
     parts[n], dv = proxy(pick(kind,i)['file'], push); hidden[dv.astype(int)] = True
 parts['eyes'], _ = proxy(cat['eyeMesh'])
 FV = base['faceVerts'].reshape(-1,4); FU = base['faceUVs'].reshape(-1,4)
@@ -104,7 +103,11 @@ open(OUT+'/crew.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(J)+len(b
 # --- textures -------------------------------------------------------------
 TX = SRC+'/textures/'
 def out(a, n, q=88, size=1024): im = a if isinstance(a, Image.Image) else Image.fromarray((np.clip(a,0,1)*255).astype('u1')); im.resize((size,size),Image.LANCZOS).save(f'{OUT}/{n}', quality=q)
-o = pick('outfits',OUTFIT)['material']; a = np.asarray(Image.open(TX+o['diffuse']).convert('RGB'),float)/255; g = a.mean(-1,keepdims=True); mx, mn = a.max(-1,keepdims=True), a.min(-1,keepdims=True); sat = (mx-mn)/np.maximum(mx,.02); 
+BROW = os.environ.get('BROW','eyebrow001'); EYES = os.environ.get('EYES','eyes_brown.png'); SKIN = os.environ.get('SKIN','skin_young_caucasian_male.jpg')
+if CAST:
+    o = pick('outfits',OUTFIT)['material']; tint = np.array([float(x) for x in os.environ.get('TINT','1,1,1').split(',')]); a = np.asarray(Image.open(TX+o['diffuse']).convert('RGB'),float)/255; out(a*tint,'outfit_c.jpg',88,512)
+    out(Image.open(TX+o['normal']).convert('RGB') if o.get('normal') else np.ones((8,8,3))*np.array([.5,.5,1]),'outfit_n.jpg',88,512)
+o = pick('outfits','male_casualsuit02' if CAST else OUTFIT)['material']; a = np.asarray(Image.open(TX+o['diffuse']).convert('RGB'),float)/255; g = a.mean(-1,keepdims=True); mx, mn = a.max(-1,keepdims=True), a.min(-1,keepdims=True); sat = (mx-mn)/np.maximum(mx,.02); 
 # crew shirt: blue jersey -> washed charcoal, orange piping -> tally red, stock logo -> our own print
 jy, jx = np.mgrid[0:a.shape[0],0:a.shape[1]]/a.shape[0]; top = np.clip((.405-jy)*200,0,1)[...,None]; top = np.maximum(top, np.clip((jx-.775)*200,0,1)[...,None])
 orange = np.clip((a[...,:1]-a[...,2:]-.12)*6,0,1); logo = ((abs(jx-.558) < .085) & (abs(jy-.165) < .085))[...,None]; big = Image.fromarray((g[...,0]*255).astype('u1')); flat = np.asarray(big.filter(ImageFilter.GaussianBlur(40)),float)[...,None]/255
@@ -112,12 +115,12 @@ g2 = np.where(logo, flat, g); shade = g2/np.maximum(np.median(g[jy < .1]),.05); 
 from PIL import ImageDraw, ImageFont
 def printed(c, cx, cy, h, txt):
     n = c.shape[0]; m = Image.new('L',(n,n)); d = ImageDraw.Draw(m); f = ImageFont.truetype(os.environ.get('FONT','archivo-exp.ttf'), int(h*n)); d.multiline_text((cx*n,cy*n), txt, fill=235, font=f, anchor='mm', align='center', spacing=int(-.12*h*n)); k = np.asarray(m,float)[...,None]/255; return c*(1-k)+k*np.array([.80,.78,.74])
-c = printed(printed(c, .168, .125, .036, 'STUNT\nCREW'), .60, .115, .014, 'STUNT CREW'); out(c,'outfit_c.jpg',90)
-nn = np.asarray(Image.open(TX+o['normal']).convert('RGB'),float)/255; out(nn,'outfit_n.jpg',90)
+c = printed(printed(c, .168, .125, .036, 'STUNT\nCREW'), .60, .115, .014, 'STUNT CREW'); None if CAST else out(c,'outfit_c.jpg',90)
+nn = np.asarray(Image.open(TX+o['normal']).convert('RGB'),float)/255; None if CAST else out(nn,'outfit_n.jpg',90)
 s = pick('shoes',SHOES)['material']; out(Image.open(TX+s['diffuse']).convert('RGB'),'shoes_c.jpg',size=512); 
 if s.get('normal'): out(Image.open(TX+s['normal']).convert('RGB'),'shoes_n.jpg',size=512)
-sk = Image.open(SRC+'/web/textures/skin_young_caucasian_male.jpg').convert('RGB'); out(sk,'skin_c.jpg',92)
+sk = Image.open(SRC+'/web/textures/'+SKIN).convert('RGB'); out(sk,'skin_c.jpg',92,512 if CAST else 1024)
 def rgba(name, dst, size, dil=8):
     im = Image.open(TX+name).convert('RGBA').resize((size,size),Image.LANCZOS); a = np.asarray(im).copy(); al = a[...,3:]/255.; blur = np.asarray(Image.fromarray((a[...,:3]*al).astype('u1')).filter(ImageFilter.GaussianBlur(dil)),float); ab = np.asarray(Image.fromarray(a[...,3]).filter(ImageFilter.GaussianBlur(dil)),float)[...,None]/255
     a[...,:3] = np.clip(np.where(al > .5, a[...,:3], blur/np.maximum(ab,.02)),0,255); Image.fromarray(a).save(f'{OUT}/{dst}', quality=88, exact=True)
-rgba(pick('hair',HAIR)['material']['diffuse'],'hair.webp',1024); rgba(pick('eyebrows','eyebrow001')['material']['diffuse'],'brows.webp',256,4); rgba(pick('eyelashes','eyelashes01')['material']['diffuse'],'lashes.webp',256,4); rgba('eyes_brown.png','eyes.webp',512,2)
+rgba(pick('hair',HAIR)['material']['diffuse'],'hair.webp',512 if CAST else 1024); rgba(pick('eyebrows',BROW)['material']['diffuse'],'brows.webp',256,4); rgba(pick('eyelashes','eyelashes01')['material']['diffuse'],'lashes.webp',256,4); rgba(EYES,'eyes.webp',256 if CAST else 512,2)
