@@ -35,7 +35,7 @@ export class Hands {
   on = false; cells = new Cells(); held: Prop | null = null; focus: Focus = null; crouch = 0; points: Point[] = []; handles: Handle[] = []; sockets: Socket[] = []; stickers: Sticker[] = []; names = new Map<string, Prop>(); near = false;
   /** where this job is done by hand; walking in offers first person */
   zones: { x: number; z: number; r: number; text: string }[] = []; busy: Focus = null; eye = V(); dir = V(); drop = 0; hit: { p: V3; n: V3; o: Prop | null } | null = null; reachK = 1; onTake: (o: Prop) => void = () => {}; onLet: (o: Prop) => void = () => {}; onBump: ((o: Prop, v: number) => void) | null = null;
-  private yaw0 = 0; private spin = Q(); private user = 0; private want = V(); private wantQ = Q(); private stuckT = 0; private tremor = 0; private popId = 0; private ghosts = new Map<Socket, THREE.Object3D>(); private ghostMat: THREE.Material; private follow: { g: THREE.Object3D; o: Prop; p: V3; q: Q4 }[] = []; private work = 0; private lastGood = ''; private t = 0; private tick = 0; private swing = 0; private away = 0;
+  private yaw0 = 0; private spin = Q(); private user = 0; private want = V(); private wantQ = Q(); private stuckT = 0; private tremor = 0; private popId = 0; private ghosts = new Map<Socket, THREE.Object3D>(); private ghostMat: THREE.Material; private follow: { g: THREE.Object3D; o: Prop; p: V3; q: Q4 }[] = []; private work = 0; private lastGood = ''; private t = 0; private tick = 0; private swing = 0; private kneel = 0; private kneelAt = V(); private away = 0;
   constructor(public h: Stage) { const m = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0.95, 0.9, 0.82), transparent: true, opacity: 0.16, depthWrite: false }); this.ghostMat = m; }
   private get cam() { return this.h.cam; }
   get ph() { return this.h.ph; }
@@ -63,7 +63,8 @@ export class Hands {
     if (!this.on) return; this.on = false; this.endWork(); const p = this.h.player, o = this.held; this.letGo(); if (o && o.alive && !hard && KINDS[o.kind].carry) p.pickup(o); this.cam.eye = false; this.cam.pitch = 0.16; p.face = null; p.s.handL = p.s.handR = null; p.s.bend = 0; this.crouch = this.drop = 0; this.focus = null; ui.set({ hand: null }); this.cam.snap(this.cam.yaw);
   }
   private aimFrom(c: Command) {
-    const s = this.h.p; this.crouch += ((c.walk ? 1 : 0) - this.crouch) * 0.14; this.drop = this.crouch * 0.68; const y = this.cam.yaw, p = this.cam.pitch, cp = Math.cos(p); this.dir.set(-Math.sin(y) * cp, -Math.sin(p), -Math.cos(y) * cp); this.eye.set(s.x - Math.sin(y) * 0.1, s.y + EYE - this.drop, s.z - Math.cos(y) * 0.1);
+    const s = this.h.p; const f = this.busy ?? this.focus, low = f && (f.t === 'point' || f.t === 'socket') ? f.o.at(_c) : null; if (low && low.y - s.y < 0.86) { this.kneel = 45; this.kneelAt.copy(low); } else if (this.kneel > 0 && !this.busy) this.kneel--;
+    const want = c.walk ? 1 : this.kneel > 0 ? 0.92 : 0, was = this.drop; this.crouch += (want - this.crouch) * (this.kneel > 0 ? 0.07 : 0.14); this.drop = this.crouch * 0.68; if (low && this.kneel > 0 && this.drop !== was) { const d = Math.hypot(this.kneelAt.x - this.eye.x, this.kneelAt.z - this.eye.z), y0 = s.y + EYE; this.cam.pitch += Math.atan2(y0 - this.drop - this.kneelAt.y, d) - Math.atan2(y0 - was - this.kneelAt.y, d); } const y = this.cam.yaw, p = this.cam.pitch, cp = Math.cos(p); this.dir.set(-Math.sin(y) * cp, -Math.sin(p), -Math.cos(y) * cp); this.eye.set(s.x - Math.sin(y) * 0.1, s.y + EYE - this.drop, s.z - Math.cos(y) * 0.1);
   }
   /** Where the eyes are, between ticks. */
   view(cam: THREE.PerspectiveCamera, x: number, y: number, z: number, dt: number) {
@@ -115,7 +116,7 @@ export class Hands {
   }
   /** An open carton that nobody is holding stays put when you work in it. */
   steady(o: Prop, on: boolean) { if (KINDS[o.kind].shape === 'bin') o.body.setAdditionalMass(on ? 34 : 0, true); }
-  private mask(o: Prop, held: boolean) { this.steady(o, !held); const k = KINDS[o.kind], g = k.soft ? G.SOFT : G.PROP; for (let i = 0; i < o.body.numColliders(); i++) o.body.collider(i).setCollisionGroups(groups(g, held ? 0xffff & ~G.PLAYER : 0xffff)); }
+  private mask(o: Prop, held: boolean) { this.steady(o, !held); const k = KINDS[o.kind], g = k.soft ? G.SOFT : G.PROP; for (let i = 0; i < o.body.numColliders(); i++) o.body.collider(i).setCollisionGroups(groups(g, held ? (k.tool ? 0 : 0xffff & ~G.PLAYER) : 0xffff)); }
   letGo() { const o = this.held; if (!o) return null; this.held = null; if (o.alive) { o.body.setGravityScale(1, true); this.mask(o, false); } return o; }
   /** Let go: gently if the hand was still, thrown if it was not. */
   put() { const o = this.letGo(); if (!o) return; const v = o.body.linvel(), l = Math.hypot(v.x, v.y, v.z), k = l < 0.8 ? 0.3 : Math.min(1.25, 6 / l); o.body.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, true); const w = o.body.angvel(); if (l < 0.8) o.body.setAngvel({ x: w.x * 0.2, y: w.y * 0.2, z: w.z * 0.2 }, true); this.h.audio.cloth(l > 2.5 ? 1.6 : 0.5); this.onLet(o); }
@@ -133,6 +134,7 @@ export class Hands {
       const top = Math.max(q.p.y + ext.y + 0.35, pos.y); let y = top - this.clear(o, W.x, top, W.z, 0, -1, 0, 2.6); const flat = Math.hypot(W.x - pos.x, W.z - pos.z); if (flat > 0.045) { // on the way there, go over things rather than through them
         const dx = (W.x - pos.x) / flat, dz = (W.z - pos.z) / flat, room = this.clear(o, pos.x, pos.y + 0.012, pos.z, dx, 0, dz, flat); if (room < flat - 0.01) { y = Math.max(y, pos.y + 0.16); const l = Math.max(0, room - 0.012) / flat; W.x = pos.x + (W.x - pos.x) * l; W.z = pos.z + (W.z - pos.z) * l; } else y = Math.max(y + 0.05, Math.min(pos.y, y + 0.05)); } else y += 0.008; W.y = y;
     } else { const d = Math.min(free, this.hit ? Math.max(0.35, this.hit.p.distanceTo(this.eye) - Math.max(ext.x, ext.z)) : free); W.copy(this.eye).addScaledVector(this.dir, d); W.y = Math.max(W.y - ext.y * 0.35, this.h.p.y + ext.y + 0.02); }
+    if (k.tool && this.busy?.t === 'point' && this.busy.o.mode === 'turn' && W.distanceTo(pos) < 0.5) { o.body.setTranslation(_a.lerpVectors(pos, W, 0.7), true); o.body.setRotation(_q.copy(o.quat).slerp(wq, 0.75), true); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); o.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.stuckT = 0; return; }
     const m = o.body.mass(), g = ease / (1 + m / 16), v = _a.subVectors(W, pos).multiplyScalar(g), cap = 5.5 / (1 + m / 30); if (v.length() > cap) v.setLength(cap); const s = this.h.p; o.body.setLinvel({ x: v.x + s.vx * 0.9, y: v.y, z: v.z + s.vz * 0.9 }, true);
     _q.copy(wq).multiply(_r.copy(o.quat).invert()); if (_q.w < 0) _q.set(-_q.x, -_q.y, -_q.z, -_q.w); const an = 2 * Math.acos(clamp(_q.w, -1, 1)), sn = Math.sqrt(1 - Math.min(1, _q.w * _q.w)); const aw = sn > 1e-3 ? Math.min(an * 15, 11) / (1 + m / 25) / sn : 0; o.body.setAngvel({ x: _q.x * aw, y: _q.y * aw, z: _q.z * aw }, true);
     // caught on something for too long: it slips out
@@ -159,13 +161,17 @@ export class Hands {
   private working(c: Command) {
     const f = this.busy!; if (!c.hold || ((f.t === 'point' || f.t === 'handle') && !f.o.on())) { this.endWork(); this.pick(); return; } this.ray();
     if (f.t === 'handle') { // follow the eyes: the value whose grip lies closest to the line of sight
-      const o = f.o; let best = 1e9, bv = o.v; for (let i = -24; i <= 24; i++) { const v = clamp(o.v + i * 0.012, 0, 1); o.at(v, _c); _a.subVectors(_c, this.eye); const d = Math.max(0.1, _a.dot(this.dir)), e = Math.sqrt(Math.max(0, _a.lengthSq() - d * d)) / d + Math.abs(i) * 1e-5; if (e < best) { best = e; bv = v; } } const sp = (o.speed ?? 2.4) * STEP; let v = o.v + clamp(bv - o.v, -sp, sp); if (o.gate) v = o.gate(v); this.setHandle(o, v);
+      const o = f.o; let best = 1e9, bv = o.v; for (let i = -24; i <= 24; i++) { const v = clamp(o.v + i * 0.012, 0, 1); o.at(v, _c); _a.subVectors(_c, this.eye); const d = Math.max(0.1, _a.dot(this.dir)), e = Math.sqrt(Math.max(0, _a.lengthSq() - d * d)) / d + Math.abs(i) * 1e-5; if (e < best) { best = e; bv = v; } } const sp = (o.speed ?? 2.4) * STEP; let v = o.v + clamp(bv - o.v, -sp, sp); if (o.gate) { const g = o.gate(v); v = g > v && v < o.v ? v : g; } this.setHandle(o, v);
     } else if (f.t === 'point') { const o = f.o; const t = clamp(c.turn, -0.5, 0.5); if (o.mode === 'turn') this.work += t; const old = o.v; this.setPoint(o, clamp(o.work(this, t, STEP), 0, 1)); if (o.mode === 'hold') { this.tremor = 1; void old; } }
   }
 
   // ------------------------------------------------------------------ housekeeping, first person or not
   private tidy() {
     for (const o of this.handles) if (o.rest && !(this.busy?.t === 'handle' && this.busy.o === o)) { const v = o.rest(o.v, STEP); if (Math.abs(v - o.v) > 1e-4) this.setHandle(o, v); }
+    this.settle();
+  }
+  /** Seated things go where their sockets go. */
+  settle() {
     for (const s of this.sockets) { if (s.by && !s.by.alive) s.by = null; if (s.by) { s.at(_a); s.quat(_q); const o = s.by; if (o.pos.distanceToSquared(_a) > 1e-8 || Math.abs(o.quat.dot(_q)) < 0.99999) { o.body.setTranslation(_a, false); o.body.setRotation(_q, false); o.prev.copy(o.pos); o.prevQ.copy(o.quat); o.pos.copy(_a); o.quat.copy(_q); o.moving = true; } } if (s.ghost) this.ghost(s); }
   }
   private ghost(s: Socket) {

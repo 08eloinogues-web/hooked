@@ -53,7 +53,9 @@ def body(k, paint='car_paint', trim='car_trim', bonnet=True):
     for i, s in ((0,1),(len(xs)-1,-1)):                # nose and tail
         b = i*m; c = len(V); V.append((xs[i], 0, .52)); q = [b+j for j in range(m)]
         for j in range(m): t = (c, q[j], q[(j+1)%m]); F.append(t[::-1] if s < 0 else t)
-    surface(k, paint, V, F)
+    A = np.array(V, float)                              # every panel faces away from the middle of the car
+    def face(f): c = A[list(f)].mean(0); d = np.cross(A[f[1]]-A[f[0]], A[f[2]]-A[f[0]]); return f if np.dot(d, c-np.array((np.clip(c[0],-1.9,1.9),0,.55))) >= 0 else f[::-1]
+    surface(k, paint, V, [face(f) for f in F])
     # glasshouse: rounded frustum; windows sit a few millimetres proud of it
     B = ((.80,-1.66),.755,.925); R = ((.10,-1.06),.60,1.39)
     def rr(x1, x0, w, z, r):

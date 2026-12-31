@@ -115,7 +115,7 @@ export class Game {
   /** First person: no head in the way, and arms long enough to meet the work. */
   private reach(on: boolean, s: PlayerController['s'], x: number, y: number, z: number) {
     if (on !== this.first) { this.first = on; this.crew.headless(on); if (!on) { this.crew.stretch.L = this.crew.stretch.R = 1; this.view.camera.near = 0.08; this.view.camera.updateProjectionMatrix(); } } if (!on) return;
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); for (const [k, t] of [['L', s.handL], ['R', s.handR]] as const) { let w = 1; if (t) { const j = this.crew.joint['upperarm' + k], d = Math.hypot(t[0] - x - j.x * cy - j.z * sy, t[1] - y - j.y, t[2] - z + j.x * sy - j.z * cy); w = THREE.MathUtils.clamp(d / (this.crew.reach * 0.96), 1, 1.75); } this.crew.stretch[k] += (w - this.crew.stretch[k]) * 0.3; }
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); for (const [k, t] of [['L', s.handL], ['R', s.handR]] as const) { let w = 1; if (t) { const j = this.crew.joint['upperarm' + k], d = Math.hypot(t[0] - x - j.x * cy - j.z * sy, t[1] - y - j.y, t[2] - z + j.x * sy - j.z * cy); w = THREE.MathUtils.clamp(d / (this.crew.reach * 0.96), 1, 2.1); } this.crew.stretch[k] += (w - this.crew.stretch[k]) * 0.3; }
   }
   private playCamera(x: number, y: number, z: number, dt: number) {
     const c = this.view.camera; if (this.enter < 1) { c.fov = this.enterFrom.fov; }
