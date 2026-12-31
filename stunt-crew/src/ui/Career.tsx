@@ -10,6 +10,7 @@ import { Layer } from './App';
 export const cash = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US');
 /** One flat mark per company, drawn on the same 24 unit grid. */
 const MARKS: Record<Contract['mark'], string> = {
+  column: 'M4 21h16M6 18h12M8 18V7M16 18V7M12 18V7M5 7h14M7 4h10l2 3H5Z', bird: 'M2 13c4 0 5-6 10-6 2 0 3 1 4 2l5-1-3 4c0 5-4 7-8 7-3 0-5-2-8-6ZM15 11h.010',
   ramp: 'M2 20h20V8L2 20ZM13 6.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
   cog: 'M12 8.200a3.800 3.800 0 1 0 0 7.600 3.800 3.800 0 0 0 0-7.600M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22M4.900 4.900l2.500 2.500M16.600 16.600l2.500 2.500M4.900 19.100l2.500-2.500M16.600 7.400l2.500-2.500',
   freight: 'M2 6h12v11H2ZM14 10h4l4 4v3h-8M6 17a2 2 0 1 0 4 0M15.500 17a2 2 0 1 0 4 0',

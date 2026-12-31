@@ -1,3 +1,4 @@
+import { LOOKS } from '../world/places';
 import * as THREE from 'three/webgpu';
 import { Audio } from '../audio/Audio';
 import { Input } from '../core/Input';
@@ -86,9 +87,9 @@ export class Game {
   /** Give the mouse to the game, or back to the person. */
   grab(on: boolean) { this.input.enabled = on; if (on) this.input.lock(); else this.input.release(); }
   toMark() { this.placeOnMark(); this.cam.snap(MARK.yaw + Math.PI); this.settle(); }
-  async fetchPlace(id: PlaceId) { if (this.places.has(id)) return; const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
+  async fetchPlace(id: PlaceId) { if (this.places.has(id)) return; const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
   /** Move the whole production somewhere else. */
-  goTo(id: PlaceId) { if (id === this.at) return; const p = this.places.get(id)!; this.studioNow.leave(); this.studioNow = p.studio; this.at = id; p.studio.enter(); this.ph.setStatic(p.colliders); this.light = id === 'port' ? 0.6 : 1; this.view.camera.far = id === 'port' ? 900 : 120; this.view.camera.updateProjectionMatrix(); this.audio.loop('sea', id === 'port' ? 0.05 : 0); this.zone = ''; }
+  goTo(id: PlaceId) { if (id === this.at) return; const p = this.places.get(id)!; this.studioNow.leave(); this.studioNow = p.studio; this.at = id; p.studio.enter(); this.ph.setStatic(p.colliders); const look = id === 'warehouse' ? null : LOOKS[id]; this.light = look?.light ?? 1; this.view.camera.far = look?.far ?? 120; this.view.camera.updateProjectionMatrix(); this.audio.loop('sea', look?.sea ?? 0); this.zone = ''; }
 
   // ------------------------------------------------------------------ loop
   private loop() { const n = performance.now(), ms = n - this.last; this.last = n; if (document.hidden) return; this.frame(Math.min(ms / 1000, 0.1)); this.view.render(); this.view.govern(ms, ms / 1000); }

@@ -14,6 +14,17 @@ export function sky(sun: THREE.Vector3) {
   })();
   const o = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), m); o.scale.setScalar(7); o.renderOrder = -10; o.frustumCulled = false; return o;
 }
+/** A town at night: a glow along the roofs, thin cloud lit from below, a moon and not many stars. */
+export function nightSky(moon: THREE.Vector3) {
+  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
+  m.colorNode = Fn(() => {
+    const d: N = normalize(positionLocal), h: N = clamp(d.y, 0, 1), s: N = max(dot(d, vec3(-moon.x, -moon.y, -moon.z)), 0); let c: N = mix(vec3(0.05, 0.052, 0.07), vec3(0.008, 0.013, 0.03), smoothstep(0, 0.5, h)); c = c.add(vec3(0.09, 0.055, 0.03).mul(smoothstep(0.22, 0, h)));
+    const p: N = vec2(d.x, d.z).div(h.add(0.2)); const cl: N = (mx_fractal_noise_float as N)(vec3(p.x.mul(1.2).add(time.mul(0.004)), p.y.mul(2.2), 3.1), 4, 2.1, 0.5).mul(0.5).add(0.5), k: N = smoothstep(0.46, 0.8, cl);
+    const st: N = smoothstep(0.86, 0.96, (mx_noise_float as N)(d.mul(95))).mul(smoothstep(0.12, 0.5, h)).mul(k.oneMinus()); c = c.add(vec3(0.7, 0.8, 1).mul(st).mul(0.5)); c = mix(c, vec3(0.045, 0.045, 0.058).add(vec3(0.22, 0.26, 0.34).mul(s.pow(12))), k.mul(0.7));
+    return c.add(vec3(0.16, 0.2, 0.28).mul(s.pow(90).mul(0.6))).add(vec3(1.0, 1.05, 1.12).mul(smoothstep(0.99955, 0.99975, s)).mul(2.6));
+  })();
+  const o = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), m); o.scale.setScalar(6); o.renderOrder = -10; o.frustumCulled = false; return o;
+}
 /** Harbour water: two crossing swells and a fine chop, mostly there to carry the light. */
 export function sea(sun: THREE.Vector3) {
   const m: N = new THREE.MeshStandardNodeMaterial({ roughness: 0.16, metalness: 0 }); const w: N = positionWorld.xz;

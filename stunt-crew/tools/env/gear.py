@@ -5,7 +5,8 @@ import numpy as np, glb, car
 from kit import Kit, rotx, roty, rotz, smooth, norm
 from warehouse import tripod, camera_rig, fresnel, tyre, sandbag
 G = dict(num=(0,0,512,512), tern=(512,0,512,160), halv=(512,160,512,160), nord=(512,320,512,160), volt=(512,480,160,160), seven=(0,512,300,300), slate=(300,640,512,384), rec=(812,640,212,212), pier=(0,812,300,120),
-  thisup=(0,1040,300,300), ship0=(320,1040,600,400), ship1=(940,1040,600,400), ship2=(320,1460,600,400), northgate=(940,1460,900,220), polarity=(940,1700,440,150))
+  thisup=(0,1040,300,300), ship0=(320,1040,600,400), ship1=(940,1040,600,400), ship2=(320,1460,600,400), northgate=(940,1460,900,220), polarity=(940,1700,440,150),
+  alder=(1040,0,640,130), palace=(1040,140,900,210), now=(1040,360,960,300), laundry=(1040,670,620,140), diner=(1040,820,620,150))
 A = 2048                                                         # atlas size in pixels
 GR = {n: ((x+1)/A, 1-(y+h-1)/A, (x+w-1)/A, 1-(y+1)/A, h/w) for n,(x,y,w,h) in G.items()}
 def label(k, name, c, w, u=(1,0,0), v=(0,0,1), off=.003):

@@ -20,6 +20,8 @@ export abstract class Work extends Production {
   begin(take: number) { const g = this.grades; super.begin(take); this.grades = g; this.rolled = false; }
   protected settleUp(ok: boolean, why: string) { this.performance = this.grades.length ? this.grades.reduce((a, g) => a + g.v, 0) / this.grades.length : 0.5; this.framing = this.performance; this.end(ok, why); }
   /** Knocks, buttons and signals: one deliberate press. */
+  /** seconds before the job goes ahead without you; 0 means take your time */ limit = 0; left = 0;
+  protected race(sec: number, soon: () => void, late: () => void) { this.limit = this.left = Math.round(sec); let warned = false; this.h.every((dt) => { if (this.sent || !this.limit) return; this.left -= dt; const s = Math.max(0, Math.ceil(this.left)); this.clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!warned && this.left < 60) { warned = true; soon(); } if (this.left <= 0) { this.left = 0; late(); } }); }
   protected button(id: string, label: string, prompt: string, at: P3, dir: P3, on: () => boolean, f: () => void, r = 0.14) { this.H.cells.on('b:' + id, () => f()); const o = this.H.point({ id, label, prompt, tool: null, mode: 'hold', at: (v) => v.set(...at), dir: (v) => v.set(...dir), r, on: () => on() && !this.H.cells.num('b:' + id), work: (_h, _t, dt) => { const v = o.v + dt * 3.2; if (v >= 1) this.H.cells.set('b:' + id, 1); return v; }, rest: () => { if (o.v < 1) o.v = 0; } }); return o; }
 }
 

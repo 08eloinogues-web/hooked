@@ -35,7 +35,7 @@ export interface Station {
 export class Stage {
   stations: Station[] = []; at: Station | null = null; near: Station | null = null; tasks: Task[] = []; solids: RAPIER.RigidBody[] = []; movers: THREE.Object3D[] = []; markers: Marker[] = []; cables: { c: Cable; a: () => THREE.Vector3; b: () => THREE.Vector3 }[] = []; vessels: Carry[] = []; slots: Slot[] = []; private tick: ((dt: number) => void)[] = []; meterNow: Meter | null = null; hintsNow: Hint[] = []; spilled = 0; private timers: { t: number; f: () => void }[] = [];
   constructor(public ph: Physics, public props: Props, public player: PlayerController, public studio: Studio, public audio: Audio, public cam: PlayerCamera, public fx: Fx, public cast: Record<Who, Actor>, public rushes: Rushes, public say: (who: Who, text: string, o?: { g?: Gesture; at?: P3 | null; now?: boolean }) => void, public capture: (on: boolean) => void) { this.hands = new Hands(this); }
-  hands: Hands;
+  hands: Hands; /** the location everyone is standing in */ place: Studio | null = null;
   get p() { return this.player.s; }
   has(i: ItemId) { return owns(i); }
   dist(x: number, z: number) { return Math.hypot(this.p.x - x, this.p.z - z); }
@@ -59,11 +59,14 @@ export class Stage {
   // ------------------------------------------------------------------ working
   leave() { if (!this.at) return; const s = this.at; this.at = null; s.end?.(); this.player.dock = null; this.player.docked = false; this.player.s.handL = this.player.s.handR = null; this.player.s.bend = 0; this.capture(false); }
   /** Before the player's own step: hands-on work gets the first say on every button. */
+  /** Step up to a machine from first person, and back into it afterwards. */
+  use(st: Station) { this.leave(); this.hands.leave(true); this.back = true; this.at = st; this.player.dock = { x: st.x, z: st.z, yaw: st.yaw }; this.player.docked = false; st.begin?.(); this.capture(true); this.audio.cloth(1); }
+  private back = false;
   before(c: Command, work: boolean) {
     const p = this.player, s = p.s; this.near = null; let hints: Hint[] = []; this.meterNow = null; for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; if ((t.t -= DT) <= 0) { this.timers.splice(i, 1); t.f(); } }
     if (!work) { this.leave(); this.hands.leave(true); this.hintsNow = []; return c; }
     if (this.at) {
-      const st = this.at; if (c.interact || !st.enabled()) { this.leave(); return { ...c, interact: false }; }
+      const st = this.at; if (c.interact || !st.enabled()) { this.leave(); if (this.back) { this.back = false; this.hands.enter(); } return { ...c, interact: false }; }
       if (p.docked) { if (st.step(c, this)) { this.leave(); } else { hints = st.hints(); this.meterNow = st.meter?.() ?? null; } } this.hintsNow = hints; return { ...c, x: 0, z: 0, interact: false, action: false, jump: false };
     }
     const fp = this.hands.before(c); c = fp.c; if (this.hands.on) { this.hintsNow = fp.hints; return c; }

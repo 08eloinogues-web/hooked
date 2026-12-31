@@ -32,7 +32,7 @@ const _m = new THREE.Matrix4(), _a = V(), _b = V(), _c = V(), _d = V(), _h = V()
 /** Working in first person. Look at a thing and take it; what is held is a real body that is pulled towards where you look,
  *  so it bumps, catches on edges and has to be turned to fit. */
 export class Hands {
-  on = false; cells = new Cells(); held: Prop | null = null; focus: Focus = null; crouch = 0; points: Point[] = []; handles: Handle[] = []; sockets: Socket[] = []; stickers: Sticker[] = []; names = new Map<string, Prop>(); near = false;
+  on = false; cells = new Cells(); held: Prop | null = null; focus: Focus = null; crouch = 0; points: Point[] = []; handles: Handle[] = []; sockets: Socket[] = []; stickers: Sticker[] = []; names = new Map<string, Prop>(); near = false; /** tools come to the hand */ belt = false;
   /** where this job is done by hand; walking in offers first person */
   zones: { x: number; z: number; r: number; text: string }[] = []; busy: Focus = null; eye = V(); dir = V(); drop = 0; hit: { p: V3; n: V3; o: Prop | null } | null = null; reachK = 1; onTake: (o: Prop) => void = () => {}; onLet: (o: Prop) => void = () => {}; onBump: ((o: Prop, v: number) => void) | null = null;
   private yaw0 = 0; private spin = Q(); private user = 0; private want = V(); private wantQ = Q(); private stuckT = 0; private tremor = 0; private popId = 0; private ghosts = new Map<Socket, THREE.Object3D>(); private ghostMat: THREE.Material; private follow: { g: THREE.Object3D; o: Prop; p: V3; q: Q4 }[] = []; private work = 0; private lastGood = ''; private t = 0; private tick = 0; private swing = 0; private kneel = 0; private kneelAt = V(); private away = 0;
@@ -74,7 +74,7 @@ export class Hands {
   // ------------------------------------------------------------------ one tick, before the body moves
   before(c: Command): { c: Command; hints: Hint[] } {
     const h = this.h, p = h.player, hints: Hint[] = []; this.tick++; const zone = this.zones.find((z) => h.dist(z.x, z.z) < z.r); this.near = !!zone;
-    if (!this.on) { if (c.view && p.s.mode === 'ground') { this.enter(); return { c: { ...c, x: 0, z: 0, interact: false, action: false }, hints }; } if (zone && p.s.mode === 'ground') { hints.push({ key: 'view', text: zone.text }); if (c.interact && !p.held && !p.target) { this.enter(); c = { ...c, interact: false }; } } this.tidy(); return { c, hints }; }
+    if (!this.on) { if (c.view && p.s.mode === 'ground') { this.enter(); return { c: { ...c, x: 0, z: 0, interact: false, action: false }, hints }; } if (zone && p.s.mode === 'ground') { hints.push({ key: 'view', text: zone.text }); if (c.interact && !p.held && !p.target && !h.stations.some((q) => q.enabled() && h.dist(q.x, q.z) < (q.reach ?? 1))) { this.enter(); c = { ...c, interact: false }; } } this.tidy(); return { c, hints }; }
     if (p.s.mode !== 'ground' || (zone ? (this.away = 0) : (this.away += this.zones.length && !this.held ? STEP : 0)) > 3 || c.view) { this.leave(); return { c: { ...c, interact: false, action: false }, hints }; }
     this.aimFrom(c); p.face = wrap(this.cam.yaw + Math.PI); if (this.busy) this.working(c); else this.pick(); this.press(c); if (this.held) this.pull(); this.tidy(); this.arms(); this.show(hints);
     const heavy = this.held ? clamp(1.2 - this.held.body.mass() / 40, 0.45, 1) : 1, k = this.busy ? 0 : heavy; return { c: { ...c, x: c.x * k, z: c.z * k, sprint: false, walk: false, jump: false, interact: false, action: false, spin: 0 }, hints };
@@ -89,7 +89,7 @@ export class Hands {
   private off(p: V3, max = REACH) { _a.subVectors(p, this.eye); const d = _a.dot(this.dir); return d < 0.12 || d > max ? Infinity : Math.sqrt(Math.max(0, _a.lengthSq() - d * d)) + d * 0.015; }
   private pick() {
     const reach = this.ray(), blocked = (p: V3, slack: number) => p.distanceTo(this.eye) > reach + slack; const kind = this.held?.kind ?? null, tool = kind && KINDS[kind].tool; let best = 1, f: Focus = null; const offer = (score: number, x: Focus) => { if (score < best) { best = score; f = x; } };
-    if (!kind || tool) for (const o of this.points) { if (o.tool !== null && o.tool !== kind) continue; if (!o.on()) continue; o.at(_c); let p: V3 = _c; if (o.to) p = this.along(o, _c); const e = this.off(p); if (e < o.r * 1.6 + 0.02 && !blocked(p, 0.3)) offer(e / (o.r * 1.6 + 0.02) - (tool ? 0.6 : 0), { t: 'point', o }); }
+    if (!kind || tool) for (const o of this.points) { if (o.tool !== null && o.tool !== kind && !(this.belt && this.spare(o.tool))) continue; if (!o.on()) continue; o.at(_c); let p: V3 = _c; if (o.to) p = this.along(o, _c); const e = this.off(p); if (e < o.r * 1.6 + 0.02 && !blocked(p, 0.3)) offer(e / (o.r * 1.6 + 0.02) - (tool ? 0.6 : 0), { t: 'point', o }); }
     if (!kind || tool) for (const o of this.handles) { if (!o.on()) continue; const p = o.at(o.v, _c), e = this.off(p, REACH + 0.25); if (e < o.r && !blocked(p, 0.35)) offer(e / o.r - 0.1, { t: 'handle', o }); }
     if (kind && !tool) { for (const o of this.sockets) { if (o.by || !o.takes.includes(kind) || !o.on()) continue; const p = o.at(_c), e = this.off(p, REACH + 0.3); if (e < o.r) offer(e / o.r, { t: 'socket', o }); } const t = this.stickers.find((q) => q.kinds.includes(kind)); if (!f && t && this.hit?.o && t.onto(this.hit.o)) f = { t: 'stick', o: this.hit.o }; }
     if (!kind) for (const o of this.h.props.list) { const k = KINDS[o.kind]; if (!k.hand && !k.carry) continue; if (Math.abs(o.pos.x - this.eye.x) > 3 || Math.abs(o.pos.z - this.eye.z) > 3) continue; const s = this.sockets.find((q) => q.by === o); if (s?.locked?.()) continue; if (this.hit?.o === o) { offer(0.42, { t: 'prop', o }); continue; } const bin = this.hit?.o, into = !!bin && this.dir.y < -0.3 && KINDS[bin.kind].shape === 'bin' && inside(bin, o.pos) && this.hit!.p.y > bin.pos.y - halfOf(bin, _h).y * 0.3; const big = halfOf(o, _h), r = Math.min(big.x, big.y, big.z) + 0.035, e = this.off(o.pos, REACH + 0.1); if (KINDS[o.kind].shape !== 'bin' && e < r + 0.05 && (into || !blocked(o.pos, r + 0.12))) offer((into ? 0.05 : 0.45) + (e / (r + 0.05)) * (into ? 0.35 : 0.5), { t: 'prop', o }); }
@@ -99,6 +99,7 @@ export class Hands {
 
   private press(c: Command) {
     const f = this.focus, click = c.action, e = c.interact; if (this.busy) return;
+    if (click && f?.t === 'point' && f.o.tool && f.o.tool !== this.held?.kind) { this.draw(f.o.tool); this.begin(f); return; }
     if (this.held) {
       if (c.quarter) { this.user = Math.round(this.user / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 2; this.h.audio.cloth(0.6); } if (c.tip) { const r = _x.set(Math.cos(this.cam.yaw), 0, -Math.sin(this.cam.yaw)); const local = _q.setFromAxisAngle(UP, this.cam.yaw - this.yaw0 + this.user).invert(); const ax = r.applyQuaternion(local); ax.set(Math.abs(ax.x) >= Math.abs(ax.z) ? Math.sign(ax.x) : 0, 0, Math.abs(ax.x) >= Math.abs(ax.z) ? 0 : Math.sign(ax.z)); this.spin.premultiply(_r.setFromAxisAngle(ax, Math.PI / 2)).normalize(); this.h.audio.cloth(0.6); } this.user += c.wheel * 0.13;
       const tool = KINDS[this.held.kind].tool; if (f?.t === 'socket' && (click || e)) { const o = this.held; this.letGo(); this.seat(f.o, o, false); return; } if (f?.t === 'stick' && (click || e)) { this.stick(f.o); return; }
@@ -106,6 +107,11 @@ export class Hands {
     }
     if (!(click || e) || !f) return; if (f.t === 'prop') this.take(f.o); else if (f.t === 'point' || f.t === 'handle') this.begin(f);
   }
+
+  /** The nearest one nobody else is using. */
+  private spare(tool: string) { let b: Prop | null = null, d = 1e9; for (const o of this.h.props.list) if (o.kind === tool && o.alive && !this.follow.some((q) => q.o === o)) { const l = o.pos.distanceToSquared(this.eye); if (l < d) { d = l; b = o; } } return b; }
+  /** Off the belt and into the hand; what was in the hand goes where the tool was. */
+  private draw(tool: string) { const o = this.spare(tool); if (!o) return; const was = this.letGo(), p = o.pos.clone(), q = o.quat.clone(); if (was) { was.body.setTranslation(p, true); was.body.setRotation(q, true); was.body.setLinvel({ x: 0, y: 0, z: 0 }, true); was.pos.copy(p); was.prev.copy(p); } const r = _x.copy(this.eye).addScaledVector(this.dir, 0.35).addScaledVector(UP, -0.35); o.body.setTranslation(r, true); o.pos.copy(r); o.prev.copy(r); this.take(o); }
 
   // ------------------------------------------------------------------ holding
   take(o: Prop, near = true) {
@@ -156,12 +162,13 @@ export class Hands {
   free(s: Socket, remote: boolean) { const o = s.by; if (!o) return; s.by = null; o.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true); if (!remote) this.cells.set('s:' + s.id, ''); s.freed?.(o, remote); }
 
   // ------------------------------------------------------------------ working on something
-  private begin(f: Exclude<Focus, null>) { this.busy = this.focus = f; this.work = 0; if (f.t === 'handle') { f.o.grab?.(); this.h.audio.cloth(0.7); } else if (f.t === 'point' && f.o.mode === 'turn') this.h.capture(true); }
+  /** an arc seen edge on looks the same coming and going: when in doubt, carry on to the other end */ private way = 1;
+  private begin(f: Exclude<Focus, null>) { this.busy = this.focus = f; this.work = 0; if (f.t === 'handle') { this.way = f.o.v < 0.5 ? 1 : -1; f.o.grab?.(); this.h.audio.cloth(0.7); } else if (f.t === 'point' && f.o.mode === 'turn') this.h.capture(true); }
   private endWork() { const f = this.busy; if (!f) return; this.busy = null; this.tremor = 0; this.h.capture(false); this.h.audio.loop('drill', 0); if (f.t === 'point') f.o.rest?.(this); else if (f.t === 'handle') f.o.let?.(f.o.v); }
   private working(c: Command) {
     const f = this.busy!; if (!c.hold || ((f.t === 'point' || f.t === 'handle') && !f.o.on())) { this.endWork(); this.pick(); return; } this.ray();
     if (f.t === 'handle') { // follow the eyes: the value whose grip lies closest to the line of sight
-      const o = f.o; let best = 1e9, bv = o.v; for (let i = -24; i <= 24; i++) { const v = clamp(o.v + i * 0.012, 0, 1); o.at(v, _c); _a.subVectors(_c, this.eye); const d = Math.max(0.1, _a.dot(this.dir)), e = Math.sqrt(Math.max(0, _a.lengthSq() - d * d)) / d + Math.abs(i) * 1e-5; if (e < best) { best = e; bv = v; } } const sp = (o.speed ?? 2.4) * STEP; let v = o.v + clamp(bv - o.v, -sp, sp); if (o.gate) { const g = o.gate(v); v = g > v && v < o.v ? v : g; } this.setHandle(o, v);
+      const o = f.o; let best = 1e9, bv = o.v; for (let i = -24; i <= 24; i++) { const v = clamp(o.v + i * 0.012, 0, 1); o.at(v, _c); _a.subVectors(_c, this.eye); const d = Math.max(0.1, _a.dot(this.dir)), e = Math.sqrt(Math.max(0, _a.lengthSq() - d * d)) / d + Math.abs(i) * 1e-5 + (i * this.way < 0 ? Math.abs(i) * 0.0015 : 0); if (e < best) { best = e; bv = v; } } const sp = (o.speed ?? 2.4) * STEP; let v = o.v + clamp(bv - o.v, -sp, sp); if (o.gate) { const g = o.gate(v); v = g > v && v < o.v ? v : g; } this.setHandle(o, v);
     } else if (f.t === 'point') { const o = f.o; const t = clamp(c.turn, -0.5, 0.5); if (o.mode === 'turn') this.work += t; const old = o.v; this.setPoint(o, clamp(o.work(this, t, STEP), 0, 1)); if (o.mode === 'hold') { this.tremor = 1; void old; } }
   }
 

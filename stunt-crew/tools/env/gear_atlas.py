@@ -23,4 +23,7 @@ for i,(to,sub,no) in enumerate((('PIER 9','GATE 3, TERNWAY YARD','0917'),('STAGE
     while q < x+w-190: b = int(r.randint(2,9)); d.rectangle((q,y+300,q+b,y+h-20),fill=INK); q += b+int(r.randint(3,9))
     d.text((x+w-22,y+345),no,font=F(58),fill=ACC,anchor='rm')
 text('northgate','NORTHGATE',PAPER,190); x,y,w,h = G['polarity']; d.text((x+70,y+h/2),'\u2212',font=F(120),fill=PAPER,anchor='mm'); d.text((x+w-70,y+h/2),'+',font=F(120),fill=ACC,anchor='mm')
+x,y,w,h = G['alder']; d.rounded_rectangle((x,y,x+w,y+h),18,fill=(24,58,52,255)); d.rounded_rectangle((x+8,y+8,x+w-8,y+h-8),12,outline=PAPER,width=4); text('alder','ALDER STREET',PAPER,70,40)
+text('palace','PALACE',ACC,230); x,y,w,h = G['now']; d.text((x+w/2,y+78),'NOW SHOWING',font=F(64),fill=INK,anchor='mm'); d.text((x+w/2,y+190),'DEREK FALLS AGAIN',font=fit('DEREK FALLS AGAIN',w-40,110),fill=ACC,anchor='mm')
+text('laundry','LAUNDRY',PAPER,130); text('diner','ALL NIGHT DINER',(236,190,96,255),110)
 a = np.asarray(A).copy(); a[...,:3][a[...,3] < 8] = 90; Image.fromarray(a).save(sys.argv[1], quality=88, exact=True)
