@@ -25,14 +25,20 @@ if mode == 'junta':
                     uv = T[t[0]]*u+T[t[1]]*v+T[t[2]]*w; yy = int((1-uv[1])*H); xx = int(uv[0]*H)
                     for q in LM: grid[q][j,i] = LM[q][max(yy-2,0):yy+3,max(xx-2,0):xx+3].mean()
     for q in LM: G = np.where(np.isnan(grid[q]),.3,grid[q]); meta['luz_'+q] = [round(float(x),2) for x in G.ravel()]
+    # las hojas: una carta por cada cuatro vértices, con su trozo de lámina
+    import ciudad as W, kit; r = W.RR['fronda']; q = len(g['vc__fronda|TEXCOORD_0'])//4; g = {k_: g[k_] for k_ in g.files}; g['vc__fronda|TEXCOORD_0'] = np.tile(np.array([(r[0],r[1]),(r[2],r[1]),(r[2],r[3]),(r[0],r[3])]),(q,1))
+    W.build(); t = kit.Kit(); t.seg = 2.4; W.traseras(t); extra = {}; wall = {q_: float(np.median(LM[q_][LM[q_] > .02])) for q_ in LM}; print('luz de pared', wall)
+    for (gr, m), b in t.bufs.items(): P = np.concatenate(b.v); c0 = np.array([np.sqrt(min(1,wall[q_]*x/1.8)) for q_, x in (('cielo',.95),('faroles',.6))]); c = np.tile(np.r_[c0,0,1],(len(P),1)); c[:,0] *= np.clip(.62+P[:,2]*.045,.6,1); extra[f'{gr}__{m}'] = (dict(POSITION=P,NORMAL=np.concatenate(b.n),TEXCOORD_0=np.concatenate(b.uv),COLOR_0=c),glb.tris(b.f))
     M = []
     for n in names:
-        at = {a: g[f'{n}|{a}'] for a in ('POSITION','NORMAL','TEXCOORD_0','TEXCOORD_1') if f'{n}|{a}' in g.files}; F = g[f'{n}|F']; grp = n.split('__')[0]
+        at = {a: g[f'{n}|{a}'] for a in ('POSITION','NORMAL','TEXCOORD_0','TEXCOORD_1') if f'{n}|{a}' in g}; F = g[f'{n}|F']; grp = n.split('__')[0]
         if grp in ('vc','dt') and n in V['cielo'].files: at['COLOR_0'] = np.stack([np.sqrt(np.clip(V[q][n].mean(-1)/1.8,0,1)) for q in ('cielo','faroles')]+[np.zeros(len(at['POSITION'])),np.ones(len(at['POSITION']))],1)
+        if n in extra: X, XF = extra.pop(n); lo = len(at['POSITION']); at = {a: np.concatenate([at[a],X[a]]) for a in at if a in X}; F = np.concatenate([np.asarray(F).reshape(-1,3),np.asarray(XF).reshape(-1,3)+lo])
         c = at['POSITION'][F].mean(1); far = np.abs(c-[-2,0,0])[:,:2].max(1) > 125; cell = (np.floor((c[:,0]+112)/CELL)*100+np.floor((c[:,1]+92)/CELL)).astype(int); cell[far] = 9999
         for q in np.unique(cell):
             f = F[cell == q]; u, inv = np.unique(f, return_inverse=True); M.append((f'{n}__{q}', n, {a: v[u] for a, v in at.items()}, inv.reshape(-1,3)))
-    glb.write(out+'/raw.glb', M); print('mallas', len(M)); subprocess.check_call([GP,'-i',out+'/raw.glb','-o',OUT+'/pueblo.glb','-cc','-kv','-km','-kn','-vtf','-vp','16','-vn','8','-vc','8']); json.dump(meta, open(OUT+'/world.json','w'), separators=(',',':'))
+    print('sueltos', [(k_,len(v[1])) for k_, v in extra.items()]); [M.append((f'{k_}__0',k_,*v)) for k_, v in extra.items()]
+    glb.write(out+'/raw.glb', M); print('mallas', len(M)); subprocess.check_call([GP,'-i',out+'/raw.glb','-o',OUT+'/pueblo.glb','-cc','-kv','-km','-kn','-vtf','-vpf','-vn','8','-vc','8']); json.dump(meta, open(OUT+'/world.json','w'), separators=(',',':'))
     for f in os.listdir(OUT): print(f, os.path.getsize(OUT+'/'+f)//1024, 'KB')
     sys.exit()
 import bpy, ciudad as W, scene as S, kit, glb, mathutils

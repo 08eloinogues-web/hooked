@@ -261,6 +261,31 @@ def toldo(k, x, y, w, rz, a='fabric_accent'):
     with k.at(x,y,0,rz):
         for s in range(int(w/.26)): pbox(k,a if s%2 else 'fabric_white',(-w/2+.13+s*.26,-.6,2.86),(.26,1.3,.014),R0=rotx(.3)); pbox(k,a if s%2 else 'fabric_white',(-w/2+.13+s*.26,-1.22,2.56),(.26,.012,.2))
 
+# ------------------------------------------------------------------ traseras
+FILAS = []                                                         # cada casa levantada: transformación, ancho, alto, fondo, plantas
+def traseras(k):
+    """Lo que se ve de las casas por detrás: ventanas de cocina, tendederos, bajantes. Se añade al montar, después de hornear."""
+    k.grp = 'dt'
+    for R, T, w, h, d, f, m in FILAS:
+        r = random.Random(int(abs(T[0])*7+abs(T[1])*13+w*31)); k.push(tuple(T),R=R); n = max(1,int(w/2.7)); gap = w/n; fh = (h-PB-.35)/max(1,f)
+        with k.at(w,d,0,PI):
+            for j in range(f+1):
+                for i in range(n):
+                    if r.random() < (.35 if j == 0 else .12): continue
+                    ww = r.choice((.75,.9,1.05)); hh = r.choice((1.0,1.15,1.3)); x = gap*(i+.5)+r.uniform(-.2,.2); z = (1.35 if j == 0 else PB+fh*(j-1)+.95); 
+                    if z+hh > h-.25: continue
+                    glass(k,'ventana',(x-ww/2,-.012,z),(ww,0,0),(0,0,hh)); fr = r.choice(('cal_blanco','wood_dark','steel_alu')); k.grp = 'dt'
+                    [pbox(k,fr,(x+s*ww/2,-.025,z+hh/2),(.06,.05,hh+.06),faces='xXy') for s in (-1,0,1)]; [pbox(k,fr,(x,-.025,z+q),(ww,.05,.06),faces='yzZ') for q in (0,hh)]; pbox(k,'concrete',(x,-.07,z-.06),(ww+.2,.16,.07),faces='xXyzZ')
+                    q = r.random()
+                    if q < .4: pbox(k,'persiana',(x,-.035,z+hh*(1-.5*r.uniform(.3,1))),(ww-.06,.03,hh*r.uniform(.3,.9)),faces='y')
+                    if j and q > .72:                               # la colada
+                        [pbox(k,'steel_galv',(x+s*.75,-.35,z-.12),(.03,.62,.03)) for s in (-1,1)]; [pbox(k,'steel_galv',(x,-.18-.2*u,z-.10),(1.5,.008,.008),faces='yzZ') for u in range(3)]
+                        o = -.68
+                        while o < .55: L = r.uniform(.22,.42); pbox(k,r.choice(('fabric_white','fabric_accent','canvas_dummy','jersey','fabric_navy','paint_navy')),(x+o+L/2,-.18-.2*r.randrange(3),z-.12-(a_:=r.uniform(.3,.62))/2),(L-.03,.012,a_),faces='yYxX'); o += L+.04
+                    elif j and q > .64: pbox(k,'paint_white',(x+ww/2+.55,-.17,z+.2),(.75,.3,.55)); pbox(k,'steel_black',(x+ww/2+.45,-.325,z+.2),(.42,.01,.42),faces='y')
+            pbox(k,'puerta_verde' if r.random() < .5 else 'zocalo',(.16,-.06,h/2),(.09,.09,h),faces='xXy'); pbox(k,'zocalo',(w/2,-.03,.45),(w,.06,.9),faces='yZ')
+        k.pop()
+
 # ------------------------------------------------------------------ manzanas
 def hilera(k, x, y, rz, casas, d=9.0):
     """Casas pegadas una a otra. Cada una: ancho, alto, revoco, plantas, clase, opciones."""
@@ -269,7 +294,7 @@ def hilera(k, x, y, rz, casas, d=9.0):
         for i, c in enumerate(casas):
             w, h, m, f, t = c[:5]; q = c[5] if len(c) > 5 else {}
             if t == 'hueco': o += w; continue
-            with k.at(o,0,0): fachada(k,w,h,m,f,t,seed=int(abs(x)*3+abs(y)*7+i*17+rz*5),**{'d':d,**q})
+            with k.at(o,0,0): FILAS.append((k.R.copy(),k.T.copy(),w,h,q.get('d',d),f,m)); fachada(k,w,h,m,f,t,seed=int(abs(x)*3+abs(y)*7+i*17+rz*5),**{'d':d,**q})
             o += w
         return o
 def relleno(L, seed, sign=()):

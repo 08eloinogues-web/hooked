@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, normalView, normalWorld, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, positionLocal, positionView, pmremTexture, reflectVector, roughness, smoothstep,
+  Fn, frontFacing, select, normalView, normalWorld, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, positionLocal, positionView, pmremTexture, reflectVector, roughness, smoothstep,
   texture, uniformArray, uv, vec2, vec3, min, normalize, time, uniform, sin, fract, step, mx_noise_float,
 } from 'three/tsl';
 
@@ -67,6 +67,8 @@ const S: Record<string, Surface> = {
   // gear and vehicles
   terracotta: { set: 'plaster', tint: [0.42, 0.155, 0.075], m: 0.4, r: [0.75, 0.98] },
   soil: { set: 'plaster', tint: [0.03, 0.02, 0.013], m: 0.12, r: [0.9, 1], n: 3 },
+  polimero: { set: 'plaster', tint: [0.022, 0.022, 0.024], m: 0.05, r: [0.5, 0.66], n: 0.7 }, polimero_r: { set: 'plaster', tint: [0.016, 0.016, 0.018], m: 0.03, r: [0.75, 0.9], n: 1.2 }, pavonado: { set: 'brushed', tint: [0.075, 0.078, 0.085], m: 0.16, r: [0.26, 0.44], metal: 0.9 }, hueco: { set: 'plaster', tint: [0.008, 0.008, 0.008], m: 0.2, r: [0.9, 1] },
+  barro: { set: 'plaster', tint: [0.2, 0.13, 0.085], m: 0.3, r: [0.8, 1], n: 1.6, k: 1.6 }, piedra_s: { set: 'plaster', tint: [0.2, 0.175, 0.14], m: 0.06, r: [0.8, 1], n: 1.5, k: 1.8 }, cascara: { set: 'grain', tint: [0.42, 0.2, 0.085], m: 0.05, r: [0.35, 0.6], n: 1.4, k: 1.8 }, tallo_s: { set: 'plaster', tint: [0.4, 0.33, 0.2], m: 0.1, r: [0.8, 1] }, tallo_v: { set: 'plaster', tint: [0.075, 0.115, 0.035], m: 0.05, r: [0.5, 0.75], n: 0.8, k: 1.5 },
   canvas_dummy: { set: 'linen', tint: [0.5, 0.39, 0.25], m: 0.22, r: [0.85, 1], n: 1.4 },
   car_trim: { set: 'plaster', tint: [0.018, 0.018, 0.02], m: 0.4, r: [0.42, 0.62], n: 0.4 },
   car_matte: { set: 'plaster', tint: [0.026, 0.027, 0.029], m: 0.8, r: [0.5, 0.62], n: 0.2 },
@@ -105,7 +107,7 @@ const S: Record<string, Surface> = {
   // Villagrís
   cal_ocre: { set: 'plaster', tint: [0.6, 0.41, 0.19], m: 2.4, r: [0.8, 1], n: 1.5, k: 1.5 }, cal_teja: { set: 'plaster', tint: [0.5, 0.215, 0.12], m: 2.4, r: [0.8, 1], n: 1.5, k: 1.5 }, cal_blanco: { set: 'plaster', tint: [0.72, 0.69, 0.62], m: 2.2, r: [0.8, 1], n: 1.3, k: 1.2 }, cal_rosa: { set: 'plaster', tint: [0.62, 0.37, 0.29], m: 2.4, r: [0.8, 1], n: 1.5, k: 1.5 }, cal_gris: { set: 'plaster', tint: [0.4, 0.41, 0.41], m: 2.4, r: [0.8, 1], n: 1.4, k: 1.5 }, cal_verde: { set: 'plaster', tint: [0.32, 0.41, 0.31], m: 2.4, r: [0.8, 1], n: 1.5, k: 1.5 },
   zocalo: { set: 'concrete', tint: [0.27, 0.26, 0.24], m: 1.8, r: [0.7, 0.95], k: 1.6 }, piedra: { set: 'concrete', tint: [0.46, 0.41, 0.33], m: 2.2, r: [0.6, 0.9], k: 1.5 }, bordillo: { set: 'concrete', tint: [0.36, 0.35, 0.33], m: 1.2, r: [0.7, 0.95], k: 1.4 }, cemento: { set: 'concrete', tint: [0.25, 0.245, 0.235], m: 3.2, r: [0.35, 0.8], k: 1.6 },
-  teja: { set: 'plaster', tint: [0.46, 0.185, 0.095], m: 0.7, r: [0.75, 1], n: 1.8, k: 2.2, side: THREE.DoubleSide }, corteza: { set: 'grain', tint: [0.17, 0.12, 0.085], m: 0.5, r: [0.85, 1], n: 2.4, k: 2 }, persiana: { set: 'paint', tint: [0.42, 0.4, 0.36], m: 0.8, r: [0.5, 0.8], k: 1.4 }, contra: { set: 'paint', tint: [0.07, 0.15, 0.12], m: 0.8, r: [0.45, 0.75], k: 1.8 },
+  teja: { set: 'plaster', tint: [0.46, 0.185, 0.095], m: 0.7, r: [0.75, 1], n: 1.8, k: 2.2, side: THREE.DoubleSide }, corteza: { set: 'grain', tint: [0.3, 0.235, 0.175], m: 0.5, r: [0.85, 1], n: 2.4, k: 2 }, persiana: { set: 'paint', tint: [0.42, 0.4, 0.36], m: 0.8, r: [0.5, 0.8], k: 1.4 }, contra: { set: 'paint', tint: [0.07, 0.15, 0.12], m: 0.8, r: [0.45, 0.75], k: 1.8 },
   puerta_verde: { set: 'paint', tint: [0.032, 0.12, 0.078], m: 0.8, r: [0.3, 0.6], k: 1.6 }, puerta_azul: { set: 'paint', tint: [0.04, 0.12, 0.25], m: 0.8, r: [0.3, 0.6], k: 1.6 }, puerta_roja: { set: 'paint', tint: [0.36, 0.04, 0.025], m: 0.8, r: [0.3, 0.6], k: 1.6 }, letrero: { set: 'paint', tint: [0.03, 0.034, 0.034], m: 0.8, r: [0.35, 0.6], k: 1.2 },
   copper: { set: 'brushed', tint: [0.78, 0.36, 0.18], m: 0.4, r: [0.14, 0.34], metal: 1 },
 };
@@ -188,7 +190,9 @@ export class MaterialLibrary {
     if (n === 'bottle') return new THREE.MeshPhysicalNodeMaterial({ color: 0xbfd8dc, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
     if (n === 'crystal' || n === 'crystal_raw') { const m: N = new THREE.MeshPhysicalNodeMaterial({ roughness: n === 'crystal' ? 0.05 : 0.6, metalness: 0.1, clearcoat: n === 'crystal' ? 1 : 0, flatShading: true }); m.colorNode = n === 'crystal' ? vec3(0.16, 0.1, 0.42) : vec3(0.07, 0.06, 0.12); m.emissiveNode = vec3(0.34, 0.2, 1).mul(n === 'crystal' ? 0.85 : 0.1).mul(sin(time.mul(0.9).add((positionWorld as N).y.mul(40))).mul(0.3).add(0.8)); return m; }
     if (n === 'leaf') {
-      const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.55 }); const q: N = uv(); const rib: N = smoothstep(0.0, 0.07, abs(q.x.sub(0.5))); m.colorNode = mix(vec3(0.12, 0.2, 0.045), vec3(0.03, 0.095, 0.022), rib).mul(mix(0.7, 1.25, q.y)); m.emissiveNode = vec3(0.012, 0.03, 0.005).mul(q.y); return m;
+// nervio central, venas que salen en espina, piel más clara a contraluz y envés violáceo: una planta que no existe
+      const m: N = new THREE.MeshPhysicalNodeMaterial({ side: THREE.DoubleSide, roughness: 0.46, sheen: 0.25, sheenRoughness: 0.5 }), q: N = uv(), x: N = abs(q.x.sub(0.5)).mul(2), rib: N = smoothstep(0.0, 0.05, x), vein: N = abs(fract(q.y.mul(8).sub(x.mul(1.9))).sub(0.5)).mul(2), v: N = smoothstep(0.86, 1, vein).mul(smoothstep(1, 0.5, x)).mul(0.6), nz: N = (mx_noise_float as N)(positionWorld.mul(9)).mul(0.5).add(0.5), cell: N = (mx_noise_float as N)(vec3(q.x.mul(46), q.y.mul(70), 1)).mul(0.16).add(1);
+      const top: N = mix(vec3(0.028, 0.085, 0.03), vec3(0.07, 0.15, 0.035), nz.mul(0.6).add(q.y.mul(0.3))), c: N = mix(vec3(0.17, 0.25, 0.075), top, rib.mul(float(1).sub(v))).mul(cell).mul(mix(float(1), float(0.72), smoothstep(0.88, 1, x))); const back: N = vec3(0.12, 0.055, 0.1).mul(cell).add(v.mul(0.06)); m.colorNode = select(frontFacing, c, back); m.roughnessNode = float(0.4).add(v.mul(0.2)).add(nz.mul(0.15)); m.emissiveNode = c.mul(0.1).mul(q.y.mul(0.5).add(0.4)); m.normalNode = (normalMap as N)(vec3(float(0.5).add(cell.sub(1).mul(0.6)).add(v.mul(0.18)), float(0.5).add(cell.sub(1).mul(0.4)), 1), vec2(0.8)); return m;
     }
     const V = this.a.horas ? this.villa(n, g) : null; if (V) return V;
     if (n === 'car_paint') { const m: N = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.09 }); m.colorNode = (carPaint as N).mul((mx_noise_float as N)(uv().mul(3)).mul(0.03).add(1)); return m; }
@@ -225,7 +229,7 @@ export class MaterialLibrary {
   private villa(n: string, g: string): THREE.Material | null {
     const H = this.a.horas!, w: N = positionWorld.xz, noise = mx_noise_float as N; const hash = (p: N): N => fract(sin(p.mul(12.9898)).mul(43758.5453));
     if (n === 'lejos' || n === 'monte') { const m: N = new THREE.MeshBasicNodeMaterial(); const sh: N = max(dot(normalWorld as N, vec3(0.5, 0.35, 0.75)), 0).mul(0.6).add(0.45); m.colorNode = (n === 'monte' ? vec3(0.13, 0.17, 0.12) : vec3(0.27, 0.27, 0.28)).mul(H.sky.mul(1.15).add(vec3(0.018, 0.017, 0.02).mul(H.dark))).mul(sh); return m; }
-    if (n === 'agua') { const m: N = new BakedMaterial(); m.color.set(0x15262a); m.roughness = 0.08; const a: N = time.mul(0.6); m.normalNode = (normalMap as N)(vec3(noise(vec3(w.x.mul(3), a, w.y.mul(3))).mul(0.12).add(0.5), noise(vec3(w.x.mul(3).add(9), a, w.y.mul(3))).mul(0.12).add(0.5), 1)); this.bake(m, g); return m; }
+    if (n === 'agua') { const m: N = new BakedMaterial(); m.color.set(0x2b5560); m.roughness = 0.08; const a: N = time.mul(0.6); m.normalNode = (normalMap as N)(vec3(noise(vec3(w.x.mul(3), a, w.y.mul(3))).mul(0.12).add(0.5), noise(vec3(w.x.mul(3).add(9), a, w.y.mul(3))).mul(0.12).add(0.5), 1)); this.bake(m, g); return m; }
     if (n === 'fronda' || n === 'follaje') {
       const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.75 }); const q: N = uv(), k: N = noise(positionWorld.mul(0.9)).mul(0.25).add(1); if (n === 'fronda') { const t: N = texture(H.rotulos, q); m.colorNode = t.rgb.mul(1.7).mul(k); m.opacityNode = t.a; m.alphaTest = 0.42; } else m.colorNode = mix(vec3(0.055, 0.13, 0.028), vec3(0.1, 0.2, 0.05), smoothstep(0.02, 0.12, abs(q.x.sub(0.5)))).mul(q.y.mul(0.5).add(0.75)).mul(k);
       const p: N = positionLocal; const s: N = time.mul(1.3).add(p.x.mul(0.5)).add(p.z.mul(0.4)); m.positionNode = p.add(vec3(sin(s), sin(s.mul(1.7)).mul(0.5), sin(s.mul(1.3).add(2))).mul(0.022).mul(smoothstep(0.6, 3, p.y))); m.envMapIntensity = 0.62; return m;

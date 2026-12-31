@@ -12,7 +12,7 @@ import type { P3 } from '../player/PlayerController';
 import { Link, open, State } from './Link';
 import { Body, GESTURES, Mate, MODES } from './Mate';
 
-/** What one performer has to tell the others. `e` is the job or stretch of waiting it belongs to. */
+/** What one player has to tell the others. `e` is the job or stretch of waiting it belongs to. */
 type News = [seq: number, e: string, id: string, v: Value, n: number, by: string];
 interface Friend { id: string; name: string; e: string; phase: string; heard: number; acked: number; mate: Mate; moving: Map<string, number[]>; at: number }
 export interface Call { n: number; id: ProductionId; d: Difficulty; seed: number; by: string }
@@ -20,10 +20,10 @@ const FLOW = '*', ROOM = 2300, num = (v: unknown, d = 0, m = 1e6) => (typeof v =
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3();
 
 /**
- * Two to four people on one set. Everyone runs the whole game; this keeps the games agreeing.
+ * De dos a cuatro personas en el mismo pueblo. Everyone runs the whole game; this keeps the games agreeing.
  *  - What has been done (a strap, a screw, a plugged cable, a finished task) travels as cells: the newest hand wins.
  *  - Loose things belong to whoever touched them last. The owner's physics is the truth, and everyone else's follows it.
- *  - During a take each game runs its own physics, and the result everybody is paid for is agreed at the end.
+ *  - While a job is put to the test each game runs its own physics, and the result everybody is paid for is agreed at the end.
  */
 export class Coop {
   link: Link | null = null; code = ''; name = ''; friends = new Map<string, Friend>(); flow = new Cells(); epoch = ''; private seq = 1; private out: News[] = []; private pending = new Map<string, News[]>(); private t = 0; private age = 0; private streamT = 0; private live = new Set<string>(); private mine = new Set<string>(); private known = new Map<string, string>(); private stray = new Map<string, number>(); private gest = 0; private gestT = 0; private moving: [string, number[]][] = []; private set = new Map<string, number>(); private base_ = new Map<string, number[]>(); private lean = 0; private loose = false;
@@ -50,7 +50,7 @@ export class Coop {
   book(id: ProductionId, d: Difficulty) { const c: Call = { n: (this.call?.n ?? 0) + 1, id, d, seed: (Math.random() * 1e6) | 0, by: this.me }; this.flow.set('call', JSON.stringify(c)); return c; }
   get over() { return this.flow.num('over'); }
   get base(): PlaceId | null { const b = this.flow.str('base'); return b in PLACES ? (b as PlaceId) : null; }
-  /** Everything on set has just been put down: from here on, news is about this. */
+  /** Everything has just been put down: from here on, news is about this. */
   start(epoch: string) {
     if (!this.link) return; this.gather(); this.epoch = epoch; this.age = 0; this.live.clear(); this.mine.clear(); this.known.clear(); this.stray.clear(); this.set.clear(); this.base_.clear(); this.lean = 0; this.moving = []; this.cells.me = this.me; const n: Record<string, number> = {}, names = this.g.shoot!.h.hands.names;
     for (const o of this.g.props.list) { if (!o.net) { o.net = `${o.kind}.${(n[o.kind] = (n[o.kind] ?? 0) + 1)}`; names.set(o.net, o); } this.known.set(o.net, o.kind); }
@@ -60,16 +60,14 @@ export class Coop {
   share() { const h = this.g.shoot!.h; h.tasks.forEach((t, i) => this.cells.on('task:' + i, (v, r) => { if (v && r && !t.done()) t.finish(); })); h.slots.forEach((s, i) => this.cells.on('slot:' + i, (v, r) => { if (!r) return; if (!v) { if (s.by) { s.by.body.setBodyType(0, true); s.by = null; } return; } if (s.by) return; const o = this.named(String(v)); h.fillFor(s, o ?? undefined); })); }
   private named(n: string) { return this.g.shoot!.h.hands.names.get(n) ?? null; }
 
-  // ------------------------------------------------------------------ takes
-  post(take: number, o: Outcome, why: string) { this.cells.set('res:' + take + ':' + this.me, JSON.stringify({ ok: o.ok, goals: o.goals, performance: o.performance, framing: o.framing, time: o.time, damage: o.damage, accidents: o.accidents, why })); }
+  // ------------------------------------------------------------------ cómo ha salido
+  post(o: Outcome, why: string) { this.cells.set('res:' + this.me, JSON.stringify({ ok: o.ok, goals: o.goals, performance: o.performance, time: o.time, damage: o.damage, accidents: o.accidents, why })); }
   /** The one result everybody is paid for, once everybody has one. */
-  verdict(take: number, work: boolean, own: Outcome & { why: string }): (Outcome & { why: string; whose: string }) | null {
-    if (this.here.some((f) => !this.cells.get('res:' + take + ':' + f.id) && ['prep', 'places', 'slate', 'take', 'cut'].includes(f.phase))) return null;
-    const all = [{ ...own, whose: this.me }]; for (const f of this.here) { try { const r = JSON.parse(this.cells.str('res:' + take + ':' + f.id)) as Record<string, unknown>; const goals: Record<string, boolean> = {}; for (const k in r.goals as object) if (k.length < 30) goals[k] = (r.goals as Record<string, unknown>)[k] === true; all.push({ ok: r.ok === true, goals, performance: num(r.performance, 0, 1), framing: num(r.framing, 0, 1), time: Math.max(0.1, num(r.time, 60, 3600)), damage: Math.max(0, num(r.damage)), accidents: Math.max(0, num(r.accidents)), takes: own.takes, why: text(r.why, 120), whose: f.id }); } catch { /* they left before it arrived */ } }
-    if (work) return all.find((r) => r.whose === this.lead) ?? all[0]; const worth = (r: Outcome) => (r.ok ? 10 : 0) + Object.values(r.goals).filter(Boolean).length + r.performance; return all.sort((a, b) => worth(b) - worth(a) || (a.whose < b.whose ? -1 : 1))[0];
+  verdict(own: Outcome & { why: string }): (Outcome & { why: string; whose: string }) | null {
+    if (this.here.some((f) => !this.cells.get('res:' + f.id) && ['prep', 'take', 'cut'].includes(f.phase))) return null;
+    const all = [{ ...own, whose: this.me }]; for (const f of this.here) { try { const r = JSON.parse(this.cells.str('res:' + f.id)) as Record<string, unknown>; const goals: Record<string, boolean> = {}; for (const k in r.goals as object) if (k.length < 30) goals[k] = (r.goals as Record<string, unknown>)[k] === true; all.push({ ok: r.ok === true, goals, performance: num(r.performance, 0, 1), time: Math.max(0.1, num(r.time, 60, 3600)), damage: Math.max(0, num(r.damage)), accidents: Math.max(0, num(r.accidents)), why: text(r.why, 120), whose: f.id }); } catch { /* they left before it arrived */ } }
+    return all.find((r) => r.whose === this.lead) ?? all[0];
   }
-  ready(what: string) { this.cells.set('ready:' + what + ':' + this.me, 1); return this.waiting(what).length === 0; }
-  waiting(what: string) { return this.here.filter((f) => !this.cells.num('ready:' + what + ':' + f.id)).map((f) => f.name); }
   /** Two people cannot stand in the same place, but they can lean out of each other's way. */
   aside(c: { x: number; z: number }) { const s = this.g.player.s; if (s.mode !== 'ground' || this.g.shoot!.h.at || this.g.shoot!.h.hands.busy) return; for (const f of this.here) { if (!f.mate.visible) continue; const x = s.x - f.mate.s.x, z = s.z - f.mate.s.z, d = Math.hypot(x, z); if (d < 0.5) { const k = (0.7 * (1 - d / 0.5)) / Math.max(d, 0.05); c.x += x * k; c.z += z * k; } } }
   gesture(g: Gesture) { this.gest = GESTURES.indexOf(g); this.gestT = 2.2; }
@@ -85,7 +83,7 @@ export class Coop {
   tick(dt: number) {
     if (!this.link) return; this.t += dt; this.age += dt; this.gestT -= dt; for (const f of this.friends.values()) { f.mate.hear(f.e === this.epoch && this.epoch ? f.mateBody ?? null : null); f.mate.tick(dt); }
     const s = this.g.player.s; if (this.gestT > 0 && s.mode === 'ground' && !s.carrying && !this.g.shoot?.h.hands.on && s.speed < 0.4) gesturing(s, GESTURES[this.gest], 1, this.t, null); else if (this.gestT > -0.1 && this.gestT <= 0 && !this.g.shoot?.h.at) s.handL = s.handR = null;
-    const ph = this.g.shoot?.phase; if (!this.g.shoot?.ready || !(ph === 'base' || ph === 'prep' || ph === 'meet') || !this.here.length) { if (this.loose) { this.loose = false; for (const o of this.g.props.list) if (o !== this.g.shoot?.h.hands.held && o.body.gravityScale() !== 1) o.body.setGravityScale(1, true); } return; } this.loose = true; this.things(dt);
+    const ph = this.g.shoot?.phase; if (!this.g.shoot?.ready || !(ph === 'base' || ph === 'prep') || !this.here.length) { if (this.loose) { this.loose = false; for (const o of this.g.props.list) if (o !== this.g.shoot?.h.hands.held && o.body.gravityScale() !== 1) o.body.setGravityScale(1, true); } return; } this.loose = true; this.things(dt);
   }
   private things(dt: number) {
     const sh = this.g.shoot!, H = sh.h.hands, P = this.g.player, C = this.cells, lead = this.lead, out: [string, number[], number][] = []; const seen = new Set<string>(), astray: [Prop, number[]][] = [];
@@ -114,7 +112,7 @@ export class Coop {
     this.report();
     out.sort((a, b) => b[2] - a[2]); this.moving = out.slice(0, 22).map(([n, a]) => [n, a]);
   }
-  /** What has been finished here. Also called on the way to a take, or the last thing done would stay a secret. */
+  /** What has been finished here. */
   report() { if (!this.link || !this.here.length) return; const sh = this.g.shoot!, C = this.cells, P = this.g.player; sh.h.tasks.forEach((t, i) => { if (!C.num('task:' + i) && t.done()) C.set('task:' + i, 1); }); sh.h.slots.forEach((s, i) => { const n = s.by?.net ?? '', was = C.str('slot:' + i); if (n && !was) C.set('slot:' + i, n); else if (!n && was && P.held?.net === was) C.set('slot:' + i, ''); }); }
   private follow(o: Prop, m: number[], dt: number) { const b = o.body; b.setGravityScale(0, true); const x = m[0] / 1000 - o.pos.x, y = m[1] / 1000 - o.pos.y, z = m[2] / 1000 - o.pos.z; if (x * x + y * y + z * z > 1.4) { this.rest(o, m); return; } const k = 0.3 / dt; b.setLinvel({ x: x * k, y: y * k, z: z * k }, true); _q.set(m[3], m[4], m[5], m[6]).normalize(); b.setRotation(_q.slerp(o.quat, 0.65).normalize(), true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
   private rest(o: Prop, m: number[]) { const b = o.body; b.setTranslation({ x: num(m[0]) / 1000, y: num(m[1]) / 1000, z: num(m[2]) / 1000 }, true); if (Math.abs(m[3]) + Math.abs(m[4]) + Math.abs(m[5]) + Math.abs(m[6]) > 100) b.setRotation(_q.set(m[3], m[4], m[5], m[6]).normalize(), true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); o.moving = true; b.sleep(); }

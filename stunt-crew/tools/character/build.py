@@ -108,14 +108,11 @@ if CAST:
     o = pick('outfits',OUTFIT)['material']; tint = np.array([float(x) for x in os.environ.get('TINT','1,1,1').split(',')]); a = np.asarray(Image.open(TX+o['diffuse']).convert('RGB'),float)/255; out(a*tint,'outfit_c.jpg',88,512)
     out(Image.open(TX+o['normal']).convert('RGB') if o.get('normal') else np.ones((8,8,3))*np.array([.5,.5,1]),'outfit_n.jpg',88,512)
 o = pick('outfits','male_casualsuit02' if CAST else OUTFIT)['material']; a = np.asarray(Image.open(TX+o['diffuse']).convert('RGB'),float)/255; g = a.mean(-1,keepdims=True); mx, mn = a.max(-1,keepdims=True), a.min(-1,keepdims=True); sat = (mx-mn)/np.maximum(mx,.02); 
-# crew shirt: blue jersey -> washed charcoal, orange piping -> tally red, stock logo -> our own print
+# a plain washed sweatshirt: blue jersey -> charcoal, orange piping -> tally red, stock logo -> nothing
 jy, jx = np.mgrid[0:a.shape[0],0:a.shape[1]]/a.shape[0]; top = np.clip((.405-jy)*200,0,1)[...,None]; top = np.maximum(top, np.clip((jx-.775)*200,0,1)[...,None])
 orange = np.clip((a[...,:1]-a[...,2:]-.12)*6,0,1); logo = ((abs(jx-.558) < .085) & (abs(jy-.165) < .085))[...,None]; big = Image.fromarray((g[...,0]*255).astype('u1')); flat = np.asarray(big.filter(ImageFilter.GaussianBlur(40)),float)[...,None]/255
 g2 = np.where(logo, flat, g); shade = g2/np.maximum(np.median(g[jy < .1]),.05); orange = np.where(logo, 0, orange); shirt = np.clip(shade,.4,1.6)*np.array([.30,.305,.315]); shirt = shirt*(1-orange)+orange*np.array([.80,.22,.11]); jeans = g**1.2*np.array([.58,.61,.66]); c = shirt*top+jeans*(1-top)
-from PIL import ImageDraw, ImageFont
-def printed(c, cx, cy, h, txt):
-    n = c.shape[0]; m = Image.new('L',(n,n)); d = ImageDraw.Draw(m); f = ImageFont.truetype(os.environ.get('FONT','archivo-exp.ttf'), int(h*n)); d.multiline_text((cx*n,cy*n), txt, fill=235, font=f, anchor='mm', align='center', spacing=int(-.12*h*n)); k = np.asarray(m,float)[...,None]/255; return c*(1-k)+k*np.array([.80,.78,.74])
-c = printed(printed(c, .168, .125, .036, 'BAJO\nMANO'), .60, .115, .014, 'BAJO MANO'); None if CAST else out(c,'outfit_c.jpg',90)
+None if CAST else out(c,'outfit_c.jpg',90)
 nn = np.asarray(Image.open(TX+o['normal']).convert('RGB'),float)/255; None if CAST else out(nn,'outfit_n.jpg',90)
 s = pick('shoes',SHOES)['material']; out(Image.open(TX+s['diffuse']).convert('RGB'),'shoes_c.jpg',size=512); 
 if s.get('normal'): out(Image.open(TX+s['normal']).convert('RGB'),'shoes_n.jpg',size=512)

@@ -8,12 +8,12 @@ import { KINDS, Prop, Props } from '../physics/Props';
 import type { Coop } from '../net/Coop';
 import type { Command, P3, PlayerController } from '../player/PlayerController';
 import type { PlayerCamera } from '../player/PlayerCamera';
-import type { Studio } from '../world/Studio';
+import type { Place, Studio } from '../world/Studio';
 import type { Actor, Gesture, Who } from './Cast';
 import { Cable, Fx, Marker } from './Fx';
 import { Hands } from './hands/Hands';
 
-export type Key = 'aim' | 'interact' | 'action' | 'hold' | 'turn' | 'updown' | 'pull' | 'rotate' | 'leave' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view';
+export type Key = 'interact' | 'action' | 'hold' | 'turn' | 'updown' | 'pull' | 'rotate' | 'leave' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view' | 'guardar' | 'bolsa';
 export interface Hint { key: Key; text: string }
 export interface Meter { label: string; v: number; lo?: number; hi?: number }
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -31,11 +31,11 @@ export interface Station {
   step(c: Command, h: Stage): boolean; hints(): Hint[]; meter?(): Meter | null; camera?: (cam: THREE.PerspectiveCamera, dt: number) => void;
 }
 
-/** What a production is handed to work with. It owns everything it creates here; `strike` takes the lot away. */
+/** What a job is handed to work with. It owns everything it creates here; `strike` takes the lot away. */
 export class Stage {
   stations: Station[] = []; at: Station | null = null; near: Station | null = null; tasks: Task[] = []; solids: RAPIER.RigidBody[] = []; movers: THREE.Object3D[] = []; markers: Marker[] = []; cables: { c: Cable; a: () => THREE.Vector3; b: () => THREE.Vector3 }[] = []; vessels: Carry[] = []; slots: Slot[] = []; private tick: ((dt: number) => void)[] = []; meterNow: Meter | null = null; hintsNow: Hint[] = []; spilled = 0; private timers: { t: number; f: () => void }[] = [];
-  constructor(public ph: Physics, public props: Props, public player: PlayerController, public studio: Studio, public audio: Audio, public cam: PlayerCamera, public fx: Fx, public cast: Record<Who, Actor>, public say: (who: PersonId, text: string, o?: { g?: Gesture; at?: P3 | null; now?: boolean }) => void, public capture: (on: boolean) => void) { this.hands = new Hands(this); }
-  hands: Hands; /** the other performers, when there are any */ coop: Coop | null = null; /** the location everyone is standing in */ place: Studio | null = null;
+  constructor(public ph: Physics, public props: Props, public player: PlayerController, public studio: Studio, public audio: Audio, public cam: PlayerCamera, public fx: Fx, public cast: Record<Who, Actor>, public say: (who: PersonId | 'jefe', text: string, o?: { g?: Gesture; at?: P3 | null; now?: boolean }) => void, public capture: (on: boolean) => void) { this.hands = new Hands(this); }
+  hands: Hands; /** quien más juega, si hay alguien */ coop: Coop | null = null; /** the location everyone is standing in */ place: Place | null = null;
   get p() { return this.player.s; }
   has(i: ItemId) { return owns(i); }
   dist(x: number, z: number) { return Math.hypot(this.p.x - x, this.p.z - z); }

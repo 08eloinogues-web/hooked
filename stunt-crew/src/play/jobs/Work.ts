@@ -2,30 +2,28 @@ import * as THREE from 'three/webgpu';
 import type { Difficulty, ProductionId } from '../../org/catalog';
 import { G, RAPIER, groups } from '../../physics/Physics';
 import type { P3 } from '../../player/PlayerController';
-import type { Who } from '../Cast';
 import { Dice, dice } from '../hands/Cells';
-import { Production, Spot } from '../Production';
+import { Production } from '../Production';
 import { clamp, Stage } from '../Stage';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), UP = V(0, 1, 0);
-/** A job done with the hands. No marks, no slate: the last thing you do sets off the test, and the test is the take. */
+/** Un trabajo con las manos: lo último que se hace pone en marcha la prueba, y la prueba no se repite. */
 export abstract class Work extends Production {
-  work = true; interest: P3[] = []; camera: Spot & { h?: number; fov?: number } = { x: 0, z: 0, yaw: 0 }; rng: Dice; sent = false; grades: { name: string; v: number }[] = []; protected shot: ((t: number, eye: THREE.Vector3, look: THREE.Vector3) => void) | null = null; protected fov = 42; private eyeV = V(); private lookV = V(); private lookS = V(); private rolled = false; closing: [Who, string] | null = null;
+  rng: Dice; sent = false; grades: { name: string; v: number }[] = []; protected shot: ((t: number, eye: THREE.Vector3, look: THREE.Vector3) => void) | null = null; protected fov = 42; private eyeV = V(); private lookV = V(); private lookS = V(); private rolled = false;
   constructor(h: Stage, id: ProductionId, d: Difficulty, public seed: number) {
     super(h, id, d); this.rng = dice(seed); this.direct = (cam, dt) => { if (!this.shot) return; this.shot(this.t, this.eyeV, this.lookV); if (!this.rolled) { this.rolled = true; this.lookS.copy(this.lookV); } this.lookS.lerp(this.lookV, 1 - Math.exp(-dt * 9)); cam.position.copy(this.eyeV); cam.up.set(0, 1, 0); cam.lookAt(this.lookS); cam.fov = this.fov; cam.updateProjectionMatrix(); };
   }
   get H() { return this.h.hands; }
   grade(name: string, v: number) { this.grades = this.grades.filter((g) => g.name !== name); this.grades.push({ name, v: clamp(v) }); }
-  arm() { /* a job is only tested once */ }
-  begin(take: number) { const g = this.grades; super.begin(take); this.grades = g; this.rolled = false; }
-  protected settleUp(ok: boolean, why: string) { this.performance = this.grades.length ? this.grades.reduce((a, g) => a + g.v, 0) / this.grades.length : 0.5; this.framing = this.performance; this.end(ok, why); }
+  begin() { const g = this.grades; super.begin(); this.grades = g; this.rolled = false; }
+  protected settleUp(ok: boolean, why: string) { this.performance = this.grades.length ? this.grades.reduce((a, g) => a + g.v, 0) / this.grades.length : 0.5; this.end(ok, why); }
   /** Knocks, buttons and signals: one deliberate press. */
   /** seconds before the job goes ahead without you; 0 means take your time */ limit = 0; left = 0;
   protected race(sec: number, soon: () => void, late: () => void) { this.limit = this.left = Math.round(sec); let warned = false; this.h.every((dt) => { if (this.sent || !this.limit) return; this.left -= dt; const s = Math.max(0, Math.ceil(this.left)); this.clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!warned && this.left < 60) { warned = true; soon(); } if (this.left <= 0) { this.left = 0; late(); } }); }
   protected button(id: string, label: string, prompt: string, at: P3, dir: P3, on: () => boolean, f: () => void, r = 0.14) { this.H.cells.on('b:' + id, () => f()); const o = this.H.point({ id, label, prompt, tool: null, mode: 'hold', at: (v) => v.set(...at), dir: (v) => v.set(...dir), r, on: () => on() && !this.H.cells.num('b:' + id), work: (_h, _t, dt) => { const v = o.v + dt * 3.2; if (v >= 1) this.H.cells.set('b:' + id, 1); return v; }, rest: () => { if (o.v < 1) o.v = 0; } }); return o; }
 }
 
-/** Paper on an easel. The text is drawn, so it can change when the director does. */
+/** Paper on an easel. The text is drawn, so it can change when whoever is in charge does. */
 export class Board {
   private c = document.createElement('canvas'); private tex: THREE.CanvasTexture; mesh: THREE.Mesh;
   constructor(h: Stage, x: number, z: number, yaw: number) {

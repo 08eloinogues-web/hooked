@@ -32,8 +32,6 @@ export class Audio {
   cloth(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.11, 'bandpass', 1700, 800, 0.5, 0.035 * p); }
   land(i: number) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(), g = Math.min(0.6, i * 0.045); this.burst(b, t, 0.13, 'lowpass', 520, 60, 0.9, g * 1.7); this.mode(b, t, 62, 0.17, g * 0.7); this.cloth(1 + i * 0.1); }
   ui(k: 'hover' | 'select' | 'back') { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); if (k === 'hover') this.burst(b, t, 0.022, 'bandpass', 3800, 3000, 2, 0.02); else { this.burst(b, t, 0.03, 'bandpass', k === 'back' ? 1500 : 2300, 1200, 1.5, 0.07); this.mode(b, t, k === 'back' ? 128 : 172, 0.09, 0.05); } }
-  /** Clapperboard: marks the cut from menu to gameplay. */
-  clap() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.035, 'highpass', 1400, 900, 0.7, 0.34); this.burst(b, t, 0.08, 'bandpass', 1050, 700, 1.6, 0.42); this.mode(b, t, 640, 0.06, 0.12); }
   // ------------------------------------------------ hands-on work, vehicles and messages
   private loops = new Map<Loop, { g: GainNode; set: (p: number) => void }>();
   /** Continuous sounds: level 0 is silent. `p` is pitch or strain, 0..1. */
@@ -58,6 +56,10 @@ export class Audio {
   rip(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.07, 'bandpass', 1500 + p * 1900, 1300, 1.2, 0.2); }
   horn(on: number) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); for (const f of [392, 494]) this.mode(b, t, f, on, 0.09, 'sawtooth'); }
   hiss(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.3, 'bandpass', 2100, 3400, 0.8, 0.1 * p); }
+  /** La pistola: un golpe seco, un eco largo y piezas de metal que encajan. */
+  arma(k: 'tiro' | 'seco' | 'saca' | 'mete' | 'corre' | 'vaina') { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); if (k === 'tiro') { this.burst(b, t, 0.05, 'highpass', 1800, 700, 0.5, 0.9); this.burst(b, t, 0.16, 'lowpass', 2600, 90, 0.7, 1.1); this.mode(b, t, 92, 0.13, 0.6); this.burst(b, t + 0.03, 0.9, 'bandpass', 700, 160, 0.4, 0.16); this.burst(b, t + 0.22, 0.7, 'lowpass', 520, 120, 0.4, 0.08); } else if (k === 'seco') { this.burst(b, t, 0.02, 'highpass', 3200, 2600, 1, 0.16); this.mode(b, t, 1900, 0.03, 0.03); } else if (k === 'vaina') { this.mode(b, t, 3900 + Math.random() * 900, 0.09, 0.02); this.mode(b, t + 0.06, 4600, 0.06, 0.012); } else { const f = k === 'saca' ? 1300 : k === 'mete' ? 900 : 1700; this.burst(b, t, 0.03, 'bandpass', f, f * 0.7, 2, 0.3); this.burst(b, t + 0.07, 0.035, 'bandpass', f * 1.5, f, 2, 0.34); this.mode(b, t + 0.07, f * 0.5, 0.05, 0.05); } }
+  /** Un claxon cansado, desde donde esté el coche. */
+  pita(at: { x: number; y: number; z: number }) { if (!this.ctx || this.voices > 50) return; const t = this.ctx.currentTime, b = this.bus(at); for (const f of [370, 466]) { this.mode(b, t, f, 0.22, 0.12, 'sawtooth'); this.mode(b, t + 0.3, f, 0.34, 0.12, 'sawtooth'); } }
   /** Una campanilla: `f` en hercios. Dos parciales limpios y uno raro, que es el que da la gracia. */
   bell(f: number, g = 1, at?: { x: number; y: number; z: number }) { if (!this.ctx || this.voices > 60) return; const t = this.ctx.currentTime, b = this.bus(at); this.mode(b, t, f, 1.5, 0.07 * g); this.mode(b, t, f * 2.76, 0.7, 0.026 * g); this.mode(b, t, f * 5.4, 0.3, 0.012 * g); }
   /** Una nota desafinada a propósito. */

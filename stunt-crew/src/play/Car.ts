@@ -3,16 +3,16 @@ import { G, Physics, RAPIER, STEP, groups } from '../physics/Physics';
 import type { Command } from '../player/PlayerController';
 import type { Studio } from '../world/Studio';
 
-export interface CarSpec { mass: number; power: number; top: number; grip: number; armour: number }
+export interface CarSpec { mass: number; power: number; top: number; grip: number; armour: number; /** carrocería */ model?: string }
 const AX = 1.33, TRACK = 0.76, RIDE = 0.55, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)); const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
 const damp = (r: number, dt: number) => 1 - Math.exp(-r * dt);
 
-/** The picture car. Model space is +x forward; heading `yaw` uses the same convention as people (0 faces +z). */
+/** El coche propio. Model space is +x forward; heading `yaw` uses the same convention as people (0 faces +z). */
 export class Car {
   root = new THREE.Group(); wheels: THREE.Object3D[] = []; bumper: THREE.Object3D; body: RAPIER.RigidBody; col: RAPIER.Collider; health = 1; speed = 0; slip = 0; airborne = 0; airTime = 0; bestAir = 0; hits = 0; yaw = 0; wet = false; throttle = 0; onHit: (dv: number) => void = () => {}; onLand: (t: number) => void = () => {};
   private vc: RAPIER.DynamicRayCastVehicleController; private steer = 0; private v0 = { x: 0, y: 0, z: 0 }; private settle = 0; private spin = [0, 0, 0, 0]; private prev = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private now = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   constructor(private ph: Physics, studio: Studio, public spec: CarSpec) {
-    this.root.add(studio.make('car')); this.bumper = studio.make('bumper'); this.bumper.position.set(2.33, -0.11, 0); this.root.add(this.bumper); for (let i = 0; i < 4; i++) { const w = studio.make('wheel'); if (i % 2) w.rotation.y = Math.PI; const g = new THREE.Group(); g.add(w); this.wheels.push(g); this.root.add(g); }
+    this.root.add(studio.make(spec.model ?? 'car')); this.bumper = studio.make('bumper'); this.bumper.position.set(2.33, -0.11, 0); this.root.add(this.bumper); for (let i = 0; i < 4; i++) { const w = studio.make('wheel'); if (i % 2) w.rotation.y = Math.PI; const g = new THREE.Group(); g.add(w); this.wheels.push(g); this.root.add(g); }
     const m = spec.mass; this.body = ph.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true).setCanSleep(false).setAngularDamping(0.35).setLinearDamping(0.02).setAdditionalMassProperties(m, { x: 0.05, y: -0.28, z: 0 }, { x: m * 0.42, y: m * 1.7, z: m * 1.5 }, { x: 0, y: 0, z: 0, w: 1 }));
     this.col = ph.world.createCollider(RAPIER.ColliderDesc.roundCuboid(2.2, 0.2, 0.74, 0.08).setTranslation(0, 0.03, 0).setDensity(0).setFriction(0.25).setRestitution(0.12).setCollisionGroups(groups(G.PROP, 0xffff)), this.body); ph.world.createCollider(RAPIER.ColliderDesc.cuboid(1.0, 0.22, 0.6).setTranslation(-0.45, 0.6, 0).setDensity(0).setFriction(0.25).setCollisionGroups(groups(G.PROP, 0xffff)), this.body);
     const vc = this.vc = ph.world.createVehicleController(this.body); vc.indexUpAxis = 1; vc.setIndexForwardAxis = 0;
@@ -55,10 +55,10 @@ export class ChaseCamera {
   }
 }
 
-/** A second vehicle that keeps to a line: pursuit car or camera car. Solid, but not simulated. */
+/** Un coche que sigue una línea: el tráfico. Sólido, pero sin simular. */
 export class LineCar {
   root = new THREE.Group(); private wheels: THREE.Object3D[] = []; body: RAPIER.RigidBody; s = 0; v = 0; yaw = 0; readonly length: number; pos = new THREE.Vector3(); private spin = 0; private prev = new THREE.Vector3(); private prevYaw = 0; side = 0;
-  constructor(private ph: Physics, studio: Studio, kind: 'camcar' | 'chaser', public curve: THREE.CatmullRomCurve3) { this.root.add(studio.make(kind)); { const b = studio.make('bumper'); b.position.set(2.33, -0.11, 0); this.root.add(b); } for (let i = 0; i < 4; i++) { const w = studio.make('wheel'), g = new THREE.Group(); if (i % 2) w.rotation.y = Math.PI; g.add(w); g.position.set(i < 2 ? AX : -AX, -0.22, (i % 2 ? -1 : 1) * TRACK); this.wheels.push(g); this.root.add(g); } this.length = curve.getLength(); this.body = ph.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); ph.world.createCollider(RAPIER.ColliderDesc.cuboid(2.28, 0.4, 0.82).setFriction(0.2).setCollisionGroups(groups(G.PROP, 0xffff)), this.body); this.at(0); this.prev.copy(this.pos); this.prevYaw = this.yaw; }
+  constructor(private ph: Physics, studio: Studio, kind: string, public curve: THREE.CatmullRomCurve3) { this.root.add(studio.make(kind)); { const b = studio.make('bumper'); b.position.set(2.33, -0.11, 0); this.root.add(b); } for (let i = 0; i < 4; i++) { const w = studio.make('wheel'), g = new THREE.Group(); if (i % 2) w.rotation.y = Math.PI; g.add(w); g.position.set(i < 2 ? AX : -AX, -0.22, (i % 2 ? -1 : 1) * TRACK); this.wheels.push(g); this.root.add(g); } this.length = curve.getLength(); this.body = ph.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); ph.world.createCollider(RAPIER.ColliderDesc.cuboid(2.28, 0.4, 0.82).setFriction(0.2).setCollisionGroups(groups(G.PROP, 0xffff)), this.body); this.at(0); this.prev.copy(this.pos); this.prevYaw = this.yaw; }
   at(s: number) { this.s = s; const L = this.length, u = this.curve.closed ? ((s % L) + L) % L / L : Math.min(1, Math.max(0, s / L)); const p = this.curve.getPointAt(u), t = this.curve.getTangentAt(u); this.yaw = Math.atan2(t.x, t.z); this.pos.set(p.x + t.z * this.side, RIDE, p.z - t.x * this.side); const q = _q.setFromEuler(_e.set(0, this.yaw - Math.PI / 2, 0)); this.body.setNextKinematicTranslation(this.pos); this.body.setNextKinematicRotation(q); }
   warp(s: number) { this.at(s); this.body.setTranslation(this.pos, true); this.prev.copy(this.pos); this.prevYaw = this.yaw; this.v = 0; }
   step(target: number, acc = 7) { this.v += Math.max(-10 * STEP, Math.min(acc * STEP, target - this.v)); this.prev.copy(this.pos); this.prevYaw = this.yaw; this.at(this.s + this.v * STEP); }

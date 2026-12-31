@@ -20,13 +20,7 @@ export const KINDS: Record<string, Kind> = {
   case: { shape: 'box', half: [0.4, 0.42, 0.275], density: 120, friction: 0.18, bounce: 0.05, damping: 0.25, label: 'Baúl', sound: 'metal' },
   can: { shape: 'cyl', half: [0.14, 0.15, 0.14], density: 250, friction: 0.7, bounce: 0.05, damping: 0.6, carry: true, label: 'Regadera', sound: 'metal' },
   pot: { shape: 'cyl', half: [0.16, 0.15, 0.16], density: 260, friction: 0.7, bounce: 0.02, damping: 0.6, carry: true, label: 'Maceta', sound: 'clay' },
-  plug: { shape: 'box', half: [0.05, 0.05, 0.11], density: 900, friction: 0.8, bounce: 0.05, damping: 1, carry: true, label: 'Cable', sound: 'rubber' },
-  sandbag: { shape: 'box', half: [0.2, 0.08, 0.2], density: 470, friction: 1, bounce: 0, damping: 1, carry: true, label: 'Saco de arena', sound: 'cloth' },
   jerry: { shape: 'box', half: [0.085, 0.24, 0.17], density: 430, friction: 0.7, bounce: 0.05, damping: 0.5, carry: true, label: 'Bidón de gasolina', sound: 'metal' },
-  dummy: { shape: 'cyl', half: [0.2, 0.85, 0.2], density: 70, friction: 0.7, bounce: 0.05, damping: 0.5, carry: true, label: 'Derek', sound: 'cloth' },
-  flat: { shape: 'box', half: [0.9, 1.35, 0.04], density: 60, friction: 0.7, bounce: 0.02, damping: 0.3, label: 'Panel', sound: 'wood' },
-  beam: { shape: 'box', half: [1.2, 0.085, 0.085], density: 110, friction: 0.7, bounce: 0.1, damping: 0.3, label: 'Viga de espuma', sound: 'wood' },
-  par: { shape: 'box', half: [0.17, 0.2, 0.2], density: 220, friction: 0.6, bounce: 0.1, damping: 0.4, label: 'Foco', sound: 'metal' },
   bumper: { shape: 'box', half: [0.075, 0.075, 0.8], density: 300, friction: 0.5, bounce: 0.15, damping: 0.3, label: 'Parachoques', sound: 'metal' },
   shard: { shape: 'box', half: [0.055, 0.012, 0.05], density: 900, friction: 0.7, bounce: 0.1, damping: 0.5, label: '', sound: 'clay' },
   // --- small things for first-person work. Dimensions match tools/env/work.py.

@@ -10,9 +10,7 @@ def text(n, t, col, s, pad=12): x,y,w,h = G[n]; d.text((x+w/2,y+h/2), t, font=fi
 text('tern','TERNWAY',PAPER,130); text('halv','HALVORSEN',PAPER,130); text('nord','NORDLOOM',INK,130); text('pier','MUELLE 9',PAPER,90)
 x,y,w,h = G['volt']; d.polygon([(x+w/2,y+6),(x+w-6,y+h-14),(x+6,y+h-14)],fill=(222,170,40,255)); d.polygon([(x+w*.56,y+44),(x+w*.36,y+94),(x+w*.49,y+94),(x+w*.42,y+134),(x+w*.66,y+80),(x+w*.53,y+80)],fill=INK)
 x,y,w,h = G['seven']; d.ellipse((x+4,y+4,x+w-4,y+h-4),fill=INK); d.text((x+w/2,y+h/2),'09',font=F(150),fill=PAPER,anchor='mm')
-x,y,w,h = G['slate']; d.rectangle((x,y,x+w,y+h),fill=(26,26,28,255)); 
-for i in range(1,3): d.line((x,y+h*i/3,x+w,y+h*i/3),fill=PAPER,width=4)
-d.line((x+w/2,y+h/3,x+w/2,y+h),fill=PAPER,width=4); d.text((x+18,y+12),'BAJO MANO',font=F(58),fill=PAPER); d.text((x+18,y+h/3+10),'LOTE',font=F(24),fill=PAPER); d.text((x+w/2+18,y+h/3+10),'TURNO',font=F(24),fill=PAPER); d.text((x+18,y+2*h/3+10),'FIRMA ILEGIBLE',font=F(24),fill=PAPER)
+x,y,w,h = G['sevende']; d.rectangle((x,y,x+w,y+h),fill=(236,232,222,255)); d.rectangle((x,y,x+w,y+96),fill=ACC); d.text((x+w/2,y+48),'SE VENDE',font=fit('SE VENDE',w-20,60),fill=PAPER,anchor='mm'); d.text((x+w/2,y+134),'RAZÓN AQUÍ',font=fit('RAZÓN AQUÍ',w-30,34),fill=INK,anchor='mm'); d.text((x+w/2,y+176),'NO REGATEAR',font=fit('NO REGATEAR',w-50,26),fill=INK,anchor='mm')
 x,y,w,h = G['num']; d.rectangle((x,y,x+w,y+h),fill=INK)
 x,y,w,h = G['thisup']                                          # the two arrows on every carton
 for q in (x+w*.3,x+w*.7): d.polygon([(q,y+20),(q+52,y+100),(q-52,y+100)],fill=INK); d.rectangle((q-20,y+95,q+20,y+210),fill=INK)

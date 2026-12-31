@@ -1,7 +1,7 @@
 /**
- * How performers reach each other. A link does one thing: keep everybody's latest state object in front of everybody else.
+ * How players reach each other. A link does one thing: keep everybody's latest state object in front of everybody else.
  * Anything that must not be lost is made reliable on top of that, in Coop. Three ways to do it, one after the other:
- * the room of a shared artifact, the development server on a home network, and tabs of one browser.
+ * the room of the shared page, the development server on a home network, and tabs of one browser.
  */
 export type State = Record<string, unknown>;
 export interface Peer { id: string; state: State }
@@ -32,5 +32,5 @@ function shout(reach: Reach, code: string, say: (m: unknown) => void, hear: (f: 
 export async function open(code: string): Promise<Link> {
   const r = await room(code); if (r) return r; const hot = import.meta.hot;
   if (hot) return shout('network', code, (m) => hot.send('crew:say', m), (f) => { hot.on('crew:say', f); return () => hot.off('crew:say', f); });
-  const ch = new BroadcastChannel('stunt-crew'); const l = shout('tabs', code, (m) => ch.postMessage(m), (f) => { const h = (e: MessageEvent) => f(e.data); ch.addEventListener('message', h); return () => ch.removeEventListener('message', h); }); const leave = l.leave; l.leave = () => { leave(); ch.close(); }; return l;
+  const ch = new BroadcastChannel('bajo-mano'); const l = shout('tabs', code, (m) => ch.postMessage(m), (f) => { const h = (e: MessageEvent) => f(e.data); ch.addEventListener('message', h); return () => ch.removeEventListener('message', h); }); const leave = l.leave; l.leave = () => { leave(); ch.close(); }; return l;
 }
