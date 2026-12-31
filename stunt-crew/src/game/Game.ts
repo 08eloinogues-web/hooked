@@ -33,7 +33,7 @@ export class Game {
   view: View; input: Input; audio = new Audio(); ph!: Physics; props!: Props; player!: PlayerController; crew!: CrewModel; anim!: Animator; cam!: PlayerCamera; studio!: Studio; shots = new ShotCamera();
   /** dónde está quien juega; `studio` stays the warehouse, which also owns the shared prop models */
   studioNow!: Place; /** la calle, una vez cargada */ pueblo: Pueblo | null = null; coop = new Coop(this); private spare!: THREE.Object3D; shoot: Flow | null = null; private places = new Map<PlaceId, { studio: Place; colliders: PlaceAssets['world']['colliders'] }>(); private assets!: Assets; at: PlaceId = 'warehouse'; private light = 1;
-  crewFx!: ReturnType<typeof dressCrew>; private last = 0; private acc = 0; private enter = 1; private enterFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 46, focus: 8, shift: 0 }; private yaw = 0; private ambient = 1; private fadeV = 0; private fadeTo = 1; private autoTier: Quality = 'high'; private manual = false; private shift = -1; 
+  crewFx!: ReturnType<typeof dressCrew>; private last = 0; private acc = 0; private enter = 1; private enterFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 46, focus: 8, shift: 0 }; yaw = 0; private ambient = 1; private fadeV = 0; private fadeTo = 1; private autoTier: Quality = 'high'; private manual = false; private shift = -1; 
   /** test hook: replaces device input when set */
   script: ((s: PlayerController['s']) => Partial<Command>) | null = null;
 
@@ -128,7 +128,7 @@ export class Game {
   }
   private playCamera(x: number, y: number, z: number, dt: number) {
     const c = this.view.camera; if (this.enter < 1) { c.fov = this.enterFrom.fov; }
-    this.cam.update(this.player.s, x, y, z, dt, c);
+    this.cam.update(this.player.s, x, y, z, dt, c); if (this.enter >= 1) this.shoot?.asoma(c, x, y, z);
     if (this.enter < 1) { this.enter = Math.min(1, this.enter + dt / 1.9); const e = smooth(this.enter); c.position.lerpVectors(this.enterFrom.p, this._p.copy(c.position), e); c.quaternion.slerpQuaternions(this.enterFrom.q, this._q.copy(c.quaternion), e); c.fov = this.enterFrom.fov + (settings.get().fov - this.enterFrom.fov) * e; this.offset(this.enterFrom.shift * (1 - e)); c.updateProjectionMatrix(); if (this.enter > 0.7 && ui.get().entering) ui.set({ entering: false }); } else this.offset(0);
     this.crewFx.fade.value = this.cam.near; const near = this.cam.near > 0.15 || this.enter < 1; if (this.crew.root.visible !== near) this.crew.root.visible = near;
   }

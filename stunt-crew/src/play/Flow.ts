@@ -4,6 +4,7 @@ import { IDLE, Night, Opcion, Phase, Prompt, ui } from '../game/state';
 import { contract, Difficulty, DIFFICULTY, LEVELS, NAMES, OBJETOS, PersonId, PlaceId, PLACES, ProductId, ProductionId, Quality } from '../org/catalog';
 import { Act, act, bank, cabe, clock, closeNight, dayBooks, has, isMirror, level, levelOf, lleva, mete, org, OrgState, Outcome, owns, pide, resetOrg, saca, setAsk, share, stockOf, tell, watchOther } from '../org/org';
 import { Marcha } from '../org/marcha';
+import { G, RAPIER, groups } from '../physics/Physics';
 import type { Command, P3 } from '../player/PlayerController';
 import { Base } from './base/Base';
 import { Actor, Gesture, invite, Who } from './Cast';
@@ -186,6 +187,11 @@ export class Flow {
   /** Se puede sacar en cualquier momento, menos rodando por el suelo. */
   private get libreMovil() { const m = this.g.player.s.mode; return !this.busy && ['base', 'mundo', 'prep'].includes(this.phase) && (m !== 'seat' || Math.abs(this.mundo?.conduce?.car.speed ?? 9) < 1.5); }
   phone(on: boolean, page?: { app: string; id?: string }) { if (on === ui.get().phone || (on && !this.libreMovil)) return; const g = this.g; if (on) { this.bolsa(false); this.h.leave(); this.h.hands.leave(); g.player.drop(0); } ui.set({ phone: on, pagina: on ? page ?? null : null }); g.audio.ui(on ? 'select' : 'back'); this.suave(on); }
+  /** Con el móvil fuera, la cámara se asoma por encima del hombro para verlo en la mano. */
+  asoma(cam: THREE.PerspectiveCamera, x: number, y: number, z: number) {
+    if (!this.saca || !this.handset?.visible || this.g.player.s.mode === 'seat') return; const e = this.saca * this.saca * (3 - 2 * this.saca), w = this.g.yaw, f = [Math.sin(w), Math.cos(w)], r = [-f[1], f[0]]; const P = _a.set(x - f[0] * 0.3 - r[0] * 0.5, y + 1.86, z - f[1] * 0.3 - r[1] * 0.5), L = _b.set(x + f[0] * 0.62 + r[0] * 0.44, y + 1.2, z + f[1] * 0.62 + r[1] * 0.44), q = cam.quaternion.clone(), d = this.g.ph.world.castShape({ x, y: y + 1.6, z }, { x: 0, y: 0, z: 0, w: 1 }, { x: P.x - x, y: P.y - y - 1.6, z: P.z - z }, new RAPIER.Ball(0.12), 0, 1, true, undefined, groups(G.PLAYER, G.WORLD));
+    if (d) P.set(x, y + 1.6, z).lerp(_c.set(x - f[0] * 0.3 - r[0] * 0.5, y + 1.86, z - f[1] * 0.3 - r[1] * 0.5), Math.max(0.15, d.time_of_impact - 0.05)); const from = cam.position.clone(); cam.position.copy(P); cam.lookAt(L); const to = cam.quaternion.clone(); cam.position.lerpVectors(from, P, e); cam.quaternion.slerpQuaternions(q, to, e);
+  }
   mirar(dx: number) { if (this.mundo?.conduce) this.mundo.mira(dx); }
 
   // ------------------------------------------------------------------ simulación
@@ -221,7 +227,7 @@ export class Flow {
   private hud() {
     const u = ui.get(), j = this.job, out: Prompt[] = []; if (u.screen !== 'play') return; const L = this.h.hintsNow as Prompt[], tapado = u.phone || u.bolsa || !!u.dialogo, estreno = org.get().day === 1 && !org.get().done;
     if (!tapado && this.phase === 'base') { const y = this.base!.P.you, p = this.g.player.s; if (estreno && Math.hypot(p.x - y.x, p.z - y.z) < 1.4) out.push({ key: 'move', text: 'Andar' }, { key: 'look', text: 'Mirar' }); if (this.base!.enMano) out.push({ key: 'guardar', text: 'A la bolsa' }); out.push(...(L.length ? L : this.g.common())); if (!this.h.hands.busy) out.push({ key: 'phone', text: 'Móvil' }, ...(estreno ? [{ key: 'bolsa', text: 'Bolsa' } as Prompt] : [])); }
-    else if (!tapado && this.phase === 'mundo') { const m = this.mundo!; if (m.conduce) { if (this.t < 14 || Math.abs(m.conduce.car.speed) < 1) out.push({ key: 'drive', text: 'Conducir' }, { key: 'handbrake', text: 'Freno de mano' }); out.push({ key: 'interact', text: 'Bajarse' }); } else { if (m.cerca) out.push({ key: 'interact', text: m.cerca.label() }); else out.push(...(L.length ? L : this.g.common())); if (this.arma.armado) { out.push({ key: 'aim', text: 'Apuntar' }); if (org.get().balas < 6 && lleva('cargador')) out.push({ key: 'recarga', text: 'Recargar' }); } else if (this.t < 12) out.push({ key: 'sprint', text: 'Correr' }, { key: 'phone', text: 'Móvil' }, { key: 'bolsa', text: 'Bolsa' }); } }
+    else if (!tapado && this.phase === 'mundo') { const m = this.mundo!; if (m.conduce) { if (this.t < 14 || Math.abs(m.conduce.car.speed) < 1) out.push({ key: 'drive', text: 'Conducir' }, { key: 'handbrake', text: 'Freno de mano' }); out.push({ key: 'interact', text: 'Bajarse' }); } else { if (m.cerca) out.push({ key: 'interact', text: m.cerca.label() }); else out.push(...(L.length ? L : this.g.common())); if (this.arma.armado) { out.push({ key: 'aim', text: 'Apuntar' }); if (org.get().balas < 6 && !this.arma.recarga && lleva('cargador')) out.push({ key: 'recarga', text: 'Recargar' }); } else if (this.t < 12) out.push({ key: 'sprint', text: 'Correr' }, { key: 'phone', text: 'Móvil' }, { key: 'bolsa', text: 'Bolsa' }); } }
     else if (this.h.at) out.push(...L); else if (this.phase === 'prep' || this.phase === 'take') out.push(...(L.length ? L : this.phase === 'take' && j!.hud.length ? j!.hud : this.g.common()));
     const m = this.h.meterNow ?? (this.phase === 'take' ? j!.meter : null); const meter = m && { ...m, v: Math.round(m.v * 100) / 100 }; const old = u.meter; const patch: Partial<typeof u> = {};
     if (out.length !== u.prompts.length || out.some((o, i) => o.text !== u.prompts[i].text || o.key !== u.prompts[i].key)) patch.prompts = out; if ((!meter) !== (!old) || (meter && old && (meter.v !== old.v || meter.label !== old.label || meter.lo !== old.lo))) patch.meter = meter;
@@ -230,7 +236,7 @@ export class Flow {
     if (Object.keys(patch).length) ui.set(patch);
   }
 }
-void levelOf; void resetOrg;
+void levelOf; void resetOrg; const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const sinCuentas = (): Night => { const s = org.get(), b = dayBooks(s.day); return { day: s.day, in: 0, out: 0, made: 0, wages: 0, rent: 0, orders: 0, oops: 0, lost: 0, balance: s.money, books: b }; };
 const idle: Command = { x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false, quarter: false, tip: false, wheel: 0, view: false, aim: false };
 const still = (c: Command): Command => ({ ...idle, lookYaw: c.lookYaw, lookPitch: c.lookPitch });

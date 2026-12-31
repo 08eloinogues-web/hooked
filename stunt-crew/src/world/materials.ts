@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
+  cameraViewMatrix,
   Fn, frontFacing, select, normalView, normalWorld, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, positionLocal, positionView, pmremTexture, reflectVector, roughness, smoothstep,
   texture, uniformArray, uv, vec2, vec3, min, normalize, time, uniform, sin, fract, step, mx_noise_float,
 } from 'three/tsl';
@@ -229,7 +230,7 @@ export class MaterialLibrary {
   private villa(n: string, g: string): THREE.Material | null {
     const H = this.a.horas!, w: N = positionWorld.xz, noise = mx_noise_float as N; const hash = (p: N): N => fract(sin(p.mul(12.9898)).mul(43758.5453));
     if (n === 'lejos' || n === 'monte') { const m: N = new THREE.MeshBasicNodeMaterial(); const sh: N = max(dot(normalWorld as N, vec3(0.5, 0.35, 0.75)), 0).mul(0.6).add(0.45); m.colorNode = (n === 'monte' ? vec3(0.13, 0.17, 0.12) : vec3(0.27, 0.27, 0.28)).mul(H.sky.mul(1.15).add(vec3(0.018, 0.017, 0.02).mul(H.dark))).mul(sh); return m; }
-    if (n === 'agua') { const m: N = new BakedMaterial(); m.color.set(0x2b5560); m.roughness = 0.08; const a: N = time.mul(0.6); m.normalNode = (normalMap as N)(vec3(noise(vec3(w.x.mul(3), a, w.y.mul(3))).mul(0.12).add(0.5), noise(vec3(w.x.mul(3).add(9), a, w.y.mul(3))).mul(0.12).add(0.5), 1)); this.bake(m, g); return m; }
+    if (n === 'agua') { const m: N = new THREE.MeshStandardNodeMaterial({ roughness: 0.07 }), t: N = time.mul(0.9), o = (q: N): N => noise(vec3(q.x.mul(3.2), t, q.y.mul(3.2))).mul(0.5).add(noise(vec3(q.x.mul(8), t.mul(1.7).add(5), q.y.mul(8))).mul(0.2)); const e = 0.03, h0: N = o(w), k: N = Fn(() => (normalize(vec3(h0.sub(o(w.add(vec2(e, 0)))).div(e).mul(0.045), 1, h0.sub(o(w.add(vec2(0, e)))).div(e).mul(0.045))) as N).transformDirection(cameraViewMatrix))(); m.normalNode = k; m.colorNode = mix(vec3(0.05, 0.13, 0.14), vec3(0.11, 0.22, 0.22), h0.mul(0.8).add(0.5).clamp(0, 1)); return m; }
     if (n === 'fronda' || n === 'follaje') {
       const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.75 }); const q: N = uv(), k: N = noise(positionWorld.mul(0.9)).mul(0.25).add(1); if (n === 'fronda') { const t: N = texture(H.rotulos, q); m.colorNode = t.rgb.mul(1.7).mul(k); m.opacityNode = t.a; m.alphaTest = 0.42; } else m.colorNode = mix(vec3(0.055, 0.13, 0.028), vec3(0.1, 0.2, 0.05), smoothstep(0.02, 0.12, abs(q.x.sub(0.5)))).mul(q.y.mul(0.5).add(0.75)).mul(k);
       const p: N = positionLocal; const s: N = time.mul(1.3).add(p.x.mul(0.5)).add(p.z.mul(0.4)); m.positionNode = p.add(vec3(sin(s), sin(s.mul(1.7)).mul(0.5), sin(s.mul(1.3).add(2))).mul(0.022).mul(smoothstep(0.6, 3, p.y))); m.envMapIntensity = 0.62; return m;
