@@ -7,6 +7,7 @@ import { contract, LEVELS, NAMES, PersonId, PRODUCTS } from '../org/catalog';
 import { euro, Kind, levelOf, org } from '../org/org';
 import { Layer } from './App';
 import { Mochila } from './Bolsa';
+import { Minimapa } from './Mapa';
 import { cara, cosa, Cuenta, Glyph, I, Typed } from './marks';
 
 const quien = (name: string) => (Object.keys(NAMES) as PersonId[]).find((k) => NAMES[k].name === name) ?? 'mara';
@@ -33,7 +34,7 @@ export function BolsaLayer({ game }: { game: Game }) { const on = useStore(ui, (
 
 /** La única marca del mundo. Se mueve en cada fotograma, así que no molesta a React. */
 function Pointer({ game }: { game: Game }) {
-  const ref = useRef<HTMLDivElement>(null); useEffect(() => { const v = new THREE.Vector3(); let id = 0; const f = () => { id = requestAnimationFrame(f); const e = ref.current; if (!e) return; const t = game.shoot?.ready && !ui.get().phone && !ui.get().dialogo ? game.shoot.target() : null; if (!t) { e.style.opacity = '0'; return; } const c = game.view.camera, d = Math.hypot(t.x - game.player.s.x, t.z - game.player.s.z); v.copy(t).project(c); const back = v.z > 1; let x = back ? -v.x : v.x, y = back ? -1 : v.y; const edge = back || Math.abs(x) > 0.9 || Math.abs(y) > 0.8; x = Math.max(-0.9, Math.min(0.9, x)); y = Math.max(-0.62, Math.min(0.8, y)); e.style.opacity = d < 1.5 && !edge ? '0' : '1'; e.style.transform = `translate(${(x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - y * 0.5) * innerHeight}px)`; e.dataset.d = d > 3 ? Math.round(d) + ' m' : ''; }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [game]);
+  const ref = useRef<HTMLDivElement>(null); useEffect(() => { const v = new THREE.Vector3(); let id = 0; const f = () => { id = requestAnimationFrame(f); const e = ref.current; if (!e) return; const t = game.shoot?.ready && !ui.get().phone && !ui.get().dialogo ? game.shoot.target() : null; if (!t) { e.style.opacity = '0'; return; } const c = game.view.camera, d = Math.hypot(t.x - game.player.s.x, t.z - game.player.s.z); v.copy(t).project(c); const back = v.z > 1; let x = back ? -v.x : v.x, y = back ? -1 : v.y; const edge = back || Math.abs(x) > 0.9 || Math.abs(y) > 0.8; x = Math.max(-0.9, Math.min(0.9, x)); y = Math.max(x < -0.55 ? -0.3 : -0.62, Math.min(x > 0.5 ? 0.6 : 0.8, y)); e.style.opacity = d < 1.5 && !edge ? '0' : '1'; e.style.transform = `translate(${(x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - y * 0.5) * innerHeight}px)`; e.dataset.d = d > 3 ? Math.round(d) + ' m' : ''; }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [game]);
   return <div className="pointer" ref={ref}><svg viewBox="0 0 20 14" aria-hidden><path d="M0 0h20L10 14Z" /></svg></div>;
 }
 /** Los nombres del resto del equipo, sobre sus cabezas. */
@@ -53,7 +54,7 @@ function Aviso() {
 
 export function GameHud({ game }: { game: Game }) {
   const phase = useStore(ui, (s) => s.phase), clock = useStore(ui, (s) => s.clock), b = useStore(ui, (s) => s.banner), t = useStore(ui, (s) => s.toast), card = useStore(ui, (s) => !!s.card), al = useStore(ui, (s) => s.alert), phone = useStore(ui, (s) => s.phone); if (!phase || card || phase === 'night') return null;
-  return <><Purse /><Tasks />{clock && !phone && <div className={'clock' + (phase === 'base' || phase === 'mundo' ? ' soft' : '')}>{clock}</div>}{al && !phone && <div className="alarm" key={al}><Glyph>{I.ojo}</Glyph>{al}</div>}{b && (phase === 'take' || phase === 'cut' || phase === 'base' || phase === 'mundo') && <div className={'banner' + (b.hot ? ' hot' : '')} key={'b' + b.id}><span>{b.text}</span></div>}<Arma /><Volante /><MeterBar /><Reticle /><Pop /><VerdictBar game={game} />{phase !== 'slip' && phase !== 'travel' && <Speech />}<Aviso /><Pointer game={game} /><Tags game={game} />{t && <div className="toast" key={'t' + t.id}><small>{t.top}</small><b>{t.title}</b><span>{t.text}</span></div>}</>;
+  return <><Purse /><Tasks /><Minimapa game={game} />{clock && !phone && <div className={'clock' + (phase === 'base' || phase === 'mundo' ? ' soft' : '')}>{clock}</div>}{al && !phone && <div className="alarm" key={al}><Glyph>{I.ojo}</Glyph>{al}</div>}{b && (phase === 'take' || phase === 'cut' || phase === 'base' || phase === 'mundo') && <div className={'banner' + (b.hot ? ' hot' : '')} key={'b' + b.id}><span>{b.text}</span></div>}<Arma /><Volante /><MeterBar /><Reticle /><Pop /><VerdictBar game={game} />{phase !== 'slip' && phase !== 'travel' && <Speech />}<Aviso /><Pointer game={game} /><Tags game={game} />{t && <div className="toast" key={'t' + t.id}><small>{t.top}</small><b>{t.title}</b><span>{t.text}</span></div>}</>;
 }
 
 export function SlipLayer({ game }: { game: Game }) {

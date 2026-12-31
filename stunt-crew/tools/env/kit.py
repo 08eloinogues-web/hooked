@@ -34,9 +34,9 @@ class Kit:
     def chart(s, w, h, scale=1.0):
         """Reserve a w x h metre rectangle in the lightmap."""
         s.charts.append((w, h, scale)); return len(s.charts)-1
-    def emit(s, mat, v, n, uv, f, grp=None, l=None):
+    def emit(s, mat, v, n, uv, f, grp=None, l=None, raw=False):
         b = s.bufs.setdefault((grp or s.grp, mat), Buf())
-        off = np.array([random.random()*4, random.random()*4]) if uv is not None else 0
+        off = np.array([random.random()*4, random.random()*4]) if uv is not None and not raw else 0
         v = np.asarray(v, float); n = np.asarray(n, float)
         b.add(v @ s.R.T + s.T, n @ s.R.T, np.asarray(uv, float) + off, f, l)
     # colliders ------------------------------------------------------------------

@@ -5,8 +5,9 @@ import type { Stage } from '../Stage';
 
 type Donde = 'trastienda' | 'warehouse';
 interface Hito { id: string; k: string[]; at: P3; yaw?: number; s?: number; /** medio ancho del estorbo, si estorba */ r?: number; si: (s: OrgState) => boolean }
-const hecho = (s: OrgState) => s.made.virelia + s.made.bruma + s.made.noctis, cajas = (s: OrgState) => Object.values(s.stock).reduce((a, n) => a + n, 0);
+const hecho = (s: OrgState) => Object.values(s.made).reduce((a, n) => a + n, 0), cajas = (s: OrgState) => Object.values(s.stock).reduce((a, n) => a + n, 0);
 const pila = (id: string, x: number, z: number, de: number, por: number, yaw = 0): Hito[] => ([[-0.28, 0], [0.28, 0], [-0.02, 1], [0.3, 2]] as const).map(([dx, piso], i) => ({ id: id + i, k: ['box_l'], at: [x + dx * Math.cos(yaw), piso * 0.46, z - dx * Math.sin(yaw)] as P3, yaw: yaw + (i - 1.5) * 0.07, r: piso ? 0 : 0.26, si: (s: OrgState) => cajas(s) >= de + i * por }));
+const alza = (L: Hito[], y: number) => L.map((h) => ({ ...h, at: [h.at[0], h.at[1] + y, h.at[2]] as P3, r: 0 }));
 /** Lo que va apareciendo en la base según va el negocio. Nadie lo coloca: un día está. */
 const HITOS: Record<Donde, Hito[]> = {
   trastienda: [
@@ -19,7 +20,9 @@ const HITOS: Record<Donde, Hito[]> = {
     ...pila('pila', 3.8, 4.6, 4, 5),
   ],
   warehouse: [
-    { id: 'semillero', k: ['semillero'], at: [2.1, 0.84, 4.5], si: () => false },
+    { id: 'pale1', k: ['pale'], at: [7.2, 0, -3.3], r: 0.5, si: (s) => cajas(s) >= 6 }, ...alza(pila('pila', 7.2, -3.3, 6, 6), 0.14), { id: 'pale2', k: ['pale'], at: [5.6, 0, -3.35], yaw: 0.04, r: 0.5, si: (s) => cajas(s) >= 34 }, ...alza(pila('pilb', 5.6, -3.35, 34, 8, 0.04), 0.14),
+    { id: 'pale3', k: ['pale'], at: [4.0, 0, -3.3], yaw: -0.03, r: 0.5, si: (s) => cajas(s) >= 70 }, ...alza(pila('pilc', 4.0, -3.3, 70, 12, -0.03), 0.14),
+    { id: 'maceta1', k: ['maceta1'], at: [-3.2, 0, 1.6], s: 1.5, r: 0.2, si: (s) => s.done >= 12 }, { id: 'maceta2', k: ['maceta0'], at: [8.4, 0, 6.8], yaw: 2, s: 1.6, r: 0.25, si: (s) => s.earned >= 4000 }, { id: 'trofeo', k: ['trophy'], at: [3.95, 0.86, 5.0], yaw: 0.4, si: (s) => s.done >= 25 },
   ],
 };
 export class Crece {

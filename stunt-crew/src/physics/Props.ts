@@ -60,6 +60,17 @@ export const KINDS: Record<string, Kind> = {
   pplug3: { shape: 'cyl', half: [0.032, 0.065, 0.032], flat: true, density: 900, friction: 0.8, bounce: 0.05, damping: 2.5, hand: true, label: 'Enchufe redondo', sound: 'rubber' },
   dolly: { shape: 'box', half: [0.35, 0.07, 0.5], off: [0, -0.06, 0], density: 160, friction: 0.03, bounce: 0.02, damping: 0.4, label: 'Carretilla', sound: 'wood' },
   // --- la organización. Medidas de tools/env/organ.py.
+  // --- el vivero. Medidas de tools/env/plantas.py.
+  brasa: { shape: 'cyl', half: [0.04, 0.056, 0.04], density: 500, friction: 0.9, bounce: 0.05, damping: 2, hand: true, label: 'Brasa de Rescoldo', sound: 'cloth' },
+  copo: { shape: 'cyl', half: [0.052, 0.074, 0.052], density: 400, friction: 0.9, bounce: 0.05, damping: 2, hand: true, label: 'Copo de Escarcha', sound: 'clay' },
+  pluma: { shape: 'cyl', half: [0.026, 0.098, 0.026], density: 500, friction: 0.9, bounce: 0.05, damping: 2, hand: true, label: 'Pluma de Duermevela', sound: 'cloth' },
+  sobre_r: { shape: 'box', half: [0.043, 0.0635, 0.012], density: 300, friction: 1, bounce: 0, damping: 3, hand: true, label: 'Pipas de Rescoldo', sound: 'card' },
+  sobre_e: { shape: 'box', half: [0.043, 0.0635, 0.012], density: 300, friction: 1, bounce: 0, damping: 3, hand: true, label: 'Cristalitos de Escarcha', sound: 'card' },
+  sobre_d: { shape: 'box', half: [0.043, 0.0635, 0.012], density: 300, friction: 1, bounce: 0, damping: 3, hand: true, label: 'Lágrimas de Duermevela', sound: 'card' },
+  regadera: { shape: 'box', half: [0.09, 0.09, 0.12], density: 220, friction: 0.8, bounce: 0.02, damping: 2, hand: true, tool: true, label: 'Regadera', sound: 'metal' },
+  labelr: { shape: 'box', half: [0.0375, 0.005, 0.025], density: 700, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Etiqueta de Rescoldo', sound: 'card' },
+  labele: { shape: 'box', half: [0.0375, 0.005, 0.025], density: 700, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Etiqueta de Escarcha', sound: 'card' },
+  labeld: { shape: 'box', half: [0.0375, 0.005, 0.025], density: 700, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Etiqueta de Duermevela', sound: 'card' },
   bulbo: { shape: 'cyl', half: [0.048, 0.056, 0.048], density: 700, friction: 0.9, bounce: 0.05, damping: 2, hand: true, label: 'Bulbo de Virelia', sound: 'cloth' },
   campana0: { shape: 'cyl', half: [0.045, 0.047, 0.045], density: 700, friction: 0.8, bounce: 0.1, damping: 2, hand: true, label: 'Campanilla lisa', sound: 'cloth' },
   campana1: { shape: 'cyl', half: [0.04, 0.055, 0.04], density: 700, friction: 0.8, bounce: 0.1, damping: 2, hand: true, label: 'Campanilla larga', sound: 'cloth' },
@@ -89,7 +100,7 @@ export const KINDS: Record<string, Kind> = {
   slat_b: { shape: 'box', half: [0.2, 0.01, 0.075], density: 480, friction: 0.6, bounce: 0.15, damping: 0.3, label: '', sound: 'wood' },
   slat_c: { shape: 'box', half: [0.042, 0.011, 0.4], density: 480, friction: 0.6, bounce: 0.15, damping: 0.3, label: '', sound: 'wood' },
 };
-const CAP: Record<string, number> = { bulbo: 12, campana0: 24, campana1: 24, campana2: 24, botella: 20, corcho: 12, cristal: 14, bolsa_c: 14, tarro_c: 10, plank: 24, plugcap: 10, foam: 16, roadwheel: 6, box_s: 4, box_m: 4, box_l: 4, pack_s: 24, pack_m: 24, pack_l: 24,  shard: 90, pot: 14, can: 2, plug: 2, sandbag: 6, dummy: 2, beam: 12, flat: 8, par: 6, carton_l: 90, carton_m: 40, carton_s: 24, crate: 8, drum: 12, cone: 44, tyre: 24, mat: 4, barricade: 4, case: 4, slat_a: 90, slat_b: 90, slat_c: 60 };
+const CAP: Record<string, number> = { brasa: 24, copo: 24, pluma: 24, bulbo: 12, campana0: 24, campana1: 24, campana2: 24, botella: 20, corcho: 12, cristal: 14, bolsa_c: 14, tarro_c: 10, plank: 24, plugcap: 10, foam: 16, roadwheel: 6, box_s: 4, box_m: 4, box_l: 4, pack_s: 24, pack_m: 24, pack_l: 24,  shard: 90, pot: 14, can: 2, plug: 2, sandbag: 6, dummy: 2, beam: 12, flat: 8, par: 6, carton_l: 90, carton_m: 40, carton_s: 24, crate: 8, drum: 12, cone: 44, tyre: 24, mat: 4, barricade: 4, case: 4, slat_a: 90, slat_b: 90, slat_c: 60 };
 
 export interface Prop { /** size, for things cut to length */ scale: THREE.Vector3; /** the name every player in the room knows it by */ net?: string; id: number; kind: string; body: RAPIER.RigidBody; slot: number; prev: THREE.Vector3; prevQ: THREE.Quaternion; pos: THREE.Vector3; quat: THREE.Quaternion; home: { p: V3; ry: number }; alive: boolean; born: number; lastHit: number; moving: boolean }
 export interface Impact { kind: string; sound: Kind['sound']; energy: number; x: number; y: number; z: number }

@@ -5,9 +5,9 @@ import { Vehiculo } from '../play/Vehiculo';
 import type { Studio } from '../world/Studio';
 
 /** Where a part sits when it is shown with the rest of its thing: position, and turn about x, y and z. */
-const POSE: Record<string, [number, number, number, number?, number?, number?]> = { head: [0, 1.35, 0], crank: [0, 0.95, 0.13], campana0: [-0.085, 0, 0, 0, 0, -0.16], campana1: [0, 0.01, 0.05], campana2: [0.085, 0, 0, 0, 0, 0.16], niebla: [0, -0.084, 0], espejo_m: [0, 2.05, 0] };
+const POSE: Record<string, [number, number, number, number?, number?, number?]> = { head: [0, 1.35, 0], crank: [0, 0.95, 0.13], campana0: [-0.085, 0, 0, 0, 0, -0.16], campana1: [0, 0.01, 0.05], campana2: [0.085, 0, 0, 0, 0, 0.16], niebla: [0, -0.084, 0], espejo_m: [0, 2.05, 0], luna: [0, 1.735, 0.02] };
 /** The way each thing looks best on arrival: yaw, pitch, and how much of the frame it may fill. */
-const VIEW: Record<string, [number, number, number]> = { kestrel: [0.75, 0.16, 1.1], kestrel_r: [0.75, 0.16, 1.1], wrap: [0.5, 0.3, 0.9], gloves: [0.5, 0.45, 0.9], boots: [0.9, 0.3, 0.9], insurance: [0.35, 0.35, 0.85], runner: [0.4, 0.15, 0.85], virelia: [0.2, 0.12, 0.8], bruma: [0.4, 0.14, 0.8], noctis: [0.4, 0.22, 0.85], resonador: [0.45, 0.1, 0.9], nebulizadora: [0.5, 0.14, 0.9], condensador: [0.5, 0.12, 0.95], tyres: [1.0, 0.12, 0.85], driver: [1.9, 0.15, 0.85] };
+const VIEW: Record<string, [number, number, number]> = { kestrel: [0.75, 0.16, 1.1], kestrel_r: [0.75, 0.16, 1.1], wrap: [0.5, 0.3, 0.9], gloves: [0.5, 0.45, 0.9], boots: [0.9, 0.3, 0.9], insurance: [0.35, 0.35, 0.85], runner: [0.4, 0.15, 0.85], virelia: [0.2, 0.12, 0.8], bruma: [0.4, 0.14, 0.8], noctis: [0.4, 0.22, 0.85], resonador: [0.45, 0.1, 0.9], nebulizadora: [0.5, 0.14, 0.9], condensador: [0.5, 0.12, 0.95], rescoldo: [0.4, 0.2, 0.8], escarcha: [0.4, 0.25, 0.8], duermevela: [0.4, 0.15, 0.85], bancal: [0.5, 0.2, 0.95], tierra: [0.4, 0.2, 0.85], semr: [0.35, 0.12, 0.8], seme: [0.35, 0.12, 0.8], semd: [0.35, 0.12, 0.8], tyres: [1.0, 0.12, 0.85], driver: [1.9, 0.15, 0.85] };
 const DYE: Partial<Record<ItemId, [number, number, number]>> = { look_bone: [0.42, 0.38, 0.31], look_red: [0.3, 0.032, 0.012], look_navy: [0.018, 0.034, 0.07] };
 
 /** A dark room with a turntable, for looking at things before paying for them. Same models and materials as in the world. */

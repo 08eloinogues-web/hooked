@@ -1,5 +1,5 @@
 import { BARRIO_IDS, BARRIOS, BOXES, CONTACTS, contact, MachineId, NAMES, PersonId, PRODUCTS, PROPERTIES, PROPERTY_IDS, RAW_IDS, RAWS, worker, BarrioId, PropertyId } from './catalog';
-import { act, DIA, euro, knows, level, makes, offer, olvida, order, org, pace, precioLocal, querer, rel, seFia, Shift, shift, tell } from './org';
+import { act, crecen, DIA, euro, knows, level, makes, offer, olvida, order, org, pace, precioLocal, querer, rel, seFia, Shift, shift, tell } from './org';
 
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 /** Lo que cuenta alguien del equipo cuando no estás delante. */
@@ -11,7 +11,7 @@ export class Marcha {
   alTurno: (id: PersonId, r: Shift) => boolean = () => false; dormido: (id: PersonId) => boolean = () => false; averia: (m: MachineId) => void = () => {}; suena: () => void = () => {}; alFin: () => void = () => {}; visita: () => boolean = () => false; private fin = -1;
   tick(dt: number) {
     if ((this.seg += dt) < 1) return; this.seg -= 1; this.t++; const s = org.get();
-    if (s.min >= DIA) { if (this.fin !== s.day) { this.fin = s.day; this.alFin(); } return; } org.set({ min: Math.min(DIA, s.min + 0.9) }); if (this.visita()) return;
+    if (s.min >= DIA) { if (this.fin !== s.day) { this.fin = s.day; this.alFin(); } return; } org.set({ min: Math.min(DIA, s.min + 0.9) }); crecen(0.9); if (this.visita()) return;
     for (const w of s.staff) { if (!w.task || this.dormido(w.id)) continue; const left = (this.turno.get(w.id) ?? pace(w.id) * (0.3 + Math.random() * 0.5)) - 1; if (left > 0) { this.turno.set(w.id, left); continue; } this.turno.set(w.id, pace(w.id) * (0.85 + Math.random() * 0.3)); const rota = this.rota(), r = shift(w.id); const br = this.rota(); if (br && br !== rota) this.averia(br); if (!this.alTurno(w.id, r)) this.cuenta(w.id, r); }
     if ((this.oferta -= 1) <= 0) { this.oferta = 42 + Math.random() * 38; if (s.orders.filter((o) => o.state === 'oferta').length < (level() > 1 ? 3 : 2)) { if (offer(s.done === 0 && !s.orders.length ? 'remedios' : undefined)) this.suena(); } }
     if (s.done > 0 && (this.suceso -= 1) <= 0) { this.suceso = 80 + Math.random() * 60; this.sorpresa(); }

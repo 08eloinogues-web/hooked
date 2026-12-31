@@ -8,12 +8,22 @@ import type { Modelo, Pintura } from '../Vehiculo';
 import type { P2 } from './Grafo';
 
 const L = 2, V = (x: number, z: number) => new THREE.Vector3(x, 0, z);
-/** Una vuelta a una manzana (o a varias) por el carril derecho. En sentido horario visto desde arriba. */
-function vuelta(x0: number, z0: number, x1: number, z1: number, horario: boolean) {
-  // por la derecha: en sentido horario se va por dentro de la manzana; al revés, por fuera
-  const s = horario ? L : -L, X0 = x0 + s, X1 = x1 - s, Z0 = z0 + s, Z1 = z1 - s, r = horario ? 4.2 : 6.5; const p: THREE.Vector3[] = []; const tramo = (ax: number, az: number, bx: number, bz: number) => { const l = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.round(l / 9)); for (let i = 0; i <= n; i++) p.push(V(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)); }; const giro = (cx: number, cz: number, ax: number, az: number, bx: number, bz: number) => { for (const u of [0.3, 0.7]) p.push(V((1 - u) ** 2 * ax + 2 * u * (1 - u) * cx + u * u * bx, (1 - u) ** 2 * az + 2 * u * (1 - u) * cz + u * u * bz)); };
-  tramo(X0 + r, Z0, X1 - r, Z0); giro(X1, Z0, X1 - r, Z0, X1, Z0 + r); tramo(X1, Z0 + r, X1, Z1 - r); giro(X1, Z1, X1, Z1 - r, X1 - r, Z1); tramo(X1 - r, Z1, X0 + r, Z1); giro(X0, Z1, X0 + r, Z1, X0, Z1 - r); tramo(X0, Z1 - r, X0, Z0 + r); giro(X0, Z0, X0, Z0 + r, X0 + r, Z0); if (!horario) p.reverse(); return new THREE.CatmullRomCurve3(p, true, 'centripetal');
+const GX = -152, GZ = -10;
+/** Una vuelta cerrada por los ejes de las calles, siempre por la derecha; la glorieta se rodea al revés que las agujas. */
+function vuelta(N: [number, number][]) {
+  const p: THREE.Vector3[] = [], n = N.length, dir = (a: [number, number], b: [number, number]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, glo = (q: [number, number]) => q[0] === GX && q[1] === GZ, ancho = (a: [number, number], b: [number, number]) => (a[1] === GZ && b[1] === GZ && Math.max(a[0], b[0]) <= -96 ? 3.1 : L);
+  for (let i = 0; i < n; i++) {
+    const a = N[(i + n - 1) % n], b = N[i], c = N[(i + 1) % n], d0 = dir(a, b), d1 = dir(b, c), s0 = ancho(a, b), s1 = ancho(b, c), cruz = d0[0] * d1[1] - d0[1] * d1[0], ent = (r: number): [number, number] => [b[0] - d0[0] * r - d0[1] * s0, b[1] - d0[1] * r + d0[0] * s0], sal = (r: number): [number, number] => [b[0] + d1[0] * r - d1[1] * s1, b[1] + d1[1] * r + d1[0] * s1];
+    if (glo(b)) { const e = ent(20), f = sal(20); p.push(V(...e), V(...ent(16.4))); let t0 = Math.atan2(-d0[1], -d0[0]) - 0.52, t1 = Math.atan2(d1[1], d1[0]) + 0.52; while (t1 > t0 + 0.2) t1 -= Math.PI * 2; const m = Math.max(1, Math.round((t0 - t1) / 0.4)); for (let k = 0; k <= m; k++) { const t = t0 + ((t1 - t0) * k) / m; p.push(V(GX + Math.cos(t) * 10.3, GZ + Math.sin(t) * 10.3)); } p.push(V(...sal(16.4)), V(...f)); }
+    else if (Math.abs(cruz) < 0.1) { p.push(V(...ent(7)), V(...sal(7))); }
+    else { const r = cruz > 0 ? 4.2 : 6.5, C: [number, number] = [b[0] - d0[1] * s0 - d1[1] * s1, b[1] + d0[0] * s0 + d1[0] * s1], A = [C[0] - d0[0] * r, C[1] - d0[1] * r], B = [C[0] + d1[0] * r, C[1] + d1[1] * r]; p.push(V(A[0], A[1])); for (const u of [0.3, 0.7]) p.push(V((1 - u) ** 2 * A[0] + 2 * u * (1 - u) * C[0] + u * u * B[0], (1 - u) ** 2 * A[1] + 2 * u * (1 - u) * C[1] + u * u * B[1])); p.push(V(B[0], B[1])); }
+  }
+  // puntos intermedios en las rectas, para que la curva no se comba
+  const q: THREE.Vector3[] = []; p.forEach((a, i) => { q.push(a); const b = p[(i + 1) % p.length], l = a.distanceTo(b), m = Math.floor(l / 9); for (let k = 1; k <= m; k++) q.push(a.clone().lerp(b, k / (m + 1))); }); return new THREE.CatmullRomCurve3(q.filter((a, i) => a.distanceTo(q[(i + 1) % q.length]) > 0.05), true, 'centripetal');
 }
+const manzana = (x0: number, z0: number, x1: number, z1: number, horario: boolean): [number, number][] => (horario ? [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] : [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]);
+/** Coches de otra gente, aparcados: dónde, hacia dónde y cuál. Su bulto lo pone la calle. */
+export const APARCADOS: [number, number, number, Modelo, Pintura][] = [[-143.65, 29.5, 0, 'berlina', 'plata'], [-138.25, 29.5, Math.PI, 'turismo', 'verde'], [-135.55, 29.3, 0, 'suv', 'tinto'], [-130.15, 29.5, 0, 'turismo', 'arena'], [-124.75, 29.4, Math.PI, 'furgoneta', 'cielo'], [-116.65, 29.5, 0, 'berlina', 'azul'], [-131.2, 9.4, 0, 'suv', 'hueso'], [-161.9, -31.2, -Math.PI / 2, 'deportivo', 'negro'], [-161.9, 18.8, -Math.PI / 2, 'berlina', 'grafito'], [-161.9, 50.8, -Math.PI / 2, 'suv', 'plata']];
 /** Resplandor pequeño delante de cada óptica; el cristal ya brilla por sí mismo. */
 export function halos(d: { xn: number; xt: number; W: number; H: number }, root: THREE.Object3D) { return [[d.xn + 0.02, 0.62, 1], [d.xn + 0.02, -0.62, 1], [d.xt - 0.03, 0.7, 0], [d.xt - 0.03, -0.7, 0]].map(([x, z, f]) => { const s = halo(f ? '#ffe9c4' : '#ff3216', f ? 0.55 : 0.3); s.position.set(x, 0.12, z * d.W); s.visible = false; root.add(s); return s; }); }
 interface Coche { c: LineCar; top: number; espera: number; faros: THREE.Sprite[]; pita: number }
@@ -21,8 +31,8 @@ interface Coche { c: LineCar; top: number; espera: number; faros: THREE.Sprite[]
 export class Trafico {
   coches: Coche[] = [];
   constructor(ph: Physics, studio: Studio, private grupo: THREE.Object3D, n: number) {
-    const R: [number, number, number, number, boolean, Modelo, Pintura, number][] = [[-96, -64, -40, -10, true, 'turismo', 'teja', 8.4], [-40, -64, 92, 50, true, 'furgoneta', 'blanco', 9.2], [-96, -10, 30, 50, false, 'berlina', 'plata', 8.8], [30, -64, 92, -10, false, 'suv', 'grafito', 8], [-96, -64, 92, 50, true, 'deportivo', 'azul', 10.6], [-40, -10, 30, 50, true, 'turismo', 'cielo', 7.6], [-96, -64, 92, 50, true, 'camion', 'blanco', 8.2], [-40, -64, 92, 50, true, 'berlina', 'negro', 9.6]];
-    for (const [x0, z0, x1, z1, h, k, pin, top] of R.slice(0, n)) { const c = new LineCar(ph, studio, k, pin, vuelta(x0, z0, x1, z1, h)); c.warp(c.length * (this.coches.length * 0.37 % 1)); grupo.add(c.root); const faros = halos(c.auto.d, c.root); this.coches.push({ c, top, espera: 0, faros, pita: 0 }); }
+    const R: [[number, number][], Modelo, Pintura, number][] = [[manzana(-96, -64, -40, -10, true), 'turismo', 'teja', 8.4], [[[-152, -10], [-96, -10], [30, -10], [30, 50], [-96, 50], [-152, 50]], 'berlina', 'plata', 9.4], [manzana(-40, -64, 92, 50, true), 'furgoneta', 'blanco', 9.2], [[[-152, -64], [-96, -64], [-96, -10], [-152, -10]], 'suv', 'tinto', 8.6], [manzana(30, -64, 92, -10, false), 'suv', 'grafito', 8], [[[-152, -10], [-152, 50], [92, 50], [92, -10]], 'camion', 'blanco', 8.4], [manzana(-40, -10, 30, 50, true), 'turismo', 'cielo', 7.6], [manzana(-152, -64, 92, 50, true), 'deportivo', 'azul', 10.6], [[[-96, -10], [-152, -10], [-152, 50], [-96, 50]], 'turismo', 'arena', 8], [manzana(-40, -64, 92, 50, true), 'berlina', 'negro', 9.6]];
+    for (const [N, k, pin, top] of R.slice(0, n)) { const c = new LineCar(ph, studio, k, pin, vuelta(N)); c.warp(c.length * (this.coches.length * 0.37 % 1)); grupo.add(c.root); const faros = halos(c.auto.d, c.root); this.coches.push({ c, top, espera: 0, faros, pita: 0 }); }
   }
   /** Quien conduce: cualquiera del pueblo, sentado. */
   async conductores(cara: (i: number) => Promise<CrewModel | null>) { for (const [i, q] of [...this.coches].entries()) { const m = await cara(i + 2); if (!m || !this.coches.includes(q)) return; q.c.auto.sienta(m); } }

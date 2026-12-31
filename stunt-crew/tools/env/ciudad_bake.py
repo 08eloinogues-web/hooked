@@ -7,12 +7,43 @@ CELL = 46.0
 if mode == 'junta':
     import glb, subprocess; from PIL import Image; OUT, GP = sys.argv[3], sys.argv[4]; os.makedirs(OUT, exist_ok=True); meta = json.load(open(out+'/world.json')); import pyoidn
     LM = {}
+    def tapado(H):
+        """Texels del suelo que quedaron bajo grietas y manchas: al hornear no son transparentes y les quitan la luz."""
+        from PIL import ImageDraw; g = np.load(out+'/geo.npz'); P, F = g['vc__pintura|POSITION'], g['vc__pintura|F'].reshape(-1,3); Q = [P[f][:,:2] for f in F if P[f][:,2].max() < .06]; M_ = Image.new('L',(H,H),0); D = ImageDraw.Draw(M_)
+        for n in ('calzada','baldosa','adoquin','cemento'):
+            V_, T_, G_ = (g[f'lm__{n}|{a}'] for a in ('POSITION','TEXCOORD_1','F')); G_ = G_.reshape(-1,3); A = V_[G_]; lo, hi = A[:,:,:2].min(1), A[:,:,:2].max(1); llano = A[:,:,2].max(1) < .3
+            for q in Q:
+                for t in np.nonzero(llano&(lo[:,0]<q[:,0].max())&(hi[:,0]>q[:,0].min())&(lo[:,1]<q[:,1].max())&(hi[:,1]>q[:,1].min()))[0]:
+                    a, b, c = A[t][:,:2]; B = np.array([b-a,c-a]).T
+                    if abs(np.linalg.det(B)) < 1e-9: continue
+                    poly = [np.array(p) for p in q]                          # recorta la mancha con el triángulo del suelo
+                    for i in range(3):
+                        u, v, w = (a,b,c)[i], (a,b,c)[(i+1)%3], (a,b,c)[(i+2)%3]; nn = np.array([-(v-u)[1],(v-u)[0]]); nn = nn*np.sign(nn@(w-u)); N_ = []
+                        for j in range(len(poly)):
+                            p0, p1 = poly[j], poly[(j+1)%len(poly)]; d0, d1 = nn@(p0-u), nn@(p1-u)
+                            if d0 >= 0: N_.append(p0)
+                            if d0*d1 < 0: N_.append(p0+(p1-p0)*d0/(d0-d1))
+                        poly = N_
+                        if len(poly) < 3: break
+                    if len(poly) < 3: continue
+                    U = T_[G_[t]]; k_ = np.linalg.solve(B,(np.array(poly)-a).T).T; uv = U[0]+k_[:,:1]*(U[1]-U[0])+k_[:,1:]*(U[2]-U[0]); D.polygon([(float(x*H),float((1-y)*H)) for x,y in uv],fill=255,outline=255)
+        m = np.array(M_) > 0
+        for _ in range(3): m[1:-1,1:-1] |= m[:-2,1:-1]|m[2:,1:-1]|m[1:-1,:-2]|m[1:-1,2:]
+        return m
+    def rellena(L, m):
+        """Extiende la luz de alrededor hacia dentro de los huecos, por niveles."""
+        w = (~m).astype('f4'); pir = [(L*w[...,None],w)]
+        while pir[-1][1].shape[0] > 32: a, b = pir[-1]; h = a.shape[0]//2; pir.append((a.reshape(h,2,h,2,-1).mean((1,3)),b.reshape(h,2,h,2).mean((1,3))))
+        r = pir[-1][0]/np.maximum(pir[-1][1],1e-6)[...,None]
+        for a, b in pir[-2::-1]: r = np.repeat(np.repeat(r,2,0),2,1); r = (np.roll(r,1,0)+np.roll(r,-1,0)+np.roll(r,1,1)+np.roll(r,-1,1)+2*r)/6; q = np.minimum(b,1)[...,None]; r = np.where(q > .5, a/np.maximum(b,1e-6)[...,None], r)
+        return np.where(m[...,None],r,L).astype('f4')
+    HUECO = None
     for q in ('cielo','faroles'):
-        L = np.load(f'{out}/lm_{q}.npy').astype('f4'); L = pyoidn.denoise(np.ascontiguousarray(L), hdr=True, filter_type='RTLightmap').mean(-1); LM[q] = L; im = np.sqrt(np.clip(L/1.8,0,1))[::-1]; Image.fromarray((im*255+.5).astype('u1')).convert('RGB').save(f'{OUT}/{q}.webp', quality=80, method=5); print(q, L.mean(), np.percentile(L,99.5))
+        L = np.load(f'{out}/lm_{q}.npy').astype('f4'); HUECO = tapado(L.shape[0]) if HUECO is None else HUECO; print('tapado', HUECO.mean()); L = rellena(L,HUECO); L = pyoidn.denoise(np.ascontiguousarray(L), hdr=True, filter_type='RTLightmap').mean(-1); LM[q] = L; im = np.sqrt(np.clip(L/1.8,0,1))[::-1]; Image.fromarray((im*255+.5).astype('u1')).convert('RGB').save(f'{OUT}/{q}.webp', quality=80, method=5); print(q, L.mean(), np.percentile(L,99.5))
     g = np.load(out+'/geo.npz'); names = sorted({k.split('|')[0] for k in g.files}); V = {q: np.load(f'{out}/vc_{q}.npz') for q in LM}
     # cuánta luz hay a ras de suelo, por metros: para la gente
     bx,by,bw,bd = meta['bounds']; grid = {q: np.full((bd,bw),np.nan) for q in LM}
-    for n in ('calzada','baldosa','adoquin','cemento','baldosa_bar','wood_floor'):
+    for n in ('calzada','baldosa','adoquin','cemento','cesped','baldosa_bar','wood_floor'):
         P, T, F = (g[f'lm__{n}|{a}'] for a in ('POSITION','TEXCOORD_1','F')); H = LM['cielo'].shape[0]
         for t in F.reshape(-1,3):
             a, b, c = P[t][:,:2]; den = (b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
@@ -25,19 +56,32 @@ if mode == 'junta':
                     uv = T[t[0]]*u+T[t[1]]*v+T[t[2]]*w; yy = int((1-uv[1])*H); xx = int(uv[0]*H)
                     for q in LM: grid[q][j,i] = LM[q][max(yy-2,0):yy+3,max(xx-2,0):xx+3].mean()
     for q in LM: G = np.where(np.isnan(grid[q]),.3,grid[q]); meta['luz_'+q] = [round(float(x),2) for x in G.ravel()]
-    # las hojas: una carta por cada cuatro vértices, con su trozo de lámina
-    import ciudad as W, kit; r = W.RR['fronda']; q = len(g['vc__fronda|TEXCOORD_0'])//4; g = {k_: g[k_] for k_ in g.files}; g['vc__fronda|TEXCOORD_0'] = np.tile(np.array([(r[0],r[1]),(r[2],r[1]),(r[2],r[3]),(r[0],r[3])]),(q,1))
+    import ciudad as W, kit; g = {k_: g[k_] for k_ in g.files}
     W.build(); t = kit.Kit(); t.seg = 2.4; W.traseras(t); extra = {}; wall = {q_: float(np.median(LM[q_][LM[q_] > .02])) for q_ in LM}; print('luz de pared', wall)
     for (gr, m), b in t.bufs.items(): P = np.concatenate(b.v); c0 = np.array([np.sqrt(min(1,wall[q_]*x/1.8)) for q_, x in (('cielo',.95),('faroles',.6))]); c = np.tile(np.r_[c0,0,1],(len(P),1)); c[:,0] *= np.clip(.62+P[:,2]*.045,.6,1); extra[f'{gr}__{m}'] = (dict(POSITION=P,NORMAL=np.concatenate(b.n),TEXCOORD_0=np.concatenate(b.uv),COLOR_0=c),glb.tris(b.f))
+    LISO = {n.split('__')[1] for n in list(names)+list(extra) if n[:2] in ('vc','dt')}; import re; LISO = sorted(m for m in LISO if not re.match(r'^(emis_|glass|ventana|escaparate|follaje|fronda|agua|decal|pintura|rotulo|line_|lejos|monte|corteza|teja|roof|set_brick|calzada|baldosa|adoquin|cesped|albero|seto|cladding|wood_floor|cemento)',m)); meta['paleta'] = LISO; PAL = {}; print('paleta', len(LISO))
+    cas = [];
+    for R_, T_, w_, h_, d_, f_, m_ in W.FILAS: q = np.array([R_@np.array(c)+T_ for c in ((0,0,0),(w_,d_,0))]); lo, hi = q.min(0), q.max(0); cas.append([round(float(v),1) for v in (lo[0],-hi[1],hi[0]-lo[0],hi[1]-lo[1])]+[0])
+    cas += [[-33.4,3.4,13.4,13,1],[-17.6,22.9,40.8,20.5,1],[-138.5,20,17,6.6,1],[-137,4.5,17,11,2],[79.2,28.5,3,9,1]]+[[-175.5,-y-14,9.5,12,0] for y in (27,43,-23,-39,-55)]; meta['plano'] = dict(casas=cas, arboles=[[round(x,1),round(-y,1)] for x,y in W.TREES])
     M = []
+    def trocea(n, at, F):
+        F = np.asarray(F).reshape(-1,3); c = at['POSITION'][F].mean(1); far = (c[:,0] < -214)|(c[:,0] > 124)|(c[:,1] > 84)|(c[:,1] < -92); cell = (np.floor((c[:,0]+214)/CELL)*100+np.floor((c[:,1]+92)/CELL)).astype(int); cell[far] = 9000+(np.floor((np.arctan2(c[far][:,1],c[far][:,0]+45)+math.pi)*8/math.pi)).astype(int)
+        for q in np.unique(cell):
+            f = F[cell == q]; u, inv = np.unique(f, return_inverse=True); M.append((f'{n}__{q}', n, {a: v[u] for a, v in at.items()}, inv.reshape(-1,3)))
     for n in names:
         at = {a: g[f'{n}|{a}'] for a in ('POSITION','NORMAL','TEXCOORD_0','TEXCOORD_1') if f'{n}|{a}' in g}; F = g[f'{n}|F']; grp = n.split('__')[0]
         if grp in ('vc','dt') and n in V['cielo'].files: at['COLOR_0'] = np.stack([np.sqrt(np.clip(V[q][n].mean(-1)/1.8,0,1)) for q in ('cielo','faroles')]+[np.zeros(len(at['POSITION'])),np.ones(len(at['POSITION']))],1)
+        if 'COLOR_0' in at:                                               # vértices metidos en otro volumen: se les da la luz de su alrededor
+            P_, N_ = at['POSITION'], at['NORMAL']; ix = np.clip((P_[:,0]-bx).astype(int),0,bw-1); iy = np.clip((P_[:,1]-by).astype(int),0,bd-1)
+            for c_, q in enumerate(('cielo','faroles')):
+                G_ = np.array(meta['luz_'+q]).reshape(bd,bw)[iy,ix]; suelo = (P_[:,2] < .3) & (N_[:,2] > .7); m_ = np.where(suelo, G_*.85, (.34 if q == 'cielo' else .10)*np.median(LM[q][LM[q] > .02])*(1+.4*N_[:,2])); at['COLOR_0'][:,c_] = np.maximum(at['COLOR_0'][:,c_], np.sqrt(np.clip(m_/1.8,0,1)))
         if n in extra: X, XF = extra.pop(n); lo = len(at['POSITION']); at = {a: np.concatenate([at[a],X[a]]) for a in at if a in X}; F = np.concatenate([np.asarray(F).reshape(-1,3),np.asarray(XF).reshape(-1,3)+lo])
-        c = at['POSITION'][F].mean(1); far = np.abs(c-[-2,0,0])[:,:2].max(1) > 125; cell = (np.floor((c[:,0]+112)/CELL)*100+np.floor((c[:,1]+92)/CELL)).astype(int); cell[far] = 9999
-        for q in np.unique(cell):
-            f = F[cell == q]; u, inv = np.unique(f, return_inverse=True); M.append((f'{n}__{q}', n, {a: v[u] for a, v in at.items()}, inv.reshape(-1,3)))
-    print('sueltos', [(k_,len(v[1])) for k_, v in extra.items()]); [M.append((f'{k_}__0',k_,*v)) for k_, v in extra.items()]
+        if grp in ('vc','dt') and n.split('__')[1] in LISO:              # los lisos se juntan: el color va por número
+            at['COLOR_0'] = np.array(at['COLOR_0'],float); at['COLOR_0'][:,2] = LISO.index(n.split('__')[1])/255; PAL.setdefault(grp,[]).append((at,np.asarray(F).reshape(-1,3))); continue
+        trocea(n,at,F)
+    for grp, L_ in PAL.items():
+        o = np.cumsum([0]+[len(a_['POSITION']) for a_,_ in L_]); trocea(f'{grp}__pal',{a: np.concatenate([a_[a] for a_,_ in L_]) for a in ('POSITION','NORMAL','TEXCOORD_0','COLOR_0')},np.concatenate([f_+o[i] for i,(_,f_) in enumerate(L_)]))
+    for k_ in list(extra): X, XF = extra.pop(k_); trocea(k_,X,XF)
     glb.write(out+'/raw.glb', M); print('mallas', len(M)); subprocess.check_call([GP,'-i',out+'/raw.glb','-o',OUT+'/pueblo.glb','-cc','-kv','-km','-kn','-vtf','-vpf','-vn','8','-vc','8']); json.dump(meta, open(OUT+'/world.json','w'), separators=(',',':'))
     for f in os.listdir(OUT): print(f, os.path.getsize(OUT+'/'+f)//1024, 'KB')
     sys.exit()
@@ -63,7 +107,7 @@ if night: [lamp('POINT' if p[2] < 9 else 'SPOT', p, W.LAMP_W if p[2] < 9 else 14
 else: bg.inputs[0].default_value = (1,1,1,1); bg.inputs[1].default_value = 1.0
 if mode == 'foto':
     sc.cycles.use_denoising = True; sun = lamp('SUN',(0,0,50),3.2,(1,.93,.8)); sun.rotation_euler = (.75,.2,.9); bg.inputs[0].default_value = (.5,.66,.95,1)
-    for n,(p,l,f) in dict(casa=((-62,12,1.7),(-78,-3,3),70), plaza=((-30,16,1.7),(5,38,4),75), muelle=((-60,-58,1.7),(10,-74,4),75), alta=((38,8,1.7),(66,18,4),75), aire=((-120,-120,95),(0,0,0),55), tienda=((-62.0,2.6,1.65),(-57.5,-5,1.1),85), bar=((-75.6,17.6,1.65),(-79,24,1.1),85), tiro=((46,2.4,1.7),(43,-16,1.3),80), taller=((-24.5,9,1.8),(-28,-9,1.5),75)).items():
+    for n,(p,l,f) in dict(casa=((-62,12,1.7),(-78,-3,3),70), plaza=((-30,16,1.7),(5,38,4),75), muelle=((-60,-58,1.7),(10,-74,4),75), alta=((38,8,1.7),(66,18,4),75), aire=((-120,-120,95),(0,0,0),55), tienda=((-62.0,2.6,1.65),(-57.5,-5,1.1),85), bar=((-75.6,17.6,1.65),(-79,24,1.1),85), glorieta=((-122,-1,7),(-156,14,1),70), gaso=((-150,-24,1.7+6),(-126,-10,2),70), parque=((-140,22,3),(-126,42,1),75), afueras=((-150,52,2.2),(-164,34,2),75), oeste=((-250,-60,70),(-130,10,0),55), calle=((-60,7.4,1.75),(-88,14,4),75), calle2=((52,60.5,1.75),(80,66,5),75), bloques=((-104,-55,1.75),(-130,-44,6),75), zapa=((-93,40,1.75),(-101,60,5),75), tiro=((46,2.4,1.7),(43,-16,1.3),80), taller=((-24.5,9,1.8),(-28,-9,1.5),75)).items():
         if len(sys.argv) > 5 and n not in sys.argv[5:]: continue
         S.camera(sc,p,l,f); sc.render.filepath = f'{out}/{n}.png'; bpy.ops.render.render(write_still=True)
     sys.exit()

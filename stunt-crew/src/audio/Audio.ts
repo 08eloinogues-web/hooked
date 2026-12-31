@@ -1,7 +1,7 @@
 import { settings } from '../core/settings';
 
 type Mat = 'card' | 'wood' | 'metal' | 'rubber' | 'cloth' | 'clay';
-export type Loop = 'water' | 'engine' | 'skid' | 'chase' | 'sea' | 'drill' | 'saw' | 'phone';
+export type Loop = 'water' | 'engine' | 'skid' | 'chase' | 'sea' | 'lluvia' | 'drill' | 'saw' | 'phone';
 /** Synthesised foley: filtered noise bodies plus a few damped modes per material. No audio files. */
 export class Audio {
   private ctx?: AudioContext; private out!: GainNode; private room!: ConvolverNode; private noise!: AudioBuffer; private hum!: GainNode; private voices = 0; private L = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -40,6 +40,7 @@ export class Audio {
     if (!l) {
       if (level <= 0) return; const g = c.createGain(); g.gain.value = 0; g.connect(this.out); const noise = (type: BiquadFilterType, f: number, q: number, a: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const v = c.createGain(); v.gain.value = a; s.connect(fl).connect(v).connect(g); s.start(); return fl; };
       if (k === 'water') { const a = noise('bandpass', 1500, 0.7, 0.5), b = noise('lowpass', 420, 2, 0.5); l = { g, set: (q) => { a.frequency.setTargetAtTime(1100 + q * 1500, c.currentTime, 0.08); b.frequency.setTargetAtTime(300 + q * 420, c.currentTime, 0.08); } }; }
+      else if (k === 'lluvia') { noise('highpass', 2600, 0.3, 0.32); noise('bandpass', 850, 0.4, 0.3); l = { g, set: () => {} }; }
       else if (k === 'sea') { noise('lowpass', 380, 0.4, 0.6); noise('bandpass', 900, 0.3, 0.08); l = { g, set: () => {} }; }
       else if (k === 'drill' || k === 'saw') { const lp = c.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = k === 'saw' ? 2400 : 1100; lp.Q.value = 0.7; lp.connect(g); const os = [1, 2.02, 3.97].map((m) => { const o = c.createOscillator(); o.type = 'sawtooth'; const a = c.createGain(); a.gain.value = 0.3 / m; o.connect(a).connect(lp); o.start(); return { o, m }; }); noise('bandpass', k === 'saw' ? 4200 : 2600, 0.8, 0.35); const base = k === 'saw' ? 210 : 96; l = { g, set: (q) => { for (const { o, m } of os) o.frequency.setTargetAtTime(base * (1.35 - q * 0.6) * m, c.currentTime, 0.03); } }; }
       else if (k === 'phone') { const lfo = c.createOscillator(), a = c.createGain(), d = c.createGain(); lfo.type = 'square'; lfo.frequency.value = 22; d.gain.value = 0.5; a.gain.value = 0.5; lfo.connect(d).connect(a.gain); for (const f of [1180, 1490]) { const o = c.createOscillator(); o.frequency.value = f; o.connect(a); o.start(); } lfo.start(); a.connect(g); l = { g, set: () => {} }; }
