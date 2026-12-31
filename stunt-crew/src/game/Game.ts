@@ -132,9 +132,9 @@ export class Game {
   }
   private playCamera(x: number, y: number, z: number, dt: number) {
     const c = this.view.camera; if (this.enter < 1) { c.fov = this.enterFrom.fov; }
-    this.cam.update(this.player.s, x, y, z, dt, c); if (this.enter >= 1) this.shoot?.asoma(c, x, y, z);
+    this.cam.update(this.player.s, x, y, z, dt, c); const mano = this.enter >= 1 ? this.shoot?.asoma(c) ?? 0 : 0;
     if (this.enter < 1) { this.enter = Math.min(1, this.enter + dt / 1.9); const e = smooth(this.enter); c.position.lerpVectors(this.enterFrom.p, this._p.copy(c.position), e); c.quaternion.slerpQuaternions(this.enterFrom.q, this._q.copy(c.quaternion), e); c.fov = this.enterFrom.fov + (settings.get().fov - this.enterFrom.fov) * e; this.offset(this.enterFrom.shift * (1 - e)); c.updateProjectionMatrix(); if (this.enter > 0.7 && ui.get().entering) ui.set({ entering: false }); } else this.offset(0);
-    this.crewFx.fade.value = this.cam.near; const near = this.cam.near > 0.15 || this.enter < 1; if (this.crew.root.visible !== near) this.crew.root.visible = near;
+    this.crewFx.fade.value = mano > 0.02 ? 1 : this.cam.near; const near = this.cam.near > 0.15 || this.enter < 1 || mano > 0.02; if (this.crew.root.visible !== near) this.crew.root.visible = near;
   }
   private _p = new THREE.Vector3(); private _q = new THREE.Quaternion();
   /** Lens shift, so menu text and subject share the frame without tilting the room. */

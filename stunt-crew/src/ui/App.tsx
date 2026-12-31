@@ -4,7 +4,8 @@ import { resetSettings, Settings, settings } from '../core/settings';
 import type { Game } from '../game/Game';
 import { Prompt, ui } from '../game/state';
 import { org, resetOrg } from '../org/org';
-import { BolsaLayer, Charla, GameHud, NightLayer, TravelCard } from './Hud';
+import { Inventario } from './Inventario';
+import { Charla, GameHud, NightLayer, TravelCard } from './Hud';
 import { Cine, Recibos } from './Escena';
 import { Phone, phoneBack } from './Phone';
 
@@ -82,7 +83,7 @@ export function App({ game }: { game: Game }) {
     <Layer on={s === 'cover'} className="shade"><div className="column"><div className="rise"><Wordmark /><p className="tagline">TRES PRODUCTOS. UNA CIUDAD. NINGÚN TESTIGO.</p></div><button className="btn" data-first style={{ marginTop: 'var(--s6)' }} onClick={() => game.toMenu()}>JUGAR</button></div></Layer>
     <Layer on={s === 'menu' && !set && !coop} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: started ? 'CONTINUAR' : 'JUGAR', note: started ? `Día ${day}` : 'Una ciudad nueva y nadie que te conozca', run: () => game.career() }, { label: 'COOPERATIVO', note: 'Un pueblo, de dos a cuatro personas', run: () => ui.set({ coop: true }) }, ...(started ? [{ label: sure ? '¿BORRAR TODO?' : 'PARTIDA NUEVA', note: sure ? 'Pulsa otra vez para confirmar' : 'Desde cero', run: () => { if (sure) { resetOrg(); setSure(false); game.again(); } else setSure(true); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }]} /></div></Layer>
     {s === 'play' && <Hud />}{s === 'play' && <GameHud game={game} />}<Cine /><Recibos game={game} />
-    <TravelCard /><Phone game={game} /><BolsaLayer game={game} /><Charla game={game} /><NightLayer game={game} />
+    <TravelCard /><Phone game={game} /><Inventario game={game} /><Charla game={game} /><NightLayer game={game} />
     <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Pausa</h2><Nav onHover={hover} items={[{ label: 'SEGUIR', run: () => game.resume() }, { label: 'AJUSTES', run: () => game.openSettings() }, { label: 'MENÚ PRINCIPAL', run: () => game.quit() }]} /></div></Layer>
     <SettingsSheet game={game} on={set} /><Together game={game} on={coop} />
     <Layer on={s === 'loading' || s === 'error'} className="loading"><div className="column"><Wordmark small />{s === 'error' ? <p>{err}</p> : <div className="bar" role="progressbar" aria-label="Cargando" aria-valuenow={Math.round(prog * 100)}><i style={{ transform: `scaleX(${prog})` }} /></div>}</div></Layer>

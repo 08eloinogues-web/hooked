@@ -15,7 +15,7 @@ import { halo, Local, Q, UP, V } from './Modulo';
 interface Hoja { k: string; x: number; y: number; z: number; giro?: number; sale?: number; tira: P3; label: string }
 interface Forma { hojas?: Hoja[]; /** hueco i: dónde queda y qué hoja lo tapa (-1, siempre a la vista) */ hueco?: (i: number) => { p: P3; h: number; tumba?: boolean }; ve?: boolean; piezas?: { k: string; p: P3 }[]; choca?: [P3, P3][] }
 const caj = [0.835, 0.72, 0.586, 0.42, 0.236], alto = [0.112, 0.112, 0.15, 0.18, 0.19];
-const FORMA: Partial<Record<MuebleId, Forma>> = {
+export const FORMA: Partial<Record<MuebleId, Forma>> = {
   armario: { hojas: [{ k: 'armario_i', x: -0.458, y: 0.965, z: 0.23, giro: -1.95, tira: [0.4, 0, 0.06], label: 'Armario' }, { k: 'armario_d', x: 0.458, y: 0.965, z: 0.23, giro: 1.95, tira: [-0.4, 0, 0.06], label: 'Armario' }], hueco: (i) => ({ p: [-0.35 + (i % 6) * 0.14, [0.94, 1.34, 0.54, 0.13][Math.floor(i / 6)], 0.03], h: i % 6 < 3 ? 0 : 1 }) },
   vitrina: { ve: true, hojas: [{ k: 'vitrina_i', x: -0.468, y: 1.17, z: 0.19, giro: -1.9, tira: [0.44, -0.02, 0.06], label: 'Vitrina' }, { k: 'vitrina_d', x: 0.468, y: 1.17, z: 0.19, giro: 1.9, tira: [-0.44, -0.02, 0.06], label: 'Vitrina' }], hueco: (i) => ({ p: [-0.36 + (i % 6) * 0.144, [1.245, 0.865, 0.47][Math.floor(i / 6)], 0.02], h: i % 6 < 3 ? 0 : 1 }) },
   cajonera: { hojas: caj.map((y, i) => ({ k: 'cajon' + i, x: 0, y, z: 0, sale: 0.36, tira: [0, alto[i] / 2 - 0.02, 0.27] as P3, label: 'Cajón' })), hueco: (i) => ({ p: [-0.21 + (i % 4) * 0.14, caj[Math.floor(i / 4)] - alto[Math.floor(i / 4)] / 2 + 0.03, 0.02], h: Math.floor(i / 4), tumba: true }) },

@@ -10,6 +10,7 @@ export interface HandTarget { pos: THREE.Vector3; w: number }
 type Side = 'L' | 'R';
 
 /** Drives the skeleton from a Pose. All rest rotations are identity, so `world` quaternions are plain character-space rotations. */
+export interface Palma { n: THREE.Vector3; u: THREE.Vector3; curl: number; k: number }
 export class CrewModel {
   root = new THREE.Group();
   bones: Record<string, THREE.Bone> = {};
@@ -65,6 +66,8 @@ export class CrewModel {
     const rd = _a.subVectors(this.rest[child], this.rest[n]).normalize(); const rx = _b.copy(X).addScaledVector(rd, -rd.x).normalize(); _m.makeBasis(rx, rd, _c.crossVectors(rx, rd)); const h = V().copy(hinge).addScaledVector(dir, -hinge.dot(dir)).normalize(); if (h.x < 0) h.negate(); _n.makeBasis(h, dir, V().crossVectors(h, dir)); this.set(n, parent, _q2.setFromRotationMatrix(_n.multiply(_m.transpose())));
   }
 
+  /** Cómo se orienta una mano que sujeta algo: hacia dónde mira la palma, hacia dónde van los dedos (en el espacio del cuerpo) y cuánto se cierran. */
+  palma: { L: Palma | null; R: Palma | null } = { L: null, R: null };
   private was = { L: 1, R: 1 };
   get reach() { return this.rest.upperarmL.distanceTo(this.rest.forearmL) + this.rest.forearmL.distanceTo(this.rest.handL); }
   private arm(s: Side, p: Pose, k: number, lift: number, curl: number) {
@@ -78,7 +81,7 @@ export class CrewModel {
       const ud = V().copy(D).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); const fd = V().copy(D).multiplyScalar(d).addScaledVector(ud, -l1).normalize(); const hinge = V().crossVectors(ud, fd).normalize(); const fr = (dir: THREE.Vector3, o: THREE.Quaternion) => { const h = V().copy(hinge).addScaledVector(dir, -hinge.dot(dir)).normalize().negate(); const y = V().copy(dir).negate(); return o.setFromRotationMatrix(_m.makeBasis(h, y, V().crossVectors(h, y))); };
       up.slerp(fr(ud, _q), t.w); fo.slerp(fr(fd, _r), t.w); ha.slerp(_q.copy(_r).multiply(_s.setFromAxisAngle(X, 0.25)), t.w);
     }
-    this.set(U, 'clavicle' + s, _q.copy(up).multiply(this.align[U])); this.set(F, U, _q.copy(fo).multiply(this.align[F])); this.set('twist' + s, F, _r.copy(this.w[F]).slerp(_q.copy(ha).multiply(this.align[H]), 0.35)); this.set(H, 'twist' + s, _q.copy(ha).multiply(this.align[H]));
+    this.set(U, 'clavicle' + s, _q.copy(up).multiply(this.align[U])); this.set(F, U, _q.copy(fo).multiply(this.align[F])); this.set('twist' + s, F, _r.copy(this.w[F]).slerp(_q.copy(ha).multiply(this.align[H]), 0.35)); const hq = _q.copy(ha).multiply(this.align[H]), pal = this.palma[s]; if (pal && pal.k > 0.001) { const r = this.rest, ab = (o: THREE.Quaternion, n: THREE.Vector3, u: THREE.Vector3) => { const y = u.clone().normalize(), z = n.clone().addScaledVector(y, -n.dot(y)).normalize(); return o.setFromRotationMatrix(_m.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); }; const a = V().subVectors(r['f21' + s], r[H]), b = V().subVectors(r['f51' + s], r[H]), nr = V().crossVectors(a, b).multiplyScalar(-m), W = ab(new THREE.Quaternion(), pal.n, pal.u).multiply(ab(new THREE.Quaternion(), nr, V().subVectors(r['f31' + s], r[H])).invert()); hq.slerp(W, pal.k); curl += (pal.curl - curl) * pal.k; } this.set(H, 'twist' + s, hq);
     // fingers curl around their own knuckle axis
     const hw = this.w[H]; for (let f = 1; f <= 5; f++) { let par = H; const rd = _a.subVectors(this.rest[`f${f}2${s}`], this.rest[`f${f}1${s}`]).normalize(); const palm = _b.crossVectors(_c.subVectors(this.rest['f21' + s], this.rest[H]), _d.subVectors(this.rest['f51' + s], this.rest[H])).normalize().multiplyScalar(m); const axis = f === 1 ? _e.copy(palm).multiplyScalar(0.55).add(_c.crossVectors(palm, rd).normalize()).normalize() : _e.crossVectors(palm, rd).normalize(); const amt = curl * (f === 1 ? 0.45 : 0.9 + (f - 2) * 0.05); let acc = 0; for (let j = 1; j <= 3; j++) { acc += amt * [0.75, 1.05, 0.7][j - 1]; this.set(`f${f}${j}${s}`, par, _q.copy(hw).multiply(_r.setFromAxisAngle(axis, -acc * CURL))); par = `f${f}${j}${s}`; } }
   }

@@ -4,7 +4,6 @@ import { IDLE, Night, Opcion, Phase, Prompt, ui } from '../game/state';
 import { LEVELS, NAMES, OBJETOS, PersonId, PlaceId, PLACES, ProductId, Quality } from '../org/catalog';
 import { Act, act, cabe, clock, closeNight, crecen, dayBooks, DIA, has, isMirror, lleva, mete, org, OrgState, owns, pide, saca, setAsk, share, stockOf, hora, watchOther } from '../org/org';
 import { Marcha } from '../org/marcha';
-import { G, RAPIER, groups } from '../physics/Physics';
 import type { Command, P3 } from '../player/PlayerController';
 import { Base } from './base/Base';
 import { Actor, Gesture, invite, Who } from './Cast';
@@ -23,6 +22,8 @@ export interface Op extends Opcion { f: () => void }
 const CAFE = 1.22;
 
 /** El juego entero: tu local, la calle, la noche y lo que llevas encima. */
+/** Lo tumbado que se sujeta el móvil, y lo que mide la pieza. */
+const INCLINA = 0.95, MOVIL_ALTO = 0.152, _qm = new THREE.Quaternion(), _qn = new THREE.Quaternion();
 export class Flow {
   h!: Stage; fx = new Fx(); cast = {} as Partial<Record<Who | PersonId, Actor>>; base: Base | null = null; mundo: Calle | null = null; arma!: Arma; foco!: THREE.SpotLight; marcha = new Marcha(); phase: Phase = 'base'; place: PlaceId = 'trastienda'; ready = false;
   private t = 0; private queue: { who: PersonId; text: string; g?: Gesture; at?: P3 | null }[] = []; private lineT = 0; private lineId = 0; private bannerId = 0; private toastId = 0; private pointer = new THREE.Vector3(); private busy = false; private obra = ''; private agotado = false; private cama: 'base' | 'caseta' = 'base'; private guardado: { planta: string; cells: ReturnType<Stage['hands']['cells']['all']> } | null = null; private ops: Op[] = []; private dialogoId = 0; private vuelvoFP = false; private cafe = 0;
@@ -166,17 +167,20 @@ export class Flow {
   private handset: THREE.Object3D | null = null; private saca = 0;
   /** El móvil sale del bolsillo, sube hasta la vista y vuelve: `saca` va de 0 (guardado) a 1 (en la mano). */
   private mano(dt: number) {
-    const on = ui.get().phone, was = this.saca; this.saca = clamp(this.saca + (on ? dt / 0.34 : -dt / 0.26)); const s = this.g.player.s; if (!this.saca) { if (was) { this.handset!.visible = false; if (!this.h.at && !this.h.hands.on) s.handL = s.handR = null; } return; }
-    const o = (this.handset ??= (() => { const m = this.g.studio.make('movil'); m.scale.setScalar(1.15); this.g.view.scene.add(m); return m; })()), e = this.saca * this.saca * (3 - 2 * this.saca), f = [Math.sin(s.yaw), Math.cos(s.yaw)], r = [-f[1], f[0]]; const F = 0.12 + 0.21 * e + Math.sin(e * Math.PI) * 0.07, R = 0.24 - 0.19 * e, y = s.y + 0.9 + 0.4 * e, x = s.x + f[0] * F + r[0] * R, z = s.z + f[1] * F + r[1] * R; o.visible = e > 0.12 && s.mode !== 'seat'; o.position.set(x, y, z); o.rotation.set((0.95 - Math.PI / 2) * e - 1.2 * (1 - e), s.yaw + Math.PI, 0, 'YXZ'); s.handR = [x + r[0] * 0.03, y - 0.05, z + r[1] * 0.03]; s.handL = e > 0.75 ? [x - r[0] * 0.03, y - 0.06, z - r[1] * 0.03] : null;
+    const on = ui.get().phone, was = this.saca; this.saca = clamp(this.saca + (on ? dt / 0.34 : -dt / 0.26)); const s = this.g.player.s; if (!this.saca) { if (was) { this.handset!.visible = false; if (!this.h.at && !this.h.hands.on) s.handL = s.handR = null; this.g.crew.palma.R = null; } return; }
+    const o = (this.handset ??= (() => { const m = this.g.studio.make('movil'); m.scale.setScalar(1.15); this.g.view.scene.add(m); return m; })()), e = this.saca * this.saca * (3 - 2 * this.saca), sen = s.mode === 'seat', f = [Math.sin(s.yaw), Math.cos(s.yaw)], r = [-f[1], f[0]]; const F = 0.12 + 0.24 * e + Math.sin(e * Math.PI) * 0.07, R = 0.24 - 0.16 * e, y = s.y + 0.88 + 0.4 * e, x = s.x + f[0] * F + r[0] * R, z = s.z + f[1] * F + r[1] * R, tilt = (INCLINA - Math.PI / 2) * e - 1.2 * (1 - e); o.visible = e > 0.12 && !sen; o.position.set(x, y, z); o.rotation.set(tilt, s.yaw + Math.PI, 0, 'YXZ');
+    // la palma detrás, los dedos por el canto izquierdo y el pulgar por el derecho
+    const n = _a.set(0, -Math.sin(tilt), -Math.cos(tilt)).clone(), u = _b.set(0, Math.cos(tilt), -Math.sin(tilt)).clone(), P = (this.g.crew.palma.R ??= { n: new THREE.Vector3(), u: new THREE.Vector3(), curl: 0.55, k: 0 }); P.n.copy(n); P.u.copy(u).multiplyScalar(0.62).add(new THREE.Vector3(0.78, 0, 0)); P.k = sen ? 0 : e; const w = u.multiplyScalar(-0.06).addScaledVector(n, -0.034); w.x -= 0.075; const cy = f[1], sy = f[0]; s.handR = [x + w.x * cy + w.z * sy, y + w.y, z - w.x * sy + w.z * cy]; s.handL = null;
   }
   /** Se puede sacar en cualquier momento, menos rodando por el suelo. */
   private get libreMovil() { const m = this.g.player.s.mode; return !this.busy && ['base', 'mundo'].includes(this.phase) && (m !== 'seat' || Math.abs(this.mundo?.conduce?.car.speed ?? 9) < 1.5); }
   phone(on: boolean, page?: { app: string; id?: string }) { if (on === ui.get().phone || (on && !this.libreMovil)) return; const g = this.g; if (on) { this.bolsa(false); this.h.leave(); this.h.hands.leave(); g.player.drop(0); } ui.set({ phone: on, pagina: on ? page ?? null : null }); g.audio.ui(on ? 'select' : 'back'); this.suave(on); }
-  /** Con el móvil fuera, la cámara se asoma por encima del hombro para verlo en la mano. */
-  asoma(cam: THREE.PerspectiveCamera, x: number, y: number, z: number) {
-    if (!this.saca || !this.handset?.visible || this.g.player.s.mode === 'seat') return; const e = this.saca * this.saca * (3 - 2 * this.saca), w = this.g.yaw, f = [Math.sin(w), Math.cos(w)], r = [-f[1], f[0]]; const P = _a.set(x - f[0] * 0.3 - r[0] * 0.5, y + 1.86, z - f[1] * 0.3 - r[1] * 0.5), L = _b.set(x + f[0] * 0.62 + r[0] * 0.44, y + 1.2, z + f[1] * 0.62 + r[1] * 0.44), q = cam.quaternion.clone(), d = this.g.ph.world.castShape({ x, y: y + 1.6, z }, { x: 0, y: 0, z: 0, w: 1 }, { x: P.x - x, y: P.y - y - 1.6, z: P.z - z }, new RAPIER.Ball(0.12), 0, 1, true, undefined, groups(G.PLAYER, G.WORLD));
-    if (d) P.set(x, y + 1.6, z).lerp(_c.set(x - f[0] * 0.3 - r[0] * 0.5, y + 1.86, z - f[1] * 0.3 - r[1] * 0.5), Math.max(0.15, d.time_of_impact - 0.05)); const from = cam.position.clone(); cam.position.copy(P); cam.lookAt(L); const to = cam.quaternion.clone(); cam.position.lerpVectors(from, P, e); cam.quaternion.slerpQuaternions(q, to, e);
+  /** Con el móvil fuera, la vista baja hasta la mano y queda justo delante de la pantalla: lo que se toca es ese teléfono. Devuelve cuánto ha bajado. */
+  asoma(cam: THREE.PerspectiveCamera) {
+    const o = this.handset; if (!this.saca || !o?.visible) { this.enMano(''); return 0; } const e = this.saca * this.saca * (3 - 2 * this.saca), el = document.querySelector<HTMLElement>('.phone .device'); if (!el) return 0; const H = innerHeight, k = (MOVIL_ALTO * o.scale.y) / (el.offsetHeight / H), cx = (el.offsetLeft + el.offsetWidth / 2 - innerWidth / 2) / H, cy = (el.offsetTop - H / 2) / H, d = k / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    const q = _qm.copy(o.quaternion), P = _a.set(-cx * k, cy * k, d + 0.0049 * o.scale.y).applyQuaternion(q).add(o.position); const from = _b.copy(cam.position), qf = _qn.copy(cam.quaternion); cam.position.lerpVectors(from, P, e); cam.quaternion.slerpQuaternions(qf, q, Math.min(1, e * 1.25)); if (cam.near > 0.03) { cam.near = 0.03; cam.updateProjectionMatrix(); } this.enMano(e > 0.985 ? 'lista' : 'sube'); return e;
   }
+  private enMano(v: '' | 'sube' | 'lista') { if (ui.get().enMano !== v) { ui.set({ enMano: v }); if (!v && this.g.view.camera.near < 0.08) { this.g.view.camera.near = 0.08; this.g.view.camera.updateProjectionMatrix(); } } }
   mirar(dx: number) { if (this.mundo?.conduce) this.mundo.mira(dx); }
 
   // ------------------------------------------------------------------ simulación
@@ -222,7 +226,7 @@ export class Flow {
     if (Object.keys(patch).length) ui.set(patch);
   }
 }
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const sinCuentas = (): Night => { const s = org.get(), b = dayBooks(s.day); return { day: s.day, in: 0, out: 0, made: 0, wages: 0, rent: 0, orders: 0, oops: 0, lost: 0, balance: s.money, books: b }; };
 const idle: Command = { x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false, quarter: false, tip: false, wheel: 0, view: false, aim: false };
 const still = (c: Command): Command => ({ ...idle, lookYaw: c.lookYaw, lookPitch: c.lookPitch });

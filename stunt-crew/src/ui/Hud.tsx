@@ -7,7 +7,6 @@ import { ui } from '../game/state';
 import { NAMES, PersonId, PRODUCTS } from '../org/catalog';
 import { euro, Kind, org } from '../org/org';
 import { Layer } from './App';
-import { Mochila } from './Bolsa';
 import { Minimapa } from './Mapa';
 import { cara, cosa, Cuenta, Glyph, I, Typed } from './marks';
 
@@ -30,7 +29,6 @@ export function Charla({ game }: { game: Game }) {
   const d = useStore(ui, (s) => s.dialogo), last = useRef(d); if (d) last.current = d; const q = last.current; useEffect(() => { if (!d) return; const k = (e: KeyboardEvent) => { const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (n && !e.repeat) { e.preventDefault(); game.shoot?.elige(+n[1] - 1); } else if (e.code === 'KeyE' && !e.repeat) game.shoot?.cierra(); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [d, game]);
   const cara_ = q && (Object.keys(NAMES) as PersonId[]).find((k) => NAMES[k].name === q.who); return <Layer on={!!d} className="charla">{q && <div className="panel" key={q.id}><div className="quien">{cara_ && <img src={cara(cara_)} alt="" />}<div><b>{q.who}</b><small>{q.role}</small><p>{q.text}</p></div></div><ul className="opciones">{q.ops.map((o, i) => <li key={o.text + i}><button data-first={i === 0 || undefined} className={o.main ? 'main' : ''} aria-disabled={o.off} onClick={() => game.shoot?.elige(i)}><kbd>{i + 1}</kbd>{o.img && <img src={cosa(o.img)} alt="" />}<span><b>{o.text}</b>{o.note && <small>{o.note}</small>}</span>{o.precio && <em>{o.precio}</em>}</button></li>)}</ul></div>}</Layer>;
 }
-export function BolsaLayer({ game }: { game: Game }) { const on = useStore(ui, (s) => s.bolsa); return <Layer on={on} className="capa-bolsa"><div className="panel"><h2>Bolsa</h2>{on && <Mochila game={game} />}</div></Layer>; }
 
 /** La única marca del mundo. Se mueve en cada fotograma, así que no molesta a React. */
 function Pointer({ game }: { game: Game }) {
@@ -51,7 +49,7 @@ function Aviso() {
 }
 
 export function GameHud({ game }: { game: Game }) {
-  const phase = useStore(ui, (s) => s.phase), clock = useStore(ui, (s) => s.clock), b = useStore(ui, (s) => s.banner), t = useStore(ui, (s) => s.toast), card = useStore(ui, (s) => !!s.card), al = useStore(ui, (s) => s.alert), phone = useStore(ui, (s) => s.phone); const cine = useStore(ui, (s) => !!s.cine); if (!phase || card || phase === 'night' || cine) return null;
+  const phase = useStore(ui, (s) => s.phase), clock = useStore(ui, (s) => s.clock), b = useStore(ui, (s) => s.banner), t = useStore(ui, (s) => s.toast), card = useStore(ui, (s) => !!s.card), al = useStore(ui, (s) => s.alert), phone = useStore(ui, (s) => s.phone); const cine = useStore(ui, (s) => !!s.cine); const inv = useStore(ui, (s) => s.bolsa); if (!phase || card || phase === 'night' || cine) return null; if (inv) return <Pop />;
   return <><Purse /><Tasks /><Minimapa game={game} />{clock && !phone && <div className={'clock' + (phase === 'base' || phase === 'mundo' ? ' soft' : '')}>{clock}</div>}{al && !phone && <div className="alarm" key={al}><Glyph>{I.ojo}</Glyph>{al}</div>}{b && (phase === 'base' || phase === 'mundo') && <div className={'banner' + (b.hot ? ' hot' : '')} key={'b' + b.id}><span>{b.text}</span></div>}<Arma /><Volante /><MeterBar /><Reticle /><Pop />{phase !== 'travel' && <Speech />}<Aviso /><Pointer game={game} /><Tags game={game} />{t && <div className="toast" key={'t' + t.id}><small>{t.top}</small><b>{t.title}</b><span>{t.text}</span></div>}</>;
 }
 
