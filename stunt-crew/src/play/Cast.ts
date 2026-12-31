@@ -17,7 +17,7 @@ export const PEOPLE: Record<PersonId, { asset: string; hair: number }> = {
 };
 export type Gesture = '' | 'point' | 'facepalm' | 'shrug' | 'hail' | 'cross' | 'clap' | 'wave' | 'cheer' | 'work' | 'llama' | 'da';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export const blank = (): PlayerState => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 9, landImpact: 0, landCount: 0, jumpCount: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0 });
+export const blank = (): PlayerState => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 9, landImpact: 0, landCount: 0, jumpCount: 0, agacha: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0 });
 
 /** Where the hands go for each gesture. Anybody can do them. */
 export function gesturing(s: PlayerState, g: Gesture | 'talk', k: number, t: number, at: P3 | null) {

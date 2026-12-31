@@ -38,7 +38,9 @@ export class CrewModel {
 
   private set(name: string, parent: string, q: THREE.Quaternion) { this.w[name].copy(q); const b = this.bones[name]; b.quaternion.copy(_s.copy(this.w[parent]).invert()).multiply(q); this.joint[name].copy(b.position).applyQuaternion(this.w[parent]).add(this.joint[parent]); }
 
+  /** una escena que mueve el cuerpo a mano: recibe la postura y devuelve otra */ posa: ((p: Pose) => Pose) | null = null;
   apply(p: Pose) {
+    if (this.posa) p = this.posa(p);
     // --- trunk
     const hips = this.bones.hips; const hq = ax(this.w.hips, p[P.hp], p[P.hyaw], p[P.hr]); hips.position.set(this.rest.hips.x + p[P.hx], this.hipHeight + p[P.hy], this.rest.hips.z + p[P.hz]); hips.quaternion.copy(hq); this.joint.hips.copy(hips.position);
     const seg = [['spine1', 'hips', 0.3], ['spine2', 'spine1', 0.65], ['chest', 'spine2', 1]] as const;

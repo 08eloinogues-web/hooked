@@ -7,8 +7,8 @@ export interface Command { x: number; z: number; sprint: boolean; walk: boolean;
   /** hands-on input: action held, signed turn (radians this tick), push/pull -1..1, and raw aim movement */
   hold: boolean; turn: number; lift: number; aimX: number; aimY: number; spin: number; brake: boolean;
   /** first person: quarter turns, wheel notches, view toggle */
-  quarter: boolean; tip: boolean; wheel: number; view: boolean; /** apuntar */ aim: boolean }
-export const idleCommand = (): Command => ({ x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false, quarter: false, tip: false, wheel: 0, view: false, aim: false });
+  quarter: boolean; tip: boolean; wheel: number; view: boolean; /** apuntar */ aim: boolean; /** ir agachado */ baja: boolean }
+export const idleCommand = (): Command => ({ x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false, quarter: false, tip: false, wheel: 0, view: false, aim: false, baja: false });
 
 export type Mode = 'ground' | 'air' | 'recover' | 'seat';
 export type P3 = [number, number, number];
@@ -17,14 +17,15 @@ export interface PlayerState {
   x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; yawRate: number; speed: number; accel: number;
   mode: Mode; modeTime: number; landImpact: number; landCount: number; jumpCount: number; carrying: number; carryHalf: [number, number, number]; pushing: number; shove: number; lookYaw: number; lookPitch: number; airTime: number; softLanding: boolean;
   /** where the hands are working, in world space; null leaves them to the body language */
-  handL: P3 | null; handR: P3 | null; bend: number;
+  handL: P3 | null; handR: P3 | null; bend: number; /** de pie 0, agachado 1, rodilla a tierra 2 */ agacha: number;
 }
 const HALF = 0.59, R = 0.3, FOOT = HALF + R;
 const WALK = 1.65, RUN = 4.3, SPRINT = 6.6, JUMP = 5.35;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class PlayerController {
-  s: PlayerState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 0, landImpact: 0, landCount: 0, jumpCount: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0 };
+  s: PlayerState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 0, landImpact: 0, landCount: 0, jumpCount: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0, agacha: 0 };
+  /** un gesto que pide doblar las rodillas: 1 agachado, 2 hasta el suelo */ pone = 0;
   /** what equipment changes about the player */
   mods = { carry: 3.1, throwing: 1, sprint: SPRINT, hard: 9, rise: 1 };
   /** a workstation to stand at; walking there and turning to it is automatic */
@@ -58,10 +59,10 @@ export class PlayerController {
     if (this.s.mode === 'seat') { Object.assign(this.prev, { x: this.s.x, y: this.s.y, z: this.s.z, yaw: this.s.yaw }); return; }
     if (this.dock) c = this.approach(c, this.dock);
     const s = this.s, dt = STEP; Object.assign(this.prev, { x: s.x, y: s.y, z: s.z, yaw: s.yaw }); s.modeTime += dt; s.lookYaw = c.lookYaw; s.lookPitch = c.lookPitch; this.shoveT = Math.max(0, this.shoveT - dt); s.shove = this.shoveT;
-    const grounded = s.mode !== 'air'; const carry = !!this.held;
+    const grounded = s.mode !== 'air'; const carry = !!this.held; const quiere = Math.max(this.pone, c.baja && s.mode === 'ground' && !carry && this.face === null ? 1 : 0); s.agacha += (quiere - s.agacha) * Math.min(1, dt * (this.pone > 1 ? 11 : 9)); if (s.agacha < 0.002) s.agacha = 0;
     // --- desired velocity
     let mag = Math.min(1, Math.hypot(c.x, c.z)); if (s.mode === 'recover') mag *= Math.max(0, (s.modeTime * this.mods.rise - 0.55) / 0.5);
-    let top = c.walk ? WALK : c.sprint && !carry ? this.mods.sprint : RUN; if (carry) top = Math.min(top, this.mods.carry); top *= mag; if (this.shoveT > 0.25) top *= 0.35;
+    let top = c.walk ? WALK : c.sprint && !carry ? this.mods.sprint : RUN; if (carry) top = Math.min(top, this.mods.carry); if (s.agacha > 0.3) top = Math.min(top, 1.35); top *= mag; if (this.shoveT > 0.25) top *= 0.35;
     const want = mag > 0.02 ? Math.atan2(c.x, c.z) : s.yaw; const sp = Math.hypot(s.vx, s.vz);
     if (this.face !== null && grounded) {
       const e = wrap(this.face - s.yaw); s.yawRate = e * 14; s.yaw = wrap(s.yaw + e * Math.min(1, dt * 14)); const tx = Math.sin(want) * top * 0.62, tz = Math.cos(want) * top * 0.62, a = Math.min(1, dt * 12); s.vx += (tx - s.vx) * a; s.vz += (tz - s.vz) * a; s.accel = 0;

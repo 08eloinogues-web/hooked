@@ -67,7 +67,8 @@ export class Muebles {
     H.handles = H.handles.filter((q) => !q.id.startsWith(pre)); H.points = H.points.filter((q) => !q.id.startsWith(pre)); H.borraHuecos((q) => q.id.startsWith(pre)); this.puestos.delete(id);
   }
   /** Coge del hueco lo que se lleva en la mano y lo echa a la bolsa. */
-  private alBolso(o: Prop) { if (!o.net?.startsWith('al.')) return false; const [, a, s, k] = o.net.split('.'), { p, q } = lee(k); if (!cabe('producto', org.get(), { p, q })) { this.H.pop('En la bolsa no cabe más', false); return true; } if (pide({ t: 'sacar', p, q, n: 1, de: [+a, +s] })) { mete('producto', 1, { p, q }); this.H.forget(o); this.h.audio.cloth(1); this.H.pop(`${PRODUCTS[p].unit[0].replace(/^./, (c) => c.toUpperCase())}, a la bolsa`); } return true; }
+  /** alguien que lleve la pieza con la mano hasta la bolsa */ alGuardar: (k: string, p: { x: number; y: number; z: number }) => void = () => {};
+  private alBolso(o: Prop) { if (!o.net?.startsWith('al.')) return false; const [, a, s, k] = o.net.split('.'), { p, q } = lee(k); if (!cabe('producto', org.get(), { p, q })) { this.H.pop('En la bolsa no cabe más', false); return true; } if (pide({ t: 'sacar', p, q, n: 1, de: [+a, +s] })) { mete('producto', 1, { p, q }); this.alGuardar(k, o.pos); this.H.forget(o); this.h.audio.cloth(1); this.H.pop(`${PRODUCTS[p].unit[0].replace(/^./, (c) => c.toUpperCase())}, a la bolsa`); } return true; }
   /** Saca a la vista lo que haya en los huecos abiertos y recoge lo que se queda cerrado. */
   private genero(P: Puesto) {
     const F = FORMA[P.m.k]; if (!F?.hueco) return; const H = this.H; P.huecos.forEach((s, i) => { if (!s) return; const q = F.hueco!(i), v = q.h < 0 ? 1 : P.hojas[q.h].h.v, visto = F.ve || v > 0.02, k = P.m.d[i], net = k ? `al.${P.m.id}.${i}.${k}` : ''; if (s.by && (s.by.net !== net || !visto)) H.forget(s.by);

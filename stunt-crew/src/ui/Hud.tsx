@@ -4,7 +4,8 @@ import * as THREE from 'three/webgpu';
 import { useStore } from '../core/store';
 import type { Game } from '../game/Game';
 import { ui } from '../game/state';
-import { NAMES, PersonId, PRODUCTS } from '../org/catalog';
+import { settings } from '../core/settings';
+import { CONTACTS, NAMES, PersonId, PRODUCTS } from '../org/catalog';
 import { euro, Kind, org } from '../org/org';
 import { Layer } from './App';
 import { Minimapa } from './Mapa';
@@ -12,7 +13,7 @@ import { cara, cosa, Cuenta, Glyph, I, Typed } from './marks';
 
 const quien = (name: string) => (Object.keys(NAMES) as PersonId[]).find((k) => NAMES[k].name === name) ?? 'rafa';
 function Speech() { const l = useStore(ui, (s) => (s.phone || s.bolsa || s.dialogo ? null : s.line)); return l && <div className="speech" key={l.id} style={{ ['--hold' as string]: l.hold + 's' }}><img src={cara(quien(l.who))} alt="" /><div><b>{l.who}<small>{l.role}</small></b><p><Typed text={l.text} /></p></div></div>; }
-function Tasks() { const t = useStore(ui, (s) => s.tasks), p = useStore(ui, (s) => s.phase), hide = useStore(ui, (s) => s.bolsa || !!s.dialogo || s.phone); if (p !== 'base' || hide || !t.length) return null; const now = t.findIndex((q) => !q.done), short = t.length > 5, all = t.map((q, i) => [q, i] as const), list = short ? all.filter(([q]) => !q.done).slice(0, 3) : all; return <div className="tasks"><b>Ahora{short && <small>{t.filter((q) => q.done).length} de {t.length}</small>}</b><ol>{list.map(([q, i]) => <li key={q.id + q.text} className={q.done ? 'done' : i === now ? 'now' : ''}><span>{q.text}</span>{q.count && <em>{q.count}</em>}</li>)}</ol></div>; }
+function Tasks() { const t = useStore(ui, (s) => s.tasks), p = useStore(ui, (s) => s.phase), hide = useStore(ui, (s) => s.bolsa || !!s.dialogo || s.phone); const guia = useStore(org, (s) => s.day === 1), quiere = useStore(settings, (s) => s.indica); if (p !== 'base' || hide || !t.length || !guia || !quiere) return null; const now = t.findIndex((q) => !q.done), short = t.length > 5, all = t.map((q, i) => [q, i] as const), list = short ? all.filter(([q]) => !q.done).slice(0, 3) : all; return <div className="tasks"><b>Ahora{short && <small>{t.filter((q) => q.done).length} de {t.length}</small>}</b><ol>{list.map(([q, i]) => <li key={q.id + q.text} className={q.done ? 'done' : i === now ? 'now' : ''}><span>{q.text}</span>{q.count && <em>{q.count}</em>}</li>)}</ol></div>; }
 function MeterBar() { const m = useStore(ui, (s) => s.meter); if (!m) return null; const good = m.lo === undefined || (m.v >= m.lo && m.v <= (m.hi ?? 1)); return <div className={'meter' + (good && m.lo !== undefined ? ' good' : '')}><span>{m.label}</span><div>{m.lo !== undefined && <u style={{ left: m.lo * 100 + '%', width: ((m.hi ?? 1) - m.lo) * 100 + '%' }} />}<i style={{ width: Math.max(0, Math.min(1, m.v)) * 100 + '%' }} /></div></div>; }
 /** Primera persona: un punto por el que mirar, el nombre de la cosa y cómo va el trabajo. Nada más. */
 function Reticle() {
@@ -45,7 +46,7 @@ function Aviso() {
   const orders = useStore(org, (s) => s.orders), notes = useStore(org, (s) => s.notes), phone = useStore(ui, (s) => s.phone), phase = useStore(ui, (s) => s.phase), pad = useStore(ui, (s) => s.device) === 'pad'; const [v, set] = useState<{ id: number; who: PersonId; text: string; ask: boolean } | null>(null), seen = useRef(new Set<number>()), first = useRef(true);
   useEffect(() => { const L = [...orders.filter((o) => o.state === 'oferta').map((o) => ({ id: o.id, who: o.who, ask: true, text: `${o.n} de ${PRODUCTS[o.p].name} a ${o.price} €` })), ...notes.filter((n) => !n.read).map((n) => ({ id: n.n, who: n.who, ask: false, text: n.text }))]; const fresh = L.filter((q) => !seen.current.has(q.id)); for (const q of L) seen.current.add(q.id); const q = fresh[0]; if (first.current) { first.current = false; if (!q?.ask) return; } if (q) set(q); }, [orders, notes]);
   useEffect(() => { if (!v) return; const t = setTimeout(() => set(null), v.ask ? 9000 : 5200); return () => clearTimeout(t); }, [v]); if (!v || phone || (phase !== 'base' && phase !== 'mundo')) return null;
-  return <div className="aviso" key={v.id}><img src={cara(v.who)} alt="" /><div><b>{NAMES[v.who].nick}</b><p>{v.text}</p></div>{v.ask && <span><kbd>{pad ? 'View' : 'Tab'}</kbd>Responder</span>}</div>;
+  return <div className="aviso" key={v.id}><img src={cara(v.who)} alt="" /><div><b>{CONTACTS.some((c) => c.id === v.who) ? NAMES[v.who].nick : NAMES[v.who].name}</b><p>{v.text}</p></div>{v.ask && <span><kbd>{pad ? 'View' : 'Tab'}</kbd>Responder</span>}</div>;
 }
 
 export function GameHud({ game }: { game: Game }) {

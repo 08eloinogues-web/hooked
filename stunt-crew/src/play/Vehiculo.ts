@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Studio } from '../world/Studio';
 import type { CrewModel } from '../player/CrewModel';
 import { P, pose } from '../player/pose';
+import { Marco, marco, parte } from './Puerta';
 import MEDIDAS from './coches.json';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -26,7 +27,7 @@ function funde(partes: { geo: THREE.BufferGeometry; mat: string }[]) {
   const L = partes.filter((p) => ACABADO[p.mat]).map(({ geo, mat }) => { const [r, g, b, ro, me] = ACABADO[mat], n = geo.attributes.position.count, c = new Float32Array(n * 4), q = new Float32Array(n * 2); for (let i = 0; i < n; i++) { c.set([r, g, b, mat === 'car_paint' ? 1 : 0], i * 4); q.set([ro, me], i * 2); } const o = new THREE.BufferGeometry(); o.setAttribute('position', geo.attributes.position); o.setAttribute('normal', geo.attributes.normal); o.setAttribute('tono', new THREE.BufferAttribute(c, 4)); o.setAttribute('acabado', new THREE.BufferAttribute(q, 2)); o.setIndex(geo.index); return o; });
   return L.length ? mergeGeometries(L) : null;
 }
-interface Piezas { cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry; rueda: THREE.BufferGeometry; ruedaL: THREE.BufferGeometry; capas: { geo: THREE.BufferGeometry; mat: string }[] }
+interface Piezas { abierta?: { M: Marco; resto: THREE.BufferGeometry; hoja: THREE.BufferGeometry; capas: { mat: string; resto: THREE.BufferGeometry; hoja: THREE.BufferGeometry | null }[] }; cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry; rueda: THREE.BufferGeometry; ruedaL: THREE.BufferGeometry; capas: { geo: THREE.BufferGeometry; mat: string }[] }
 const TALLER = new WeakMap<Studio, Map<Modelo, Piezas>>(), CHAPA = new Map<string, THREE.Material>();
 function piezas(st: Studio, m: Modelo): Piezas {
   let T = TALLER.get(st); if (!T) TALLER.set(st, (T = new Map())); let p = T.get(m); if (p) return p; const A = st.autos, D = medidas(m), capas: Piezas['capas'] = [];
@@ -49,20 +50,39 @@ void positionWorld;
 export function capo(st: Studio, p: Pintura) { const o = new THREE.Mesh(funde(st.autos.taller_capo)!, chapa(p)); o.castShadow = o.receiveShadow = true; return o; }
 /** Un vehículo a la vista: carrocería con interior, cuatro ruedas que giran y luces que se encienden. Origen en el suelo, +x adelante. */
 export class Vehiculo {
-  root = new THREE.Group(); ruedas: THREE.Group[] = []; readonly d: Medidas; private capas: Record<string, THREE.Mesh> = {}; private luz = -1;
+  root = new THREE.Group(); ruedas: THREE.Group[] = []; readonly d: Medidas; private capas: Record<string, THREE.Mesh> = {}; private luz = -1; private cuerpo: THREE.Mesh; private st: Studio;
   constructor(st: Studio, readonly modelo: Modelo, pintura: Pintura, suelto = false) {
-    const P = piezas(st, modelo), m = chapa(pintura), C = capa(), D = (this.d = medidas(modelo)), malla = (g: THREE.BufferGeometry, q: THREE.Material, sombra: boolean) => { const o = new THREE.Mesh(g, q); o.castShadow = sombra; o.receiveShadow = sombra; return o; }; const L = new THREE.LOD(), A = new THREE.Group();
-    A.add(malla(P.cerca, m, true)); for (const c of P.capas) { const o = malla(c.geo, C[c.mat], false); o.renderOrder = c.mat === 'luna' ? 4 : c.mat.startsWith('lente') ? 5 : 0; this.capas[c.mat] = o; A.add(o); } L.addLevel(A, 0); if (!suelto) { L.addLevel(malla(P.lejos, m, true), 34, 0.08); L.addLevel(new THREE.Object3D(), 190); } this.root.add(L);
+    this.st = st; const P = piezas(st, modelo), m = chapa(pintura), C = capa(), D = (this.d = medidas(modelo)), malla = (g: THREE.BufferGeometry, q: THREE.Material, sombra: boolean) => { const o = new THREE.Mesh(g, q); o.castShadow = sombra; o.receiveShadow = sombra; return o; }; const L = new THREE.LOD(), A = new THREE.Group();
+    this.M = marco(modelo, D.xf, D.RW, D.W); A.add((this.cuerpo = malla(P.cerca, m, true))); for (const c of P.capas) { const o = malla(c.geo, C[c.mat], false); o.renderOrder = c.mat === 'luna' ? 4 : c.mat.startsWith('lente') ? 5 : 0; this.capas[c.mat] = o; A.add(o); } L.addLevel(A, 0); if (!suelto) { L.addLevel(malla(P.lejos, m, true), 34, 0.08); L.addLevel(new THREE.Object3D(), 190); } this.root.add(L);
     for (let i = 0; i < 4; i++) { const g = new THREE.Group(), gira = new THREE.Group(), R = new THREE.LOD(); R.addLevel(malla(P.rueda, m, true), 0); if (!suelto) { R.addLevel(malla(P.ruedaL, m, false), 30, 0.08); R.addLevel(new THREE.Object3D(), 120); } if (i % 2 === 0) gira.rotation.y = Math.PI; gira.add(R); g.add(gira); g.position.set(i < 2 ? D.xf : D.xr, D.RW, (i % 2 ? -1 : 1) * D.y); this.ruedas.push(g); this.root.add(g); } this.luces(false, false);
   }
   /** `giro` en radianes acumulados, `vol` el volante; `y` la altura de cada centro si hay suspensión. */
   rueda(i: number, giro: number, vol: number, y?: number) { const g = this.ruedas[i]; if (y !== undefined) g.position.y = y; g.rotation.y = i < 2 ? vol : 0; g.children[0].rotation.set(0, i % 2 ? 0 : Math.PI, i % 2 ? giro : -giro); }
+  /** La puerta del conductor, que se separa de la carrocería la primera vez que hace falta. */
+  private hoja: THREE.Group | null = null; M: Marco; abierta = 0;
+  private corta(st: Studio) {
+    const P = piezas(st, this.modelo), D = this.d; if (!P.abierta) { const M = this.M, [r, h] = parte(P.cerca, M), W = M.W, caja = (x: number, y: number, w: number, a: number, f = 0.06, z = -(W - 0.075), mat = 'car_inner') => ({ geo: new THREE.BoxGeometry(w, a, f).translate(x, y, z), mat }), n = M.cinta - 0.1 - M.z0, l = M.A - M.B;
+      // canto, forro, reposabrazos y tirador por dentro; umbral en la carrocería
+      const forro = funde([caja((M.A + M.B) / 2, M.z0 + 0.03, l - 0.03, 0.05), caja(M.B + 0.025, M.z0 + n / 2, 0.035, n), caja(M.A - 0.03, M.z0 + n / 2, 0.035, n), caja((M.A + M.B) / 2, M.z0 + n / 2 + 0.03, l - 0.05, n - 0.02, 0.03, -(W - 0.095)), caja((M.A + M.B) / 2 - 0.05, M.cinta - 0.24, l * 0.6, 0.05, 0.07, -(W - 0.14), 'car_tela'), caja(M.B + 0.3, M.cinta - 0.15, 0.13, 0.022, 0.02, -(W - 0.12), 'car_cromo')])!, umbral = funde([caja((M.A + M.B) / 2, M.z0 - 0.02, l, 0.05, 0.13, -(W - 0.1), 'car_trim')])!;
+      const J = (L: THREE.BufferGeometry[]) => mergeGeometries(L.map((g) => { const o = g.index ? g : g.clone(); return o; }))!, orden = (g: THREE.BufferGeometry, como: THREE.BufferGeometry) => { const o = new THREE.BufferGeometry(); for (const k of Object.keys(como.attributes)) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); return o; };
+      P.abierta = { M, resto: J([r, orden(umbral, r)]), hoja: J([h!, orden(forro, h!)]).translate(-M.A, 0, W), capas: P.capas.map((c) => { if (c.mat !== 'luna') return { mat: c.mat, resto: c.geo, hoja: null }; const [a, b] = parte(c.geo, M); return { mat: c.mat, resto: a, hoja: b?.translate(-M.A, 0, W) ?? null }; }) }; }
+    const Q = P.abierta, m = this.cuerpo.material, g = this.hoja = new THREE.Group(); this.cuerpo.geometry = Q.resto; g.position.set(Q.M.A, 0, -D.W); const o = new THREE.Mesh(Q.hoja, m); o.castShadow = o.receiveShadow = true; g.add(o); for (const c of Q.capas) if (c.hoja) { this.capas[c.mat].geometry = c.resto; const q = new THREE.Mesh(c.hoja, this.capas[c.mat].material); q.renderOrder = 4; g.add(q); } this.root.add(g);
+  }
+  /** Abre la puerta del conductor, de 0 a 1. */
+  puerta(k: number) { this.abierta = k; if (!this.hoja) { if (!k) return; this.corta(this.st); } this.hoja!.rotation.y = k * 1.12; }
+  /** El tirador, en medidas del coche, con la puerta como esté. */
+  tirador(dentro = false): [number, number, number] { const M = this.M, x = M.B + (dentro ? 0.3 : 0.17) - M.A, z = dentro ? 0.13 : -0.02, a = this.abierta * 1.12; return [M.A + x * Math.cos(a) + z * Math.sin(a), M.cinta - (dentro ? 0.15 : 0.13), -M.W - x * Math.sin(a) + z * Math.cos(a)]; }
   /** Alguien al volante: su misma malla, congelada sentada. Devuelve cómo levantarlo. */
+  /** El cuerpo sentado: la postura, y las manos donde toca. */
+  postura(c: CrewModel, lado = 1) {
+    const D = this.d, [sx, sy] = D.asiento, p = pose(), hy = sy + 0.13, fx = 0.62; p[P.hy] = hy - c.hipHeight; p[P.hz] = -0.14; p[P.hp] = -0.42; p[P.sp] = 0.16; p[P.np] = 0.1; p[P.lfx] = 0.12; p[P.rfx] = -0.12; p[P.lfy] = D.suelo + 0.04; p[P.rfy] = D.suelo + 0.05; p[P.lfz] = fx; p[P.rfz] = fx + 0.06; p[P.lfp] = p[P.rfp] = 0.45; p[P.lcu] = p[P.rcu] = 1.25;
+    const alto = D.volante[1] + 0.02, lejos = Math.min(0.5, D.volante[0] - sx - 0.06); c.hands.L.pos.set(0.17, alto, lejos); c.hands.R.pos.set(-0.17, alto, lejos); if (lado < 0) { c.hands.L.pos.set(0.13, sy + 0.34, 0.3); c.hands.R.pos.set(-0.13, sy + 0.34, 0.3); } c.hands.L.w = c.hands.R.w = 1; return p;
+  }
+  get talla() { return this.d.H < 1.3 ? 0.88 : 0.95; }
   sienta(c: CrewModel, lado = 1) {
-    const D = this.d, [sx, sy, sz] = D.asiento, p = pose(), hy = sy + 0.13, fx = 0.62; p[P.hy] = hy - c.hipHeight; p[P.hz] = -0.14; p[P.hp] = -0.42; p[P.sp] = 0.16; p[P.np] = 0.1; p[P.lfx] = 0.12; p[P.rfx] = -0.12; p[P.lfy] = D.suelo + 0.04; p[P.rfy] = D.suelo + 0.05; p[P.lfz] = fx; p[P.rfz] = fx + 0.06; p[P.lfp] = p[P.rfp] = 0.45; p[P.lcu] = p[P.rcu] = 1.25; const w = { L: c.hands.L.w, R: c.hands.R.w };
-    const alto = D.volante[1] + 0.02, lejos = Math.min(0.5, D.volante[0] - sx - 0.06); c.hands.L.pos.set(0.17, alto, lejos); c.hands.R.pos.set(-0.17, alto, lejos); if (lado < 0) { c.hands.L.pos.set(0.13, sy + 0.34, 0.3); c.hands.R.pos.set(-0.13, sy + 0.34, 0.3); } c.hands.L.w = c.hands.R.w = 1; const R = c.root, o = { p: R.position.clone(), q: R.quaternion.clone(), par: R.parent }; R.removeFromParent(); R.position.set(0, 0, 0); R.quaternion.identity(); c.apply(p); R.updateMatrixWorld(true);
+    const D = this.d, [sx, , sz] = D.asiento, w = { L: c.hands.L.w, R: c.hands.R.w }, p = this.postura(c, lado); const R = c.root, o = { p: R.position.clone(), q: R.quaternion.clone(), par: R.parent }; R.removeFromParent(); R.position.set(0, 0, 0); R.quaternion.identity(); c.apply(p); R.updateMatrixWorld(true);
     const g = new THREE.Group(), a = new THREE.Vector3(), b = new THREE.Vector3(); R.traverse((q) => { const m = q as THREE.SkinnedMesh; if (!m.isSkinnedMesh || !m.visible) return; const n = m.geometry.attributes.position.count, P0 = new Float32Array(n * 3), N0 = new Float32Array(n * 3), po = m.geometry.attributes.position, no = m.geometry.attributes.normal; m.skeleton.update(); for (let i = 0; i < n; i++) { a.fromBufferAttribute(po, i); b.fromBufferAttribute(no, i).multiplyScalar(0.01).add(a); m.applyBoneTransform(i, a); m.applyBoneTransform(i, b); a.applyMatrix4(m.matrixWorld); b.applyMatrix4(m.matrixWorld).sub(a).normalize(); a.toArray(P0, i * 3); b.toArray(N0, i * 3); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P0, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N0, 3)); for (const [k, v] of Object.entries(m.geometry.attributes)) if (!/^(position|normal|tangent|skin)/.test(k)) G.setAttribute(k, v as THREE.BufferAttribute); G.setIndex(m.geometry.index); const o2 = new THREE.Mesh(G, m.material); o2.renderOrder = m.renderOrder; g.add(o2); });
-    R.position.copy(o.p); R.quaternion.copy(o.q); o.par?.add(R); c.hands.L.w = w.L; c.hands.R.w = w.R; g.position.set(sx, 0, -sz * lado); g.rotation.y = Math.PI / 2; g.scale.setScalar(D.H < 1.3 ? 0.88 : 0.95); const L = new THREE.LOD(); L.addLevel(g, 0); L.addLevel(new THREE.Object3D(), 26); this.root.add(L); return () => { this.root.remove(L); g.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); };
+    R.position.copy(o.p); R.quaternion.copy(o.q); o.par?.add(R); c.hands.L.w = w.L; c.hands.R.w = w.R; g.position.set(sx, 0, -sz * lado); g.rotation.y = Math.PI / 2; g.scale.setScalar(this.talla); const L = new THREE.LOD(); L.addLevel(g, 0); L.addLevel(new THREE.Object3D(), 26); this.root.add(L); return () => { this.root.remove(L); g.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); };
   }
   luces(on: boolean, freno: boolean, emergencia = false) { const k = +on + 2 * +freno + 4 * +emergencia; if (k === this.luz) return; this.luz = k; const C = capa(), q = this.capas; if (q.faro) q.faro.material = C[on ? 'faro_on' : 'faro']; if (q.freno) q.freno.material = C[freno ? 'freno_ya' : on ? 'freno_on' : 'freno']; if (q.ambar) q.ambar.material = C[emergencia ? 'ambar_on' : 'ambar']; }
 }

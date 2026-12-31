@@ -46,7 +46,7 @@ function SettingsSheet({ game, on }: { game: Game; on: boolean }) {
     <Choice k="quality" label="Gráficos" options={[['auto', 'Auto'], ['low', 'Bajo'], ['medium', 'Medio'], ['high', 'Alto'], ['ultra', 'Ultra']]} />
     <Range k="fov" label="Campo de visión" min={45} max={80} inc={1} show={(v) => v + '°'} /><Range k="cameraShake" label="Vibración de cámara" min={0} max={1} inc={0.05} show={pct} /><Range k="sensitivity" label="Sensibilidad" min={0.2} max={2.5} inc={0.05} show={(v) => v.toFixed(2)} />
     <Choice k="invertY" label="Mirada vertical" options={[[false, 'Normal'], [true, 'Invertida']]} /><Range k="volume" label="Volumen" min={0} max={1} inc={0.05} show={pct} />
-    <Choice k="voces" label="Voces" options={[[false, 'Murmullo'], [true, 'Del dispositivo']]} /><Choice k="indica" label="Indicaciones" options={[[true, 'Las justas'], [false, 'Ninguna']]} />
+    <Choice k="voces" label="Voces" options={[[false, 'Murmullo'], [true, 'Del dispositivo']]} /><Choice k="indica" label="Indicaciones" options={[[true, 'El primer día'], [false, 'Ninguna']]} />
     <div className="row"><span>Motor gráfico</span><output>{backend}, {({ low: 'bajo', medium: 'medio', high: 'alto', ultra: 'ultra' } as Record<string, string>)[q] ?? q}</output></div>
     <div className="text-btns"><button data-first onClick={() => game.closeSettings()}>Volver</button><button onClick={resetSettings}>Valores de fábrica</button></div>
   </div></Layer>;

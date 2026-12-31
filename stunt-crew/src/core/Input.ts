@@ -46,9 +46,9 @@ export class Input {
   /** Build this tick's command relative to the camera. Edge-triggered buttons are consumed. */
   command(camYaw: number, camPitch: number): Command {
     const c = idleCommand(); c.lookYaw = camYaw + Math.PI; c.lookPitch = -camPitch; if (!this.enabled) return c; const k = this.keys, d = (...n: string[]) => (n.some((x) => k.has(x)) ? 1 : 0); let x = d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft'), y = d('KeyW', 'ArrowUp') - d('KeyS', 'ArrowDown'); let sprint = !!d('ShiftLeft', 'ShiftRight'); const g = navigator.getGamepads?.()?.find((p) => p?.connected);
-    if (g) { const gx = dead(g.axes[0] ?? 0), gy = -dead(g.axes[1] ?? 0); if (gx || gy) { x = gx; y = gy; } sprint ||= !!g.buttons[10]?.pressed || (g.buttons[6]?.value ?? 0) > 0.4 || !!g.buttons[4]?.pressed; }
-    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const s = Math.sin(camYaw), co = Math.cos(camYaw); c.x = x * co - y * s; c.z = -x * s - y * co; c.sprint = sprint; c.walk = !!d('ControlLeft', 'KeyC', 'AltLeft') || (l > 0 && l < 0.55);
-    c.jump = this.edges.has('Space'); c.interact = this.edges.has('KeyE'); c.action = this.edges.has('KeyF') || this.edges.has('Action'); c.quarter = this.edges.has('KeyR'); c.tip = this.edges.has('KeyT'); c.view = this.edges.has('KeyV'); c.wheel = this.wheelAcc; this.wheelAcc = 0; this.edges.clear();
+    if (g) { const gx = dead(g.axes[0] ?? 0), gy = -dead(g.axes[1] ?? 0); if (gx || gy) { x = gx; y = gy; } sprint ||= !!g.buttons[10]?.pressed || (g.buttons[6]?.value ?? 0) > 0.4 ; }
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const s = Math.sin(camYaw), co = Math.cos(camYaw); c.x = x * co - y * s; c.z = -x * s - y * co; c.sprint = sprint; c.walk = !!d('ControlLeft', 'AltLeft') || (l > 0 && l < 0.55);
+    c.baja = k.has('KeyC') || !!g?.buttons[4]?.pressed; c.jump = this.edges.has('Space'); c.interact = this.edges.has('KeyE'); c.action = this.edges.has('KeyF') || this.edges.has('Action'); c.quarter = this.edges.has('KeyR'); c.tip = this.edges.has('KeyT'); c.view = this.edges.has('KeyV'); c.wheel = this.wheelAcc; this.wheelAcc = 0; this.edges.clear();
     c.hold = this.held || k.has('KeyF') || !!g?.buttons[7]?.pressed; c.spin = d('KeyR') + (g?.buttons[1]?.pressed ? 1 : 0); c.aim = this.aiming || this.padAim; c.brake = k.has('Space') || !!g?.buttons[0]?.pressed; c.lift = y; c.turn = this.turnAcc + (this.capture ? x * 0.13 : 0); c.aimX = this.aim.x; c.aimY = this.aim.y; this.turnAcc = 0; this.aim.x = this.aim.y = 0; return c;
   }
 }

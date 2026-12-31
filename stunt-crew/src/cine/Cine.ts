@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { ui } from '../game/state';
+import { hora } from '../org/org';
 import { NAMES, PersonId } from '../org/catalog';
 import { G, RAPIER, groups } from '../physics/Physics';
 import type { Command, P3 } from '../player/PlayerController';
@@ -44,6 +45,8 @@ export class Cine {
     if (this.on) return Promise.resolve(); this.f.limpiaPantalla(); this.on = true; this.g.audio.musica(musica); this.L = L; this.i = -1; this.fin = fin; this.vistas.push(nombre); this.veloA = this.g.velo = 1; ui.set({ cine: { id: ++this.id, who: '', text: '', hold: 0, tu: false, rotulo: null, skip: this.saltable } });
     const p = new Promise<void>((r) => (this.listo = r)); this.intenta(() => this.pasa()); return p;
   }
+  /** Una luz de cara junto a la cámara: dentro, para que nadie hable en silueta; fuera, solo de noche. */
+  private clave = new THREE.PointLight('#ffdcb4', 0, 5, 1.1);
   /** Quien juega camina hasta un punto. */
   camina(x: number, z: number, run = false) { this.anda = { x, z, run }; }
   get andando() { return !!this.anda; }
@@ -63,7 +66,7 @@ export class Cine {
   sigue() { if (!this.on || this.reloj < 0.2) return; this.reloj = 0; this.fraseT = 0; const P = this.L[this.i]; if (!P.di || this.frase >= P.di.length - 1) this.t = Math.max(this.t, P.t); }
   salta() { if (this.on && this.saltable) this.acaba(true); }
   private acaba(salta: boolean) {
-    if (!this.on) return; this.on = false; this.g.audio.musica(''); this.g.audio.callaVoz(); this.calla(); for (const a of Object.values(this.f.cast)) if (a) a.cara.animo = ''; this.g.cara.animo = ''; this.anda = null; this.gesto = null; this.mirada = null; this.llamada = false; this.g.player.face = null; const s = this.s; s.handL = s.handR = null; this.g.velo = 1; this.blur = 0; ui.set({ cine: null }); const f = this.fin; this.fin = () => {}; try { f(salta); } catch (e) { console.error(e); } this.g.cam.snap(s.yaw + Math.PI); const r = this.listo; this.listo = null; r?.();
+    if (!this.on) return; this.on = false; this.clave.intensity = 0; this.g.audio.musica(''); this.g.audio.callaVoz(); this.calla(); for (const a of Object.values(this.f.cast)) if (a) a.cara.animo = ''; this.g.cara.animo = ''; this.anda = null; this.gesto = null; this.mirada = null; this.llamada = false; this.g.player.face = null; const s = this.s; s.handL = s.handR = null; this.g.velo = 1; this.blur = 0; ui.set({ cine: null }); const f = this.fin; this.fin = () => {}; try { f(salta); } catch (e) { console.error(e); } this.g.cam.snap(s.yaw + Math.PI); const r = this.listo; this.listo = null; r?.();
   }
   /** Lo que hace quien juega mientras tanto. */
   manda(c: Command): Command {
@@ -83,7 +86,8 @@ export class Cine {
     if (!this.on) return false; const P = this.L[this.i]; if (!P) return false; this.g.velo += (this.veloA - this.g.velo) * (1 - Math.exp(-dt * (this.veloA ? 3.2 : 5)));
     const largo = Math.max(P.t, (P.di?.reduce((a, f) => a + 1.03 + f.t.length * 0.058, 0.35) ?? 0)), T = P.cam(Math.min(1, this.t / largo), this.t), t = this.t + this.i * 7; _p.set(...T.p); _l.set(...T.l);
     if (!T.libre) { const d = _p.clone().sub(_l), l = d.length(); if (l > 0.3) { const q = this.g.ph.world.castShape(_l, { x: 0, y: 0, z: 0, w: 1 }, d, new RAPIER.Ball(0.14), 0, 1, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, groups(G.PLAYER, G.WORLD)); if (q && q.time_of_impact < 1 && q.time_of_impact > 0.02) _p.copy(_l).addScaledVector(d, Math.max(0.12, q.time_of_impact - 0.04)); } }
-    const h = (P.pulso ?? 1) * 0.006; cam.position.set(_p.x + Math.sin(t * 0.7) * h, _p.y + Math.sin(t * 0.93 + 1) * h, _p.z + Math.sin(t * 0.61 + 2) * h); cam.up.set(0, 1, 0); cam.lookAt(_l); cam.rotateZ(Math.sin(t * 0.43) * h * 0.25); const f = T.fov ?? 38; if (this.corte || Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); } this.corte = false; this.foco = T.foco ?? cam.position.distanceTo(_l); this.blur = T.blur ?? 0.35; return true;
+    const h = (P.pulso ?? 1) * 0.006; cam.position.set(_p.x + Math.sin(t * 0.7) * h, _p.y + Math.sin(t * 0.93 + 1) * h, _p.z + Math.sin(t * 0.61 + 2) * h); cam.up.set(0, 1, 0); cam.lookAt(_l); cam.rotateZ(Math.sin(t * 0.43) * h * 0.25); const f = T.fov ?? 38; if (this.corte || Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); } this.corte = false; this.foco = T.foco ?? cam.position.distanceTo(_l); this.blur = T.blur ?? 0.35;
+    if (!this.clave.parent) { this.clave.castShadow = false; this.g.view.scene.add(this.clave); } const d = _p.sub(_l); d.y = 0; d.normalize(); this.clave.position.set(cam.position.x + d.z * 0.9 - d.x * 0.3, cam.position.y + 0.45, cam.position.z - d.x * 0.9 - d.z * 0.3); this.clave.intensity = T.libre ? 0 : this.f.phase === 'base' ? 2.6 : (hora() > 20.5 || hora() < 7) ? 1.4 : 0; return true;
   }
   get plano() { return this.i; } get planos() { return this.L.length; }
 }

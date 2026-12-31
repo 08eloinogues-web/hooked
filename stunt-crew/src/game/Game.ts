@@ -119,11 +119,15 @@ export class Game {
       else if (playing && this.enter >= 1 && sh?.h.hands.on) { sh.h.hands.view(this.view.camera, x, y, z, dt); this.offset(0); this.crewFx.fade.value = 1; this.crew.root.visible = true; this.away = true; }
       else if (playing && this.enter >= 1 && sh?.camera(this.view.camera, dt)) { this.offset(0); this.crewFx.fade.value = 1; this.crew.root.visible = s.mode !== 'seat' && (!sh.h.at || sh.h.hands.on); this.away = true; }
       else if (playing) { if (this.away) { this.away = false; this.cam.snap(this.cam.yaw); } this.playCamera(x, y, z, dt); } else { this.shots.update(dt, this.view.camera); this.offset(this.shots.shift); }
-      const cine = playing && sh?.cine.on ? sh.cine : null; this.view.focus.value = cine ? cine.foco : playing ? 6 : this.shots.focus; this.view.blur.value = cine ? cine.blur : playing ? Math.max(0, this.view.blur.value - dt * 0.9) : 0.9; const movers: Mover[] = [{ x, y, z }]; for (const o of this.props.list) if (o.moving && movers.length < 40) movers.push(o.pos); if (sh?.mundo) movers.push(...sh.mundo.sombras); if (sh) for (const o of Object.values(sh.cast)) if (o?.visible) movers.push(o.s); if (sh) for (const o of this.coop.friends.values()) if (o.mate.visible) movers.push(o.mate.s); this.studioNow.refreshShadows(movers);
+      this.desliza(dt); const cine = playing && sh?.cine.on ? sh.cine : null; this.view.focus.value = cine ? cine.foco : playing ? 6 : this.shots.focus; this.view.blur.value = cine ? cine.blur : playing ? Math.max(0, this.view.blur.value - dt * 0.9) : 0.9; const movers: Mover[] = [{ x, y, z }]; for (const o of this.props.list) if (o.moving && movers.length < 40) movers.push(o.pos); if (sh?.mundo) movers.push(...sh.mundo.sombras); if (sh) for (const o of Object.values(sh.cast)) if (o?.visible) movers.push(o.s); if (sh) for (const o of this.coop.friends.values()) if (o.mate.visible) movers.push(o.mate.s); this.studioNow.refreshShadows(movers);
       const c = this.view.camera.position; this.audio.listener(c.x, c.y, c.z, this.cam.yaw);
     }
   }
 
+  /** La cámara no salta: de donde está ahora se desliza a la siguiente. */
+  funde(t: number) { const c = this.view.camera; this.paso = { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov, k: 0, t }; }
+  private paso: { p: THREE.Vector3; q: THREE.Quaternion; f: number; k: number; t: number } | null = null;
+  private desliza(dt: number) { const b = this.paso, c = this.view.camera; if (!b) return; b.k += dt / b.t; if (b.k >= 1) { this.paso = null; return; } const e = smooth(b.k); c.position.lerpVectors(b.p, this._p.copy(c.position), e); c.quaternion.slerpQuaternions(b.q, this._q.copy(c.quaternion), e); c.fov = b.f + (c.fov - b.f) * e; c.updateProjectionMatrix(); }
   private away = false; private first = false;
   /** First person: no head in the way, and arms long enough to meet the work. */
   private reach(on: boolean, s: PlayerController['s'], x: number, y: number, z: number) {
