@@ -83,11 +83,11 @@ def body(k, paint='car_paint', trim='car_trim', bonnet=True):
     for s in (-1, 1):
         yy = lambda x, z: s*(ss(x, WID)*(1-.045*((z-.56)/.42)**2)+.0032)
         for x in (.70, -.36, -1.02):
-            for i in range(8): z0, z1 = .34+i*.0712, .34+(i+1)*.0712; k.box(trim, (x+(.0 if x > -1 else .10*max(0,(.55-z0))*2),(yy(x,z0)+yy(x,z1))/2,(z0+z1)/2), (.009,.006,.0735), b=.0004)
+            for i in range(28): z0, z1 = .34+i*.02034, .34+(i+1)*.02034; k.box(trim, (x+(.0 if x > -1 else .10*max(0,(.55-z0))*2),(yy(x,z0)+yy(x,z1))/2,(z0+z1)/2), (.009,.006,.0245), b=.0004)
         for x in (-.22, -.90): k.box(trim, (x,yy(x,.80)+s*.008,.805), (.15,.022,.024), b=.006)
         k.box(trim, (.62,s*.90,.99), (.10,.17,.115), b=.03); k.box('car_glass', (.565,s*.905,.99), (.006,.14,.085), b=.002)
         for i in range(12):
-            x = -.9+i*.16; k.box(trim, (x,yy(x,.52)+s*.006,.52), (.162,.018,.045), b=.004)
+            x = -.9+i*.16; k.box(trim, (x,yy(x,.52)+s*.006,.52), (.176,.018,.045), b=.004)
         k.box(trim, (0,s*.80,.25), (1.86,.07,.09), b=.02)
         k.box('steel_galv', (1.55,s*.70,.875), (.03,.07,.012), b=.004)
     # nose: grille, lamps, plate. tail: lamps, plate, exhausts
