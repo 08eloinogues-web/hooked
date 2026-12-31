@@ -62,6 +62,10 @@ export class Base implements Local {
 
   // ------------------------------------------------------------------ lo que oyen los puestos
   say(w: PersonId, t: string, g?: Gesture, now?: boolean) { const q = w === 'teo' && !org.get().staff.some((s) => s.id === 'teo') ? 'mara' : w; this.h.say(q, t, { g, now }); }
+  /** Las demás personas de la partida, si las hay. */
+  socios: () => { x: number; z: number }[] = () => [];
+  /** A cuánto está de un puesto la persona más cercana, sea quien sea. */
+  cerca(s: { x: number; z: number }) { return Math.min(this.h.dist(s.x, s.z), ...this.socios().map((o) => Math.hypot(o.x - s.x, o.z - s.z))); }
   heat(d: number) { if (this.manda) heat(d); }
   wear(m: MachineId, k = 1) { if (this.manda && use(m, k)) this.H.cells.set('cu:rota', m); }
   produced(p: ProductId, q: Quality, n: number, at: P3) { const k = this.manda ? produced(p, q, n) : n, P = PRODUCTS[p]; this.h.fx.spark(...at, 30, 2.5); this.h.audio.sting('good'); this.H.pop(k ? `+${k} ${P.unit[k === 1 ? 0 : 1]} · ${QUALITY[q].name}` : 'No queda sitio en el almacén', k > 0); this.H.cells.set('x:p', `${p}|${q}|${k}|${Date.now() % 1e5}`); if (this.manda) { heat([1.6, 2.2, 4][['virelia', 'bruma', 'noctis'].indexOf(p)]); if (k < n) this.say('mara', 'No cabe más. Vende algo o alquila un altillo.', 'shrug'); else if (q === 2) this.say('mara', ['De gala. No te emociones. Vale, un poco.', 'Esto lo enmarco. Es broma. Lo vendo.'][k % 2], 'clap'); else if (q === 0) this.say('mara', 'Tímida, pero se vende. Como casi todo.', 'shrug'); } this.pinta(); }

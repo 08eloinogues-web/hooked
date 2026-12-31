@@ -147,7 +147,7 @@ export const PLAYS = {
 };
 PLAYS.handle_with_dread = PLAYS.big_order = PLAYS.fragile; PLAYS.night_flight = PLAYS.send_derek; PLAYS.other_car = PLAYS.ran_yesterday;
 /** A page with the studio loaded and the bot in it. */
-export async function open(query = '?manual&quality=low' + (process.env.GPU ? '' : '&webgl')) {
+export async function open(query = '?manual&quality=low' + (process.env.HITOS ? '&rastro' : '') + (process.env.GPU ? '' : '&webgl')) {
   const b = await pw.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const p = await (await b.newContext({ viewport: { width: 640, height: 360 } })).newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('response', (r) => r.status() >= 400 && errs.push(r.status() + ' ' + r.url()));
   const install = async (p) => { await p.goto(BASE + query); await p.waitForFunction(() => ['cover','error'].includes(window.ui?.get().screen), null, { timeout: 45000 }).catch(async (e) => { throw new Error(e.message.slice(0, 80) + ' ' + (await p.evaluate(() => window.ui ? ui.get().screen + ' ' + ui.get().progress + ' ' + ui.get().error : 'sin ui')) + ' ' + errs.slice(0, 4).join(' | ')); }); if (await p.evaluate(() => ui.get().screen === 'error')) throw new Error(errs.join(' | ')); await p.evaluate(installBot); }, load = () => install(p); await load(); return { b, p, errs, load, install };
 }
