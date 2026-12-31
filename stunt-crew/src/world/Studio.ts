@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Tier } from '../core/settings';
 import type { Assets, PlaceAssets } from './assets';
 import { MaterialLibrary } from './materials';
-import { dust, lampBeam, sunShafts } from './atmosphere';
+import { dust, sunShafts } from './atmosphere';
 import { nightSky, sea, sky } from './openAir';
 import type { PlaceLook } from './places';
 
@@ -16,10 +16,10 @@ export function unpackGeometry(mesh: THREE.Mesh) {
 export interface Place { group: THREE.Group; materials: MaterialLibrary; outdoor: boolean; enter(): void; leave(): void; configure(t: Tier): void; refreshShadows(m: Mover[]): void; ambient(x: number, z: number): number }
 export type Mover = { x: number; y: number; z: number };
 
-/** The static set: baked meshes, the few lights that stay live, and the air between them. */
+/** A place under a roof: baked meshes, the few lights that stay live, and the air between them. */
 export class Studio implements Place {
-  group = new THREE.Group(); materials: MaterialLibrary; propParts: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material }[]> = {};
-  sun!: THREE.DirectionalLight; spots: THREE.SpotLight[] = []; private shafts: ReturnType<typeof sunShafts> | null = null; private bounds: [number, number, number, number]; outdoor: boolean; private probe: THREE.Texture; background: THREE.Color; fog: THREE.Fog | null = null; private dust: THREE.Sprite | null = null; private beams = new THREE.Group(); private sunDir: THREE.Vector3; private frame = 0; private grid: number[];
+  group = new THREE.Group(); materials: MaterialLibrary; propParts: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material }[]> = {}; /** piezas de los vehículos, con el nombre de su acabado */ autos: Record<string, { geo: THREE.BufferGeometry; mat: string }[]> = {};
+  sun!: THREE.DirectionalLight; spots: THREE.SpotLight[] = []; private shafts: ReturnType<typeof sunShafts> | null = null; private bounds: [number, number, number, number]; outdoor: boolean; private probe: THREE.Texture; background: THREE.Color; fog: THREE.Fog | null = null; private dust: THREE.Sprite | null = null; private sunDir: THREE.Vector3; private frame = 0; private grid: number[];
 
   constructor(a: Assets, private scene: THREE.Scene, away?: PlaceAssets, look?: PlaceLook) {
     const w = away?.world ?? a.world, probe = away?.probe ?? a.probe, set = away?.studio ?? a.studio; this.outdoor = !!away && !look?.indoor; this.probe = probe; this.bounds = w.bounds ?? [-26, -17, 52, 34]; this.background = new THREE.Color(look ? look.background : 0x050506); this.grid = w.ambient ?? [];
@@ -27,6 +27,7 @@ export class Studio implements Place {
     set.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const name = (m.material as THREE.Material).name; m.material = lib.get(name); const s = name.split('__')[1]; const seeThrough = m.material.transparent || /^(emis_|glass_|bell_|sky_out|screen)/.test(s); m.castShadow = !seeThrough && s !== 'floor'; m.receiveShadow = !/^(emis_|bell_|sky_out)/.test(s); m.matrixAutoUpdate = false; m.updateMatrix(); if (s.startsWith('decal') || s.startsWith('line_')) m.renderOrder = 2; if (s === 'glass_clear') m.renderOrder = 5; });
     this.group.add(set);
     if (!away) for (const src of [a.props, a.gear]) { src.updateMatrixWorld(true); src.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; let n: THREE.Object3D | null = m; while (n && !n.name.includes('__')) n = n.parent; const [kind] = (n?.name ?? '').split('__'); const mat = (m.material as THREE.Material).name.split('__').pop()!; (this.propParts[kind] ??= []).push({ geo: unpackGeometry(m), mat: lib.get('dyn__' + mat) }); }); }
+    if (!away) { a.coches.updateMatrixWorld(true); a.coches.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; let n: THREE.Object3D | null = m; while (n && !n.name.includes('__')) n = n.parent; const [kind, mat] = n!.name.split('__'); (this.autos[kind] ??= []).push({ geo: unpackGeometry(m), mat }); }); }
     if (!away) { this.compose(); this.propParts.roadwheel = this.propParts.wheel; }
     this.sunDir = new THREE.Vector3(0, -1, 0);
     for (const l of w.lights) {
@@ -34,14 +35,13 @@ export class Studio implements Place {
         const s = this.sun = new THREE.DirectionalLight(new THREE.Color(...l.color), l.intensity); const d = this.sunDir = new THREE.Vector3(...l.dir!).normalize(); s.target.position.set(0, 2, 0); s.position.copy(s.target.position).addScaledVector(d, -40); const c = s.shadow.camera; c.left = -30; c.right = 30; c.top = 20; c.bottom = -20; c.near = 8; c.far = 72; if (look) { const [dist, w, top, bottom, far] = look.sun; s.position.copy(s.target.position).addScaledVector(d, -dist); c.left = -w; c.right = w; c.top = top; c.bottom = bottom; c.near = 8; c.far = far; } s.shadow.bias = -0.0004; s.shadow.normalBias = 0.03; s.shadow.radius = 2.2; s.castShadow = true; this.group.add(s, s.target);
       } else {
         const s = new THREE.SpotLight(new THREE.Color(...l.color), l.intensity, 0, l.angle, l.penumbra, 2); s.position.set(...l.pos!); s.target.position.set(...l.aim!); s.shadow.camera.near = 0.8; s.shadow.camera.far = 24; s.shadow.bias = -0.0006; s.shadow.normalBias = 0.02; s.shadow.radius = 3; s.castShadow = true; this.spots.push(s); this.group.add(s, s.target);
-        this.beams.add(lampBeam(s.position, s.target.position, Math.tan(l.angle! * 0.55), s.color, 0.16));
       }
     }
-    if (look?.indoor) { /* paredes */ } else if (look) { this.group.add(look.night ? nightSky(this.sunDir) : sky(this.sunDir)); if (look.water) this.group.add(sea(this.sunDir)); if (look.beams) this.group.add(this.beams); this.fog = new THREE.Fog(new THREE.Color(...look.fog[0]), look.fog[1], look.fog[2]); }
-    else { this.shafts = sunShafts(this.sunDir, new THREE.Color(1, 0.9, 0.74)); this.shafts.strength.value = 0.42; this.group.add(this.shafts.group, this.beams); }
+    if (look?.indoor) { /* paredes */ } else if (look) { this.group.add(look.night ? nightSky(this.sunDir) : sky(this.sunDir)); if (look.water) this.group.add(sea(this.sunDir)); this.fog = new THREE.Fog(new THREE.Color(...look.fog[0]), look.fog[1], look.fog[2]); }
+    else { this.shafts = sunShafts(this.sunDir, new THREE.Color(1, 0.9, 0.74)); this.shafts.strength.value = 0.42; this.group.add(this.shafts.group); }
     scene.add(this.group); this.enter();
   }
-  /** Make this the place the scene is lit by. */
+  /** Make this the place the world is lit by. */
   enter() { (this.scene as unknown as { environmentNode: unknown }).environmentNode = null; this.scene.environment = this.probe; this.scene.background = this.background; this.scene.fog = this.fog; this.group.visible = true; this.frame = 0; }
   leave() { this.group.visible = false; }
   /** Props that are more than one modelled part. */
@@ -52,7 +52,7 @@ export class Studio implements Place {
 
   configure(t: Tier) {
     const size = (l: THREE.Light & { shadow: THREE.LightShadow }, s: number) => { if (l.shadow.mapSize.x !== s) { l.shadow.mapSize.set(s, s); l.shadow.map?.dispose(); l.shadow.map = null; } l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; };
-    size(this.sun, this.outdoor ? Math.min(4096, t.shadow * 2) : t.shadow); for (const s of this.spots) size(s, t.spotShadows ? Math.min(1024, t.shadow / 2) : 512); this.beams.visible = t.shafts; if (this.shafts) this.shafts.group.visible = t.shafts;
+    size(this.sun, this.outdoor ? Math.min(4096, t.shadow * 2) : t.shadow); for (const s of this.spots) size(s, t.spotShadows ? Math.min(1024, t.shadow / 2) : 512); if (this.shafts) this.shafts.group.visible = t.shafts;
     if (this.dust) { this.group.remove(this.dust); this.dust.material.dispose(); this.dust = null; } if (t.dust && !this.outdoor) { this.dust = dust(t.dust, this.sunDir); this.group.add(this.dust); }
   }
 

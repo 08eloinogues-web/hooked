@@ -25,7 +25,7 @@ export class Fx {
   }
   /** Corner brackets, like tape around a prop's position. */
   corners(w: number, d: number) { return this.marker((add) => { const l = Math.min(w, d) * 0.3, t = 0.035; for (const x of [-1, 1]) for (const z of [-1, 1]) { add(l, t, x * (w / 2 - l / 2), z * d / 2); add(t, l, x * w / 2, z * (d / 2 - l / 2)); } }); }
-  /** The T an actor stands on. */
+  /** A mark on the floor. */
   tee() { return this.marker((add) => { add(0.42, 0.055, 0, 0.14); add(0.055, 0.34, 0, -0.03); }); }
   cross() { return this.marker((add) => { add(0.5, 0.06, 0, 0, Math.PI / 4); add(0.5, 0.06, 0, 0, -Math.PI / 4); }); }
   ring(r: number): Marker { const { m, c, k } = this.flatMat(); const group = new THREE.Group(); const q = new THREE.Mesh(new THREE.RingGeometry(r * 0.9, r, 48).rotateX(-Math.PI / 2), m); q.renderOrder = 3; group.add(q); this.group.add(group); return { group, tint: (n, a = 0.9) => { c.value.copy(n === 'accent' ? ACCENT : PAPER); k.value = a; }, at: (x, y, z) => group.position.set(x, y + 0.014, z) }; }

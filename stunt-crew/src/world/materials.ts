@@ -120,7 +120,7 @@ const EMISSIVE: Record<string, [number, number, number, number]> = {
   glass_win: [0.7, 0.82, 1, 0.85], glass_win_warm: [1, 0.68, 0.36, 0.9], glass_sky: [0.74, 0.85, 1, 2.6], sky_out: [1, 0.95, 0.88, 3.2],
 };
 
-/** Soft contact occlusion from the crew: xyz = centre, w = radius. Cheap, and grounds characters in baked light. */
+/** Soft contact occlusion from people: xyz = centre, w = radius. Cheap, and grounds characters in baked light. */
 export const OCCLUDERS = 6;
 export const occluders = Array.from({ length: OCCLUDERS }, () => new THREE.Vector4(0, -50, 0, 0.0001));
 const occNode: N = uniformArray(occluders, 'vec4');
@@ -158,7 +158,7 @@ class BakedMaterial extends THREE.MeshStandardNodeMaterial {
   setupEnvironment() { return this.specEnv; }
 }
 
-/** Paint colour of the picture car, linear. */
+/** Paint colour of the car, linear. */
 export const carPaint = uniform(new THREE.Color(0.62, 0.585, 0.51));
 
 export class MaterialLibrary {

@@ -6,7 +6,7 @@ export const G = { WORLD: 1, PROP: 2, PLAYER: 4, SOFT: 8, DEBRIS: 16 } as const;
 export const groups = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 
 export interface WorldCollider { p: [number, number, number]; h: [number, number, number]; q: [number, number, number, number]; tag?: string }
-/** The ground a place stands on. Swapped when the crew travels. */
+/** The ground a place stands on. Swapped al cambiar de sitio. */
 
 export class Physics {
   world!: RAPIER.World;

@@ -6,7 +6,7 @@ export interface Settings {
   fov: number; sensitivity: number; invertY: boolean; cameraShake: number;
   volume: number;
 }
-const KEY = 'stunt-crew.settings.v1';
+const KEY = 'bajo-mano.settings.v1';
 const DEFAULTS: Settings = { quality: 'auto', fov: 58, sensitivity: 1, invertY: false, cameraShake: 1, volume: 0.8 };
 
 function load(): Settings {

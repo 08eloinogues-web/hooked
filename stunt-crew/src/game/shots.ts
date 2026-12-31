@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { smooth } from '../player/pose';
 
-/** Camera setups for the screens that sit over the studio. `shift` moves the subject right, clear of the text column. */
+/** Camera setups for the screens that sit over the game. `shift` moves the subject right, clear of the text column. */
 export interface Shot { pos: [number, number, number]; look: [number, number, number]; fov: number; focus: number; shift: number }
 type Trio = { cover: Shot; menu: Shot; settings: Shot };
 /** La portada es la base de verdad: la trastienda al empezar, la nave cuando es tuya. */

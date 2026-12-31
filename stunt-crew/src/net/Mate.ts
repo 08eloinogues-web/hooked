@@ -13,7 +13,7 @@ export const GESTURES: Gesture[] = ['', 'wave', 'clap', 'shrug', 'facepalm', 'ch
 const DYE: Record<string, [number, number, number]> = { look_bone: [0.42, 0.38, 0.31], look_red: [0.3, 0.032, 0.012], look_navy: [0.018, 0.034, 0.07] };
 export interface Body { x: number; y: number; z: number; vx: number; vz: number; yaw: number; speed: number; mode: number; lands: number; hit: number; carry: number; look: number; pitch: number; bend: number; L: P3 | null; R: P3 | null; gest: number; soft: boolean }
 
-/** Another performer: the same body and the same animator, led by what their own game says they are doing. */
+/** Otra persona en la partida: the same body and the same animator, led by what their own game says they are doing. */
 export class Mate {
   s = blank(); private m: CrewModel; private anim: Animator; private fx: ReturnType<typeof dressCrew>; private to: Body | null = null; private fresh = true; private t = 0; private look = ''; visible = false; name = '';
   constructor(crew: THREE.Object3D, tex: Record<string, THREE.Texture>, ph: Physics, private scene: THREE.Object3D) {

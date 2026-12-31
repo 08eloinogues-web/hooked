@@ -79,4 +79,6 @@ export async function invite(ph: Physics, scene: THREE.Object3D, out: Partial<Re
 
 /** Gente de la calle: pocas caras, muchos cuerpos. Cada modelo se carga una vez y se copia. */
 const caras = new Map<string, Promise<{ scene: THREE.Group; tex: Record<string, THREE.Texture> }>>();
+/** Solo la figura, sin cuerpo ni paso: para sentarla donde haga falta. */
+export async function figura(i: number) { const asset = 'paseante' + (i % 6); let p = caras.get(asset); if (!p) caras.set(asset, (p = loadCast(asset))); const { scene, tex } = await p, c = clone(scene) as THREE.Group; dressCrew(c, tex, 0.6); return new CrewModel(c); }
 export async function paseante(i: number, ph: Physics, scene: THREE.Object3D) { const asset = 'paseante' + (i % 6); let p = caras.get(asset); if (!p) caras.set(asset, (p = loadCast(asset))); const { scene: s, tex } = await p, a = new Actor(asset, clone(s) as THREE.Group, tex, ph, [0.6, 0.8, 1.3, 0.35, 0.4, 1.4][i % 6]); a.suelo = true; a.hide(); a.model.root.visible = false; scene.add(a.model.root); return a; }

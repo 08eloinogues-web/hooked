@@ -27,7 +27,7 @@ export class View {
 
   /** Two finishes: a clean one for play, and one with depth of field for the screens where the room is a backdrop. */
   private build() { this.pipe?.dispose(); this.lens?.dispose(); this.pipe = this.finish(false); this.lens = this.tier.dof ? this.finish(true) : null; this.table?.dispose(); this.table = null; }
-  /** Another scene to draw instead of the set, while there is one. */
+  /** Another scene to draw instead of the world, while there is one. */
   other: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; open: boolean } | null = null; private table: THREE.RenderPipeline | null = null;
   private finish(lens: boolean, S: THREE.Scene = this.scene, C: THREE.PerspectiveCamera = this.camera) {
     const t = this.tier, p = new THREE.RenderPipeline(this.renderer); p.outputColorTransform = false;

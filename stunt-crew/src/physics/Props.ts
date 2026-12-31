@@ -15,9 +15,7 @@ export const KINDS: Record<string, Kind> = {
   drum: { shape: 'cyl', half: [0.29, 0.44, 0.29], density: 110, friction: 0.45, bounce: 0.12, damping: 0.15, label: 'Bidón', sound: 'metal' },
   cone: { shape: 'cone', half: [0.2, 0.36, 0.2], density: 70, friction: 0.7, bounce: 0.15, damping: 0.4, carry: true, label: 'Cono', sound: 'rubber' },
   tyre: { shape: 'cyl', half: [0.33, 0.11, 0.33], density: 120, friction: 0.9, bounce: 0.35, damping: 0.3, carry: true, label: 'Neumático', sound: 'rubber' },
-  mat: { shape: 'box', half: [1.2, 0.17, 0.7], density: 30, friction: 0.9, bounce: 0, damping: 0.8, soft: true, hand: true, label: 'Colchoneta', sound: 'cloth' },
   barricade: { shape: 'box', half: [0.85, 0.5, 0.26], density: 42, friction: 0.6, bounce: 0.08, damping: 0.2, label: 'Valla', sound: 'metal' },
-  case: { shape: 'box', half: [0.4, 0.42, 0.275], density: 120, friction: 0.18, bounce: 0.05, damping: 0.25, label: 'Baúl', sound: 'metal' },
   can: { shape: 'cyl', half: [0.14, 0.15, 0.14], density: 250, friction: 0.7, bounce: 0.05, damping: 0.6, carry: true, label: 'Regadera', sound: 'metal' },
   pot: { shape: 'cyl', half: [0.16, 0.15, 0.16], density: 260, friction: 0.7, bounce: 0.02, damping: 0.6, carry: true, label: 'Maceta', sound: 'clay' },
   jerry: { shape: 'box', half: [0.085, 0.24, 0.17], density: 430, friction: 0.7, bounce: 0.05, damping: 0.5, carry: true, label: 'Bidón de gasolina', sound: 'metal' },
@@ -104,8 +102,6 @@ export class Props {
   byCollider = new Map<number, Prop>();
   onImpact: (i: Impact) => void = () => {};
   group = new THREE.Group();
-  /** Every pose that reaches the screen passes through here, so a take can be recorded and shown again. */
-  onWrite: ((kind: string, slot: number, p: THREE.Vector3 | null, q: THREE.Quaternion | null) => void) | null = null;
   private meshes: Record<string, THREE.InstancedMesh[]> = {};
   private used: Record<string, number> = {};
   private free: Record<string, number[]> = {};
@@ -145,7 +141,7 @@ export class Props {
   remove(o: Prop) {
     if (!o.alive) return; o.alive = false;
     for (let i = 0; i < o.body.numColliders(); i++) this.byCollider.delete(o.body.collider(i).handle);
-    this.ph.world.removeRigidBody(o.body); this.see(o.kind, o.slot, false); this.onWrite?.(o.kind, o.slot, null, null); this.free[o.kind].push(o.slot); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, ZERO); m.instanceMatrix.needsUpdate = true; } this.list.splice(this.list.indexOf(o), 1);
+    this.ph.world.removeRigidBody(o.body); this.see(o.kind, o.slot, false); this.free[o.kind].push(o.slot); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, ZERO); m.instanceMatrix.needsUpdate = true; } this.list.splice(this.list.indexOf(o), 1);
   }
 
   /** Splits a crate into its own planks, inheriting its motion. */
@@ -202,7 +198,7 @@ export class Props {
   /** Poses of everything alive right now. */
   poses() { return this.list.map((o) => ({ kind: o.kind, slot: o.slot, p: o.pos.clone(), q: o.quat.clone() })); }
   refresh() { for (const o of this.list) this.write(o, o.pos, o.quat); }
-  private write(o: Prop, p: THREE.Vector3, q: THREE.Quaternion) { this.onWrite?.(o.kind, o.slot, p, q); _m.compose(p, q, o.scale); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, _m); m.instanceMatrix.needsUpdate = true; } }
+  private write(o: Prop, p: THREE.Vector3, q: THREE.Quaternion) { _m.compose(p, q, o.scale); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, _m); m.instanceMatrix.needsUpdate = true; } }
   render(alpha: number) { for (const o of this.list) if (o.moving) this.write(o, _p.lerpVectors(o.prev, o.pos, alpha), _q.slerpQuaternions(o.prevQ, o.quat, alpha)); }
 
   /** What this place looks like before anyone has touched it. */
@@ -210,22 +206,14 @@ export class Props {
   clear() { for (const o of [...this.list]) this.remove(o); }
   reset() { this.clear(); this.layout(); }
 
-  /** Opening layout of the studio. */
-  /** What comes off the truck wherever the crew stops, for anybody with nothing to do. */
-  camp(x: number, z: number) { for (let y = 0; y < 3; y++) for (let i = 0; i < 4 - y; i++) this.spawn('carton_m', [x + 7 + i * 0.64 + y * 0.32, 0.211 + y * 0.422, z - 5], y * 0.03); for (const [k, dx, dz, a] of [['crate', -6.5, -2.2, 0.2], ['crate', -5.4, -2.6, -0.1], ['crate', -6.0, -2.4, 0.4]] as const) this.spawn(k, [x + dx, k === 'crate' && dx === -6.0 ? 1.3 : 0.433, z + dz], a); this.spawn('mat', [x + 4.4, 0.171, z - 1.6], 0.2); this.spawn('duck', [x - 5.4, 0.95, z - 2.6], 1); this.spawn('dummy', [x + 8, 0.9, z - 1.4], -0.6); }
+  /** Lo que hay suelto por la nave. */
   dress() {
     let n = 0; const j = (a: number) => (Math.sin(++n * 91.7) * a);
-    // box rig under the jump platform
-    for (let y = 0; y < 3; y++) for (let i = 0; i < 4; i++) for (let k = 0; k < 5; k++) this.spawn('carton_l', [17.06 + i * 0.632 + j(0.004), 0.311 + y * 0.622, 6.93 + k * 0.632 + j(0.004)], j(0.012));
-    this.spawn('mat', [15.2, 0.171, 8.2], Math.PI / 2); this.spawn('mat', [13.7, 0.171, 8.2], Math.PI / 2 + 0.04);
-    // breakaway wall ahead of the ramp
-    for (let y = 0; y < 4; y++) for (let i = 0; i < 5 - y; i++) this.spawn('carton_m', [-0.4 + j(0.01), 0.211 + y * 0.422, 11.1 + y * 0.315 + i * 0.63], Math.PI / 2 + j(0.03));
     for (let y = 0; y < 2; y++) for (let i = 0; i < 2 - y; i++) this.spawn('crate', [-5.6 + i * 0.95 + y * 0.45, 0.433 + y * 0.866, 7.2 + j(0.03)], j(0.08)); this.spawn('crate', [-6.4, 0.433, 8.3], 0.5); this.spawn('crate', [8.1, 0.433, 5.2], 0.25);
     for (const [x, z] of [[-9.4, 15.7], [-9.4, 15.05], [-8.8, 15.4], [6.9, 15.6], [7.5, 15.35]]) this.spawn('drum', [x, 0.441, z], j(3)); this.spawn('drum', [-9.15, 1.323, 15.4], 0.4);
     for (let i = 0; i < 6; i++) { this.spawn('cone', [-1.5 - i * 2.6, 0.37, 10.1], j(1)); this.spawn('cone', [-1.5 - i * 2.6, 0.37, 14.7], j(1)); }
     for (let s = 0; s < 3; s++) for (let y = 0; y < 4 - (s % 2); y++) this.spawn('tyre', [12.4 + s * 0.7, 0.111 + y * 0.222, 11.2 - 0.0 + j(0.03)], j(1));
     this.spawn('barricade', [-2.8, 0.5, 9.2], 0.12); this.spawn('barricade', [-2.6, 0.5, 15.9], -0.1);
-    this.spawn('case', [-1.2, 0.43, 3.9], 0.35); this.spawn('case', [9.2, 0.43, 0.9], -0.2);
     for (const [x, z, r] of [[-11.2, -7.4, 0.3], [-10.6, -6.5, 1.1], [-11.9, -6.2, 0.7]]) this.spawn('carton_s', [x, 0.151, z], r); this.spawn('carton_l', [-12.1, 0.311, -7.6], 0.4); this.spawn('carton_m', [-10.4, 0.211, -8], 0.2);
   }
 }

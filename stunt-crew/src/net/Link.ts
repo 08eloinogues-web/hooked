@@ -31,6 +31,6 @@ function shout(reach: Reach, code: string, say: (m: unknown) => void, hear: (f: 
 
 export async function open(code: string): Promise<Link> {
   const r = await room(code); if (r) return r; const hot = import.meta.hot;
-  if (hot) return shout('network', code, (m) => hot.send('crew:say', m), (f) => { hot.on('crew:say', f); return () => hot.off('crew:say', f); });
+  if (hot) return shout('network', code, (m) => hot.send('mano:di', m), (f) => { hot.on('mano:di', f); return () => hot.off('mano:di', f); });
   const ch = new BroadcastChannel('bajo-mano'); const l = shout('tabs', code, (m) => ch.postMessage(m), (f) => { const h = (e: MessageEvent) => f(e.data); ch.addEventListener('message', h); return () => ch.removeEventListener('message', h); }); const leave = l.leave; l.leave = () => { leave(); ch.close(); }; return l;
 }

@@ -26,13 +26,6 @@ export function sunShafts(dir: THREE.Vector3, color: THREE.Color) {
   return { group: g, strength };
 }
 
-/** Beams from the film lamps: open cones with a soft rim and distance falloff. */
-export function lampBeam(from: THREE.Vector3, to: THREE.Vector3, spread: number, color: THREE.Color, k: number) {
-  const d = new THREE.Vector3().subVectors(to, from), len = Math.min(d.length(), 7); const geo = new THREE.CylinderGeometry(0.12, len * spread, len, 40, 1, true); geo.translate(0, -len / 2, 0); const m = new THREE.MeshBasicNodeMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  m.colorNode = Fn(() => { const v: N = cameraPosition.sub(positionWorld).normalize(); const ax: N = vec3(d.x, d.y, d.z).normalize(); const n: N = positionWorld.sub(vec3(from.x, from.y, from.z)); const r: N = n.sub(ax.mul(n.dot(ax))).normalize(); const side: N = v.sub(ax.mul(v.dot(ax))).normalize(); const rim: N = abs(r.dot(side)).pow(2.4); const f: N = uv().y; return vec3(color.r, color.g, color.b).mul(rim).mul(f.pow(2.2)).mul(smoothstep(1, 0.86, f)).mul(k); })(); m.opacityNode = float(1);
-  const mesh = new THREE.Mesh(geo, m); mesh.position.copy(from); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); mesh.renderOrder = 19; return mesh;
-}
-
 /** Dust hanging in the light. Wraps around the camera so a small count fills the room. */
 export function dust(count: number, dir: THREE.Vector3) {
   const pos = new Float32Array(count * 3), seed = new Float32Array(count); for (let i = 0; i < count; i++) { pos[i * 3] = Math.random() * 14; pos[i * 3 + 1] = Math.random() * 7; pos[i * 3 + 2] = Math.random() * 14; seed[i] = Math.random(); }

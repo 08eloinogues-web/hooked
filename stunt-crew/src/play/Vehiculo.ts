@@ -1,0 +1,66 @@
+import * as THREE from 'three/webgpu';
+import { abs, attribute, float, mix, mx_noise_float, normalView, positionLocal, positionWorld, smoothstep, time, uniform, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Studio } from '../world/Studio';
+import type { CrewModel } from '../player/CrewModel';
+import { P, pose } from '../player/pose';
+import MEDIDAS from './coches.json';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type N = any;
+export type Modelo = keyof typeof MEDIDAS;
+export interface Medidas { xf: number; xr: number; y: number; RW: number; L: number; W: number; H: number; xn: number; xt: number; asiento: number[]; volante: number[]; suelo: number }
+export const medidas = (m: Modelo) => MEDIDAS[m] as Medidas;
+/** Pinturas de catálogo, en lineal. */
+export const PINTURA: Record<string, [number, number, number]> = { hueso: [0.44, 0.38, 0.27], blanco: [0.6, 0.6, 0.58], plata: [0.24, 0.25, 0.265], grafito: [0.026, 0.029, 0.034], negro: [0.004, 0.004, 0.005], azul: [0.006, 0.026, 0.1], teja: [0.2, 0.014, 0.006], verde: [0.012, 0.042, 0.026], arena: [0.25, 0.185, 0.1], cielo: [0.07, 0.16, 0.23], tinto: [0.06, 0.003, 0.007] };
+export type Pintura = keyof typeof PINTURA;
+
+/** color, rugosidad, metal; la chapa se pinta aparte */
+const ACABADO: Record<string, [number, number, number, number, number]> = {
+  car_paint: [1, 1, 1, 0.42, 0.3], car_trim: [0.013, 0.013, 0.014, 0.55, 0], car_seam: [0.002, 0.002, 0.002, 1, 0], car_inner: [0.026, 0.026, 0.028, 0.8, 0], car_techo: [0.24, 0.23, 0.21, 0.95, 0], car_faro: [0.09, 0.09, 0.1, 0.25, 0.8], car_pilotob: [0.09, 0.004, 0.004, 0.3, 0.1], llanta: [0.42, 0.43, 0.45, 0.3, 0.92], rubber: [0.0105, 0.0105, 0.011, 0.92, 0], car_cromo: [0.72, 0.72, 0.72, 0.12, 1], car_well: [0.002, 0.002, 0.002, 1, 0], matricula: [0.7, 0.7, 0.68, 0.45, 0], car_tela: [0.045, 0.043, 0.042, 0.95, 0], car_moqueta: [0.015, 0.015, 0.015, 1, 0], car_pantalla: [0.012, 0.016, 0.022, 0.12, 0], car_espejo: [0.8, 0.82, 0.85, 0.03, 1], steel_galv: [0.45, 0.45, 0.45, 0.4, 0.9], steel_alu: [0.6, 0.61, 0.62, 0.35, 0.9], steel_dark: [0.05, 0.05, 0.055, 0.5, 0.3], puerta_roja: [0.4, 0.02, 0.012, 0.4, 0], caja_blanca: [0.62, 0.62, 0.6, 0.5, 0],
+  car_luna: [0.01, 0.013, 0.015, 0.05, 0.1], car_lente: [0.3, 0.31, 0.33, 0.08, 0.3], car_lenter: [0.18, 0.006, 0.005, 0.1, 0], emis_faro: [0.6, 0.6, 0.6, 0.2, 0.2], emis_optica: [0.6, 0.6, 0.6, 0.2, 0.2], emis_freno: [0.3, 0.01, 0.008, 0.25, 0], emis_ambar: [0.45, 0.13, 0.01, 0.25, 0] };
+const CAPAS = /^(car_luna|car_lente|car_lenter|emis_)/;
+
+/** Junta todas las piezas opacas en una sola malla con su acabado en los vértices: un coche son media docena de dibujos. */
+function funde(partes: { geo: THREE.BufferGeometry; mat: string }[]) {
+  const L = partes.filter((p) => ACABADO[p.mat]).map(({ geo, mat }) => { const [r, g, b, ro, me] = ACABADO[mat], n = geo.attributes.position.count, c = new Float32Array(n * 4), q = new Float32Array(n * 2); for (let i = 0; i < n; i++) { c.set([r, g, b, mat === 'car_paint' ? 1 : 0], i * 4); q.set([ro, me], i * 2); } const o = new THREE.BufferGeometry(); o.setAttribute('position', geo.attributes.position); o.setAttribute('normal', geo.attributes.normal); o.setAttribute('tono', new THREE.BufferAttribute(c, 4)); o.setAttribute('acabado', new THREE.BufferAttribute(q, 2)); o.setIndex(geo.index); return o; });
+  return L.length ? mergeGeometries(L) : null;
+}
+interface Piezas { cerca: THREE.BufferGeometry; lejos: THREE.BufferGeometry; rueda: THREE.BufferGeometry; ruedaL: THREE.BufferGeometry; capas: { geo: THREE.BufferGeometry; mat: string }[] }
+const TALLER = new WeakMap<Studio, Map<Modelo, Piezas>>(), CHAPA = new Map<string, THREE.Material>();
+function piezas(st: Studio, m: Modelo): Piezas {
+  let T = TALLER.get(st); if (!T) TALLER.set(st, (T = new Map())); let p = T.get(m); if (p) return p; const A = st.autos, D = medidas(m), capas: Piezas['capas'] = [];
+  for (const [k, re] of [['luna', /^car_luna$/], ['lente', /^car_lente$/], ['lenter', /^car_lenter$/], ['faro', /^emis_(faro|optica)$/], ['freno', /^emis_freno$/], ['ambar', /^emis_ambar$/]] as const) { const q = A[m].filter((x) => re.test(x.mat)).map((x) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', x.geo.attributes.position); g.setAttribute('normal', x.geo.attributes.normal); g.setIndex(x.geo.index); return g; }); if (q.length) capas.push({ geo: mergeGeometries(q), mat: k }); }
+  const cil = (r: number, w: number, y: number) => new THREE.CylinderGeometry(r, r, w, 18).rotateX(Math.PI / 2).translate(0, 0, y); p = { cerca: funde(A[m].filter((x) => !CAPAS.test(x.mat)))!, lejos: funde(A[m + '_l'])!, rueda: funde(A[m + '_r'])!, ruedaL: funde([{ geo: cil(D.RW, 0.2, 0), mat: 'rubber' }, { geo: cil(D.RW * 0.66, 0.012, 0.1), mat: 'llanta' }])!, capas }; T.set(m, p); return p;
+}
+/** La chapa lleva laca, algo de polvo en los bajos y nunca dos coches igual de limpios. */
+function chapa(p: Pintura): THREE.Material {
+  let m = CHAPA.get(p); if (m) return m; const q: N = new THREE.MeshPhysicalNodeMaterial(), t: N = attribute('tono', 'vec4'), a: N = attribute('acabado', 'vec2'), y: N = (positionLocal as N).y, u: N = uniform(new THREE.Color(...PINTURA[p])); const n: N = (mx_noise_float as N)((positionLocal as N).mul(vec3(2.2, 5, 2.2))).mul(0.5).add(0.5), polvo: N = float(1).sub(smoothstep(0.2, 0.78, y.add(n.mul(0.3)))).mul(0.5);
+  const base: N = mix(t.rgb, u, t.a); q.colorNode = mix(base, vec3(0.17, 0.145, 0.115), polvo.mul(mix(float(0.5), float(1), t.a))); q.roughnessNode = mix(a.x, float(0.9), polvo); q.metalnessNode = a.y.mul(float(1).sub(polvo)); q.clearcoatNode = t.a.mul(float(1).sub(polvo)); q.clearcoatRoughness = 0.04; q.name = 'chapa_' + p; CHAPA.set(p, q); return q;
+}
+let CAPA: Record<string, THREE.Material> | null = null;
+function capa(): Record<string, THREE.Material> {
+  if (CAPA) return CAPA; const vid = (c: number, o: number) => new THREE.MeshPhysicalNodeMaterial({ color: c, roughness: 0.04, metalness: 0, transparent: true, opacity: o, depthWrite: false, specularIntensity: 1, envMapIntensity: 1.2 }), luz = (r: number, g: number, b: number, k: number) => { const m: N = new THREE.MeshBasicNodeMaterial(); m.colorNode = vec3(r, g, b).mul(k); return m as THREE.Material; };
+  const mate = (c: [number, number, number]) => new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(...c), roughness: 0.2, metalness: 0.3 }); const int: N = new THREE.MeshBasicNodeMaterial(); int.colorNode = vec3(1, 0.36, 0.03).mul((time as N).mul(2.8).fract().step(0.5).mul(5).add(0.25));
+  const luna: N = vid(0x0b0f11, 0.42); luna.opacityNode = mix(float(0.36), float(0.8), abs((normalView as N).z).oneMinus().pow(3)); return (CAPA = { luna, lente: vid(0xb8c2c8, 0.14), lenter: vid(0x7a0805, 0.5), faro: mate([0.62, 0.63, 0.65]), faro_on: luz(1, 0.93, 0.8, 9), freno: mate([0.3, 0.012, 0.008]), freno_on: luz(1, 0.04, 0.015, 1.5), freno_ya: luz(1, 0.05, 0.02, 7), ambar: mate([0.5, 0.15, 0.012]), ambar_on: int });
+}
+void positionWorld;
+/** Un vehículo a la vista: carrocería con interior, cuatro ruedas que giran y luces que se encienden. Origen en el suelo, +x adelante. */
+export class Vehiculo {
+  root = new THREE.Group(); ruedas: THREE.Group[] = []; readonly d: Medidas; private capas: Record<string, THREE.Mesh> = {}; private luz = -1;
+  constructor(st: Studio, readonly modelo: Modelo, pintura: Pintura, suelto = false) {
+    const P = piezas(st, modelo), m = chapa(pintura), C = capa(), D = (this.d = medidas(modelo)), malla = (g: THREE.BufferGeometry, q: THREE.Material, sombra: boolean) => { const o = new THREE.Mesh(g, q); o.castShadow = sombra; o.receiveShadow = sombra; return o; }; const L = new THREE.LOD(), A = new THREE.Group();
+    A.add(malla(P.cerca, m, true)); for (const c of P.capas) { const o = malla(c.geo, C[c.mat], false); o.renderOrder = c.mat === 'luna' ? 4 : c.mat.startsWith('lente') ? 5 : 0; this.capas[c.mat] = o; A.add(o); } L.addLevel(A, 0); if (!suelto) { L.addLevel(malla(P.lejos, m, true), 34, 0.08); L.addLevel(new THREE.Object3D(), 190); } this.root.add(L);
+    for (let i = 0; i < 4; i++) { const g = new THREE.Group(), gira = new THREE.Group(), R = new THREE.LOD(); R.addLevel(malla(P.rueda, m, true), 0); if (!suelto) { R.addLevel(malla(P.ruedaL, m, false), 30, 0.08); R.addLevel(new THREE.Object3D(), 120); } if (i % 2 === 0) gira.rotation.y = Math.PI; gira.add(R); g.add(gira); g.position.set(i < 2 ? D.xf : D.xr, D.RW, (i % 2 ? -1 : 1) * D.y); this.ruedas.push(g); this.root.add(g); } this.luces(false, false);
+  }
+  /** `giro` en radianes acumulados, `vol` el volante; `y` la altura de cada centro si hay suspensión. */
+  rueda(i: number, giro: number, vol: number, y?: number) { const g = this.ruedas[i]; if (y !== undefined) g.position.y = y; g.rotation.y = i < 2 ? vol : 0; g.children[0].rotation.set(0, i % 2 ? 0 : Math.PI, i % 2 ? giro : -giro); }
+  /** Alguien al volante: su misma malla, congelada sentada. Devuelve cómo levantarlo. */
+  sienta(c: CrewModel) {
+    const D = this.d, [sx, sy, sz] = D.asiento, p = pose(), hy = sy + 0.13, fx = 0.62; p[P.hy] = hy - c.hipHeight; p[P.hz] = -0.14; p[P.hp] = -0.42; p[P.sp] = 0.16; p[P.np] = 0.1; p[P.lfx] = 0.12; p[P.rfx] = -0.12; p[P.lfy] = D.suelo + 0.04; p[P.rfy] = D.suelo + 0.05; p[P.lfz] = fx; p[P.rfz] = fx + 0.06; p[P.lfp] = p[P.rfp] = 0.45; p[P.lcu] = p[P.rcu] = 1.25; const w = { L: c.hands.L.w, R: c.hands.R.w };
+    const alto = D.volante[1] + 0.02, lejos = Math.min(0.5, D.volante[0] - sx - 0.06); c.hands.L.pos.set(0.17, alto, lejos); c.hands.R.pos.set(-0.17, alto, lejos); c.hands.L.w = c.hands.R.w = 1; const R = c.root, o = { p: R.position.clone(), q: R.quaternion.clone(), par: R.parent }; R.removeFromParent(); R.position.set(0, 0, 0); R.quaternion.identity(); c.apply(p); R.updateMatrixWorld(true);
+    const g = new THREE.Group(), a = new THREE.Vector3(), b = new THREE.Vector3(); R.traverse((q) => { const m = q as THREE.SkinnedMesh; if (!m.isSkinnedMesh || !m.visible) return; const n = m.geometry.attributes.position.count, P0 = new Float32Array(n * 3), N0 = new Float32Array(n * 3), po = m.geometry.attributes.position, no = m.geometry.attributes.normal; m.skeleton.update(); for (let i = 0; i < n; i++) { a.fromBufferAttribute(po, i); b.fromBufferAttribute(no, i).multiplyScalar(0.01).add(a); m.applyBoneTransform(i, a); m.applyBoneTransform(i, b); a.applyMatrix4(m.matrixWorld); b.applyMatrix4(m.matrixWorld).sub(a).normalize(); a.toArray(P0, i * 3); b.toArray(N0, i * 3); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P0, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N0, 3)); if (m.geometry.attributes.uv) G.setAttribute('uv', m.geometry.attributes.uv); G.setIndex(m.geometry.index); const o2 = new THREE.Mesh(G, m.material); o2.renderOrder = m.renderOrder; g.add(o2); });
+    R.position.copy(o.p); R.quaternion.copy(o.q); o.par?.add(R); c.hands.L.w = w.L; c.hands.R.w = w.R; g.position.set(sx, 0, -sz); g.rotation.y = Math.PI / 2; g.scale.setScalar(D.H < 1.3 ? 0.88 : 0.95); const L = new THREE.LOD(); L.addLevel(g, 0); L.addLevel(new THREE.Object3D(), 26); this.root.add(L); return () => { this.root.remove(L); g.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); };
+  }
+  luces(on: boolean, freno: boolean, emergencia = false) { const k = +on + 2 * +freno + 4 * +emergencia; if (k === this.luz) return; this.luz = k; const C = capa(), q = this.capas; if (q.faro) q.faro.material = C[on ? 'faro_on' : 'faro']; if (q.freno) q.freno.material = C[freno ? 'freno_ya' : on ? 'freno_on' : 'freno']; if (q.ambar) q.ambar.material = C[emergencia ? 'ambar_on' : 'ambar']; }
+}

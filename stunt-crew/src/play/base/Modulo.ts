@@ -51,7 +51,7 @@ const _o = V();
 let glow: THREE.Texture | null = null;
 /** Un halo de luz sin gastar una luz. */
 export function halo(color: THREE.ColorRepresentation, size: number) {
-  if (!glow) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(0.25, 'rgba(255,255,255,.42)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); glow = new THREE.CanvasTexture(c); }
+  if (!glow) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(0.1, 'rgba(255,255,255,.45)'); r.addColorStop(0.26, 'rgba(255,255,255,.13)'); r.addColorStop(0.55, 'rgba(255,255,255,.03)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); glow = new THREE.CanvasTexture(c); }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(size); s.renderOrder = 6; return s;
 }
 export const nota = (q: number): Quality => (q >= 0.84 ? 2 : q >= 0.55 ? 1 : 0);

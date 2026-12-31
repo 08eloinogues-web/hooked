@@ -25,7 +25,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class PlayerController {
   s: PlayerState = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 0, landImpact: 0, landCount: 0, jumpCount: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0 };
-  /** what equipment changes about the performer */
+  /** what equipment changes about the player */
   mods = { carry: 3.1, throwing: 1, sprint: SPRINT, hard: 9, rise: 1 };
   /** a workstation to stand at; walking there and turning to it is automatic */
   dock: { x: number; z: number; yaw: number } | null = null; docked = false;
@@ -84,7 +84,7 @@ export class PlayerController {
       let hits = 0; const p = { x: s.x, y: s.y + FOOT - 0.05, z: s.z };
       for (const o of this.touching(p, this.capsule, groups(G.PLAYER, G.SOFT))) {
         if (o === this.held) continue; hits++; const t = o.body.translation(); let dx = t.x - s.x, dz = t.z - s.z; const l = Math.hypot(dx, dz) + 0.05; dx /= l; dz /= l; const m = o.body.mass(); const w = Math.min(1.1, 0.12 * Math.abs(s.vy) + 0.09 * sp);
-        o.body.applyImpulse({ x: (dx * w + s.vx * 0.12) * m, y: s.vy * 0.05 * m, z: (dz * w + s.vz * 0.12) * m }, true); if (o.kind === 'mat') hits += 6;
+        o.body.applyImpulse({ x: (dx * w + s.vx * 0.12) * m, y: s.vy * 0.05 * m, z: (dz * w + s.vz * 0.12) * m }, true);
       }
       if (hits) { this.softT = 0.3; s.softLanding = true; const k = Math.min(hits, 8); if (s.vy < -2) { this.onEvent('boxes', Math.abs(s.vy)); s.vy *= 1 - Math.min(0.34, k * 0.045); } s.vx *= 1 - k * 0.006; s.vz *= 1 - k * 0.006; }
     }
@@ -120,7 +120,7 @@ export class PlayerController {
     if (!this.docked) this.dockT += STEP; if (l > 0.07 && !this.docked && !(this.dockT > 0.8 && l < 0.4)) { const k = Math.min(1, l * 2.4 + 0.12); out.x = (dx / l) * k; out.z = (dz / l) * k; } else { this.docked = true; this.dockT = 0; s.vx *= 0.7; s.vz *= 0.7; s.yaw = wrap(s.yaw + wrap(d.yaw - s.yaw) * 0.16); }
     return out;
   }
-  /** Something has hit the performer. */
+  /** Something has hit the player. */
   knock(x: number, z: number) { const s = this.s; if (s.mode === 'recover' || s.mode === 'seat') return; this.drop(1); s.vx = x; s.vz = z; s.landImpact = 10; s.landCount++; this.set('recover'); }
   launch(x: number, y: number, z: number) { const s = this.s; this.drop(1); s.vx = x; s.vy = y; s.vz = z; this.set('air'); }
   seat(on: boolean) { this.drop(0); this.s.mode = on ? 'seat' : 'ground'; this.s.modeTime = 0; this.s.speed = this.s.vx = this.s.vy = this.s.vz = 0; this.col.setEnabled(!on); }

@@ -122,10 +122,14 @@ export const ITEMS: Item[] = [
 export const item = (id: ItemId) => ITEMS.find((i) => i.id === id)!;
 
 // ------------------------------------------------------------------ vehículos
-export type VehicleId = 'cernicalo' | 'halcon';
-export const VEHICLES: Record<VehicleId, { id: VehicleId; name: string; price: number; level: number; text: string; model: string; mass: number; power: number; top: number; maletero: number }> = {
-  cernicalo: { id: 'cernicalo', name: 'Cernícalo 1.3', price: 650, level: 0, text: 'Un solo dueño. Muchísimos conductores.', model: 'car', mass: 1150, power: 9000, top: 30, maletero: 6 },
-  halcon: { id: 'halcon', name: 'Halcón', price: 2400, level: 2, text: 'Corre más que los problemas. Que los pequeños.', model: 'chaser', mass: 1040, power: 11800, top: 38, maletero: 8 } };
+export type VehicleId = 'cernicalo' | 'halcon' | 'milano' | 'buitre' | 'grajo' | 'avutarda';
+export const VEHICLES: Record<VehicleId, { id: VehicleId; name: string; price: number; level: number; text: string; modelo: 'turismo' | 'berlina' | 'deportivo' | 'suv' | 'furgoneta' | 'camion'; pintura: string; clase: string; mass: number; power: number; top: number; maletero: number }> = {
+  cernicalo: { id: 'cernicalo', name: 'Cernícalo 1.3', price: 650, level: 0, text: 'Un solo dueño. Muchísimos conductores.', modelo: 'turismo', pintura: 'hueso', clase: 'Turismo', mass: 1150, power: 9000, top: 30, maletero: 6 },
+  halcon: { id: 'halcon', name: 'Halcón', price: 2400, level: 2, text: 'Corre más que los problemas. Que los pequeños.', modelo: 'deportivo', pintura: 'teja', clase: 'Deportivo', mass: 1240, power: 15500, top: 44, maletero: 4 },
+  milano: { id: 'milano', name: 'Milano', price: 1700, level: 1, text: 'Coche de médico. O de alguien que le debe dinero a uno.', modelo: 'berlina', pintura: 'grafito', clase: 'Berlina', mass: 1480, power: 12600, top: 36, maletero: 10 },
+  buitre: { id: 'buitre', name: 'Buitre 4x4', price: 3100, level: 2, text: 'Sube bordillos, cuestas y sospechas.', modelo: 'suv', pintura: 'verde', clase: 'SUV', mass: 1850, power: 15800, top: 34, maletero: 14 },
+  grajo: { id: 'grajo', name: 'Grajo', price: 2600, level: 2, text: 'Blanca, sin letras. Nadie la ha visto nunca.', modelo: 'furgoneta', pintura: 'blanco', clase: 'Furgoneta', mass: 1950, power: 14800, top: 29, maletero: 24 },
+  avutarda: { id: 'avutarda', name: 'Avutarda 35', price: 5200, level: 3, text: 'Cabe todo. Aparcar es otra conversación.', modelo: 'camion', pintura: 'azul', clase: 'Industrial', mass: 2900, power: 20500, top: 25, maletero: 40 } };
 export const VEHICLE_IDS = Object.keys(VEHICLES) as VehicleId[];
 
 // ------------------------------------------------------------------ lo que cabe en la bolsa
