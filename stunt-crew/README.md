@@ -36,7 +36,7 @@ npm run test:coop  # dos partidas en el mismo local
 
 **Pedidos.** Envase, género, tapa, etiqueta, caja, solapas y precinto; después, al reparto o en mano, con contraseña y Ledesma paseando por medio.
 
-**Organización.** Ocho contactos con su carácter, regateo, plazos, reputación, almacén, seis máquinas con tres niveles, desgaste y averías que se arreglan a mano, personal que trabaja (y se equivoca) a la vista, inspecciones, tres propiedades, una nave a la que mudarse y un balance al cerrar cada noche.
+**Organización.** Cinco contactos con su carácter, regateo, plazos, reputación, almacén, seis máquinas con tres niveles, desgaste y averías que se arreglan a mano, personal que trabaja (y se equivoca) a la vista, inspecciones, cinco propiedades (una, la nave, a la que mudarse) y un balance al cerrar cada noche.
 
 **Diez encargos** en la calle: cajas frágiles, taller, rampas, luces y dos persecuciones en coche.
 
