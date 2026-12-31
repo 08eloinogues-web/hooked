@@ -21,8 +21,8 @@ export class CrewModel {
   /** first person: arms that always reach what they are holding, and no head in front of the eyes */
   stretch: Record<Side, number> = { L: 1, R: 1 };
   headless(on: boolean) { this.bones.head.scale.setScalar(on ? 0.001 : 1); }
-  private w: Record<string, THREE.Quaternion> = {};
-  private align: Record<string, THREE.Quaternion> = {};
+  /** giro de cada hueso en el espacio del cuerpo, tras la última postura */ readonly w: Record<string, THREE.Quaternion> = {};
+  readonly align: Record<string, THREE.Quaternion> = {};
   readonly hipHeight: number; readonly legLength: number; private ankle: number;
   readonly zero: Pose = pose();
 
@@ -47,6 +47,14 @@ export class CrewModel {
     for (const [n, par, k] of seg) { ax(_q, p[P.sp] * k, p[P.syaw] * k, p[P.sr] * k); this.set(n, par, _r.copy(hq).multiply(_q)); }
     ax(_q, p[P.np] * 0.45, p[P.nyaw] * 0.45, p[P.nr] * 0.4); this.set('neck', 'chest', _r.copy(this.w.chest).multiply(_q)); ax(_q, p[P.np], p[P.nyaw], p[P.nr]); this.set('head', 'neck', _r.copy(this.w.chest).multiply(_q));
     this.leg('L', p, P.lfx); this.leg('R', p, P.rfx); this.arm('L', p, P.laf, p[P.lcl], p[P.lcu]); this.arm('R', p, P.raf, p[P.rcl], p[P.rcu]);
+  }
+
+  /** Una postura que viene de fuera, como una caída: cadera y giro de cada trozo. `k` es cuánto manda sobre la animación. */
+  impon(k: number, cadera: THREE.Vector3, T: Record<string, THREE.Quaternion>) {
+    const W = this.w, rel = (n: string, p: string) => W[p].clone().invert().multiply(W[n]), kp = k * k, mez = (n: string, q: THREE.Quaternion, w = k) => W[n].clone().slerp(q, w); const g: [string, string, THREE.Quaternion][] = []; for (const s of ['L', 'R']) g.push(['clavicle' + s, 'chest', rel('clavicle' + s, 'chest')], ['twist' + s, 'forearm' + s, rel('twist' + s, 'forearm' + s)], ['hand' + s, 'forearm' + s, rel('hand' + s, 'forearm' + s)], ['foot' + s, 'shin' + s, rel('foot' + s, 'shin' + s).slerp(new THREE.Quaternion().setFromAxisAngle(X, 0.45), k)], ['toe' + s, 'foot' + s, rel('toe' + s, 'foot' + s)]); const R = Object.fromEntries(g.map(([n, , q]) => [n, q]));
+    const hq = mez('hips', T.hips), cq = mez('chest', T.chest), cab = mez('head', T.head); const L = ['L', 'R'].map((s) => ({ s, u: mez('upperarm' + s, T['upperarm' + s]), f: mez('forearm' + s, T['forearm' + s]), t: mez('thigh' + s, T['thigh' + s], kp), h: mez('shin' + s, T['shin' + s], kp) }));
+    const b = this.bones.hips; b.position.lerp(cadera, k); b.quaternion.copy(hq); W.hips.copy(hq); this.joint.hips.copy(b.position); this.set('spine1', 'hips', hq.clone().slerp(cq, 0.4)); this.set('spine2', 'spine1', hq.clone().slerp(cq, 0.72)); this.set('chest', 'spine2', cq); this.set('neck', 'chest', cq.clone().slerp(cab, 0.5)); this.set('head', 'neck', cab);
+    for (const { s, u, f, t, h } of L) { this.set('clavicle' + s, 'chest', cq.clone().multiply(R['clavicle' + s])); this.set('upperarm' + s, 'clavicle' + s, u); this.set('forearm' + s, 'upperarm' + s, f); this.set('twist' + s, 'forearm' + s, f.clone().multiply(R['twist' + s])); this.set('hand' + s, 'twist' + s, f.clone().multiply(R['hand' + s])); this.set('thigh' + s, 'hips', t); this.set('shin' + s, 'thigh' + s, h); this.set('foot' + s, 'shin' + s, h.clone().multiply(R['foot' + s])); this.set('toe' + s, 'foot' + s, W['foot' + s].clone().multiply(R['toe' + s])); }
   }
 
   /** Foot frame from the pose: pitching rolls over the heel or the ball, so the sole never sinks. */

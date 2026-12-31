@@ -17,7 +17,7 @@ import { sat, smooth } from '../player/pose';
 import { View } from '../render/View';
 import { Assets, loadAssets, loadPlace, loadPueblo, PlaceAssets } from '../world/assets';
 import { Pueblo } from '../world/Pueblo';
-import type { PlaceId } from '../org/catalog';
+import { barrioDe, type PlaceId } from '../org/catalog';
 import { Coop } from '../net/Coop';
 import { Mate } from '../net/Mate';
 import { Flow } from '../play/Flow';
@@ -107,7 +107,13 @@ export class Game {
   // ------------------------------------------------------------------ loop
   private loop() { const n = performance.now(), ms = n - this.last; this.last = n; if (document.hidden) return; this.frame(Math.min(ms / 1000, 0.1)); this.view.render(); this.view.govern(ms, ms / 1000); }
 
-  tick(c: Command) { const sh = this.shoot?.ready ? this.shoot : null; this.props.capture(); if (sh) c = sh.before(c); this.player.step(c); this.ph.world.step(this.ph.events); this.props.afterStep(); sh?.after(ui.get().screen === 'play'); if (sh) this.coop.tick(STEP); }
+  /** Mide el espacio con el oído: techo, paredes y a qué distancia están. */
+  private oido = 0;
+  private escucha() {
+    if ((this.oido = (this.oido + 1) % 24)) return; const s = this.player.s, w = this.ph.world, o = { x: s.x, y: s.y + 1.6, z: s.z }, R = (x: number, y: number, z: number, l: number) => w.castRay(new RAPIER.Ray(o, { x, y, z }), l, true, undefined, groups(G.PLAYER, G.WORLD))?.timeOfImpact ?? l; const alto = R(0, 1, 0, 14); let d = 0; for (let i = 0; i < 8; i++) d += R(Math.cos(i * 0.785), 0, Math.sin(i * 0.785), 26); d /= 8; const techo = alto < 13 && (d < 14 || this.at !== 'pueblo');
+    const b = this.at === 'pueblo' ? barrioDe(s.x, s.z) : ''; this.audio.acustica(this.at === 'trastienda' ? 'cuarto' : this.at === 'warehouse' ? 'nave' : techo ? (alto < 4.6 ? 'tienda' : 'nave') : b === 'muelle' ? 'puerto' : b === 'afueras' && d > 16 ? 'campo' : d < 15 ? 'calle' : 'plaza');
+  }
+  tick(c: Command) { this.escucha(); const sh = this.shoot?.ready ? this.shoot : null; this.props.capture(); if (sh) c = sh.before(c); this.player.step(c); this.ph.world.step(this.ph.events); this.props.afterStep(); sh?.after(ui.get().screen === 'play'); if (sh) this.coop.tick(STEP); }
 
   /** Advance and pose everything for one displayed frame, without drawing it. */
   frame(dt: number) {

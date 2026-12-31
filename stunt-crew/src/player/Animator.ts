@@ -26,7 +26,7 @@ export class Animator {
     const old = this.phase; if (s.mode !== 'air') this.phase = (this.phase + cadence(Math.max(v, 0.3)) * dt * (moving ? 1 : this.move)) % 1;
     if (moving && s.mode === 'ground') for (const k of [0, 1] as const) { const a = (old + k * 0.5) % 1, b = (this.phase + k * 0.5) % 1; if (b < a) this.onFootstep(k, v); }
     this.lean += (THREE.MathUtils.clamp(s.accel * 0.017, -0.2, 0.19) - this.lean) * damp(8, dt); this.turnLean += (THREE.MathUtils.clamp(-s.yawRate * v * 0.0105, -0.3, 0.3) - this.turnLean) * damp(7, dt);
-    gaitPose(this.loco, this.phase, Math.max(v, 0.3), this.lean, legs); const L = this.loco; L[P.hr] += this.turnLean * 0.7; L[P.sr] += this.turnLean * 0.45; L[P.nr] -= this.turnLean * 0.7; L[P.hx] -= this.turnLean * 0.3; L[P.syaw] += THREE.MathUtils.clamp(s.yawRate * 0.05, -0.25, 0.25);
+    gaitPose(this.loco, this.phase, Math.max(v, 0.3), this.lean, legs); const L = this.loco; this.rumbo(s, L, dt); L[P.hr] += this.turnLean * 0.7; L[P.sr] += this.turnLean * 0.45; L[P.nr] -= this.turnLean * 0.7; L[P.hx] -= this.turnLean * 0.3; L[P.syaw] += THREE.MathUtils.clamp(s.yawRate * 0.05, -0.25, 0.25);
     // ------------------------------------------------ standing: weight shifts, breath, and real steps to re-plant the feet
     this.idle(s, dt, t);
     mixPose(this.cur, this.stand, this.loco, smooth(this.move));
@@ -49,12 +49,19 @@ export class Animator {
     const save = [o[P.nyaw], o[P.np], o[P.syaw], o[P.hy], o[P.lfy], o[P.rfy]]; o[P.nyaw] += this.look.y * 0.8; o[P.np] += this.look.p; o[P.syaw] += this.look.y * 0.2; o[P.hy] += w.hip; o[P.lfy] += w.l; o[P.rfy] += w.r;
     this.m.apply(o); [o[P.nyaw], o[P.np], o[P.syaw], o[P.hy], o[P.lfy], o[P.rfy]] = save;
   }
+  /** Andar hacia donde no se mira: los pies van por donde va el cuerpo, la cadera acompaña a medias y el pecho sigue al frente. */
+  private sesgo = 0;
+  private rumbo(s: PlayerState, L: Pose, dt: number) {
+    const v = Math.hypot(s.vx, s.vz), d = v > 0.3 && s.mode === 'ground' ? wrap(Math.atan2(s.vx, s.vz) - s.yaw) : 0; const q = Math.abs(d) > 0.3 || Math.abs(this.sesgo) > 0.3 ? d : 0; this.sesgo = wrap(this.sesgo + wrap(q - this.sesgo) * damp(14, dt)); const e = this.sesgo; if (Math.abs(e) < 0.02) return; const c = Math.cos(e), n = Math.sin(e);
+    for (const [k, l] of [[P.lfx, 1], [P.rfx, -1]] as const) { const z = L[k + 2]; L[k] += z * n; L[k + 2] = z * c + Math.abs(n) * l * 0.075 * (n > 0 ? -1 : 1); if (c < 0) L[k + 3] *= 1 + c * 0.75; } const g = 0.5 * n * (c < -0.2 ? -1 : 1); L[P.hyaw] += g; L[P.syaw] -= g * 0.95; L[P.lfyaw] += g * 0.85; L[P.rfyaw] += g * 0.85; L[P.hp] *= c; L[P.sp] = L[P.sp] * (0.5 + 0.5 * c) + 0.03; L[P.hx] += L[P.hz] * n; L[P.hz] *= c;
+  }
   private lead = 1; private work = { L: 0, R: 0 }; private workAt = { L: new THREE.Vector3(), R: new THREE.Vector3() }; private bend = 0;
 
   private idle(s: PlayerState, dt: number, t: number) {
     const o = this.stand; o.fill(0); const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); const home = (i: number) => { const lx = i ? -0.115 : 0.115, lz = i ? -0.045 : 0.045; return { x: s.x + lx * cy + lz * sy, z: s.z - lx * sy + lz * cy, yaw: s.yaw + (i ? -0.2 : 0.17) }; };
     if (this.move > 0.55 || s.mode === 'air') this.planted = false;
     else if (!this.planted) { this.planted = true; for (const i of [0, 1]) { const k = i ? P.rfx : P.lfx, f = this.feet[i], lx = this.out[k], lz = this.out[k + 2]; const h = home(i); f.fx = f.x = s.x + lx * cy + lz * sy; f.fz = f.z = s.z - lx * sy + lz * cy; f.fyaw = f.yaw = s.yaw; if (Math.hypot(h.x - f.x, h.z - f.z) > 0.05) { f.x = h.x; f.z = h.z; f.yaw = h.yaw; f.t = i ? -0.55 : 0; } else f.t = 1; } }
+    if (this.planted) for (const i of [0, 1]) { const f = this.feet[i], h = home(i); if (Math.hypot(h.x - f.x, h.z - f.z) > 0.75) { f.fx = f.x = h.x; f.fz = f.z = h.z; f.fyaw = f.yaw = h.yaw; f.t = 1; } }
     if (this.planted) {
       const busy = this.feet.some((f) => f.t < 1);
       for (const i of [0, 1]) { const f = this.feet[i], h = home(i); if (f.t < 1) { f.t += dt / f.dur; f.x += (h.x - f.x) * damp(10, dt); f.z += (h.z - f.z) * damp(10, dt); f.yaw += wrap(h.yaw - f.yaw) * damp(10, dt); if (f.t >= 1) { f.fx = f.x; f.fz = f.z; f.fyaw = f.yaw; this.onFootstep(i as 0 | 1, 0.6); } } else if (!busy && this.t - this.lastStep > 0.1 && (Math.hypot(h.x - f.x, h.z - f.z) > 0.13 || Math.abs(wrap(h.yaw - f.yaw)) > 0.5)) { const e = this.feet[1 - i], eh = home(1 - i); const mine = Math.abs(wrap(h.yaw - f.yaw)) + Math.hypot(h.x - f.x, h.z - f.z) * 3, other = Math.abs(wrap(eh.yaw - e.yaw)) + Math.hypot(eh.x - e.x, eh.z - e.z) * 3; if (mine >= other) { f.t = 0; this.lastStep = this.t; break; } } }

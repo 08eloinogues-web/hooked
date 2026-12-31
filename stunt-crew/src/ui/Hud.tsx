@@ -23,7 +23,9 @@ function Reticle() {
 function Pop() { const p = useStore(ui, (s) => s.pop); return p ? <div className={'pop' + (p.good ? '' : ' bad')} key={p.id}>{p.text}</div> : null; }
 
 /** Con la pistola en la mano: dónde va a dar y qué queda. */
-function Arma() { const a = useStore(ui, (s) => (s.phone || s.bolsa || s.dialogo ? null : s.arma)); if (!a) return null; return <><div className={'mira' + (a.apunta ? ' on' : '')} style={{ ['--a' as string]: `${6 + a.abre * 30}px` }}><i /><i /><i /><i /></div><div className="balas"><b className={a.balas < 5 ? 'pocas' : ''}>{a.recarga > 0 ? '…' : a.balas}</b><span>{a.cargadores} {a.cargadores === 1 ? 'cargador' : 'cargadores'}</span></div></>; }
+/** El cargador, tal y como se vería por dentro: se vacía desde arriba. */
+function Cargador({ n }: { n: number }) { return <svg viewBox="0 0 30 74" className="cargador"><path d="M7 3h16l3 62H4z" className="caja" /><path d="M2 65h26v6H2z" className="base" />{Array.from({ length: 17 }, (_, i) => { const y = 61 - i * 3.3, x = i % 2 ? 1.2 : -1.2; return <rect key={i} x={8 + x} y={y - 1.2} width="14" height="2.3" rx="1.1" className={i < n ? 'hay' : ''} />; })}</svg>; }
+function Arma() { const a = useStore(ui, (s) => (s.phone || s.bolsa || s.dialogo ? null : s.arma)); if (!a) return null; return <><div className={'mira' + (a.apunta ? ' on' : '')} style={{ ['--a' as string]: `${6 + a.abre * 30}px` }}><i /><i /><i /><i /></div><div className={'balas' + (a.apunta || a.recarga > 0 ? ' ve' : '')} aria-label={`${a.balas} balas, ${a.cargadores} cargadores`}><Cargador n={a.recarga > 0.38 ? 0 : a.balas} /><span className="reserva">{Array.from({ length: Math.min(4, a.cargadores) }, (_, i) => <i key={i} />)}</span></div></>; }
 function Volante() { const c = useStore(ui, (s) => (s.phone ? null : s.coche)); return c ? <div className="balas"><b>{Math.round(c.v)}</b><span>km/h</span><i className="barra"><u style={{ width: c.chapa * 100 + '%' }} /></i></div> : null; }
 /** Alguien delante, y lo que se le puede contestar. */
 export function Charla({ game }: { game: Game }) {
