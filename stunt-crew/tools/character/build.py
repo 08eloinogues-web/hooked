@@ -115,7 +115,7 @@ g2 = np.where(logo, flat, g); shade = g2/np.maximum(np.median(g[jy < .1]),.05); 
 from PIL import ImageDraw, ImageFont
 def printed(c, cx, cy, h, txt):
     n = c.shape[0]; m = Image.new('L',(n,n)); d = ImageDraw.Draw(m); f = ImageFont.truetype(os.environ.get('FONT','archivo-exp.ttf'), int(h*n)); d.multiline_text((cx*n,cy*n), txt, fill=235, font=f, anchor='mm', align='center', spacing=int(-.12*h*n)); k = np.asarray(m,float)[...,None]/255; return c*(1-k)+k*np.array([.80,.78,.74])
-c = printed(printed(c, .168, .125, .036, 'STUNT\nCREW'), .60, .115, .014, 'STUNT CREW'); None if CAST else out(c,'outfit_c.jpg',90)
+c = printed(printed(c, .168, .125, .036, 'BAJO\nMANO'), .60, .115, .014, 'BAJO MANO'); None if CAST else out(c,'outfit_c.jpg',90)
 nn = np.asarray(Image.open(TX+o['normal']).convert('RGB'),float)/255; None if CAST else out(nn,'outfit_n.jpg',90)
 s = pick('shoes',SHOES)['material']; out(Image.open(TX+s['diffuse']).convert('RGB'),'shoes_c.jpg',size=512); 
 if s.get('normal'): out(Image.open(TX+s['normal']).convert('RGB'),'shoes_n.jpg',size=512)

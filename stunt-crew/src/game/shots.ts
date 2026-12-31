@@ -3,11 +3,15 @@ import { smooth } from '../player/pose';
 
 /** Camera setups for the screens that sit over the studio. `shift` moves the subject right, clear of the text column. */
 export interface Shot { pos: [number, number, number]; look: [number, number, number]; fov: number; focus: number; shift: number }
-export const SHOTS = {
+type Trio = { cover: Shot; menu: Shot; settings: Shot };
+/** La portada es la base de verdad: la trastienda al empezar, la nave cuando es tuya. */
+const BASES: Record<string, Trio> = { trastienda: {
+  cover: { pos: [-0.9, 1.5, -1.35], look: [-4.9, 1.3, -4.7], fov: 50, focus: 4.6, shift: 0.16 }, menu: { pos: [-1.7, 1.42, -1.9], look: [-5.0, 1.2, -4.8], fov: 46, focus: 3.6, shift: 0.17 }, settings: { pos: [-0.5, 1.8, -1.2], look: [-4.6, 1.2, -4.7], fov: 44, focus: 6.6, shift: 0.19 } }, warehouse: {
   cover: { pos: [-12.6, 1.55, 9.7], look: [2.4, 2.75, -6.0], fov: 46, focus: 8.6, shift: 0.1 },
   menu: { pos: [-11.2, 1.5, 7.6], look: [1.0, 2.1, -6.4], fov: 40, focus: 6, shift: 0.15 },
   settings: { pos: [-10.0, 2.1, 8.6], look: [4.0, 2.4, -6.0], fov: 38, focus: 6.6, shift: 0.19 },
-} satisfies Record<string, Shot>;
+} };
+export const SHOTS = BASES.warehouse;
 
 interface Pose { p: THREE.Vector3; q: THREE.Quaternion; fov: number; focus: number; shift: number }
 const mk = (): Pose => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 46, focus: 9, shift: 0 });
@@ -15,8 +19,8 @@ const M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), L = new THREE.Ve
 
 /** Moves between shots, and hands over to (or takes over from) the gameplay camera without a cut. */
 export class ShotCamera {
-  private from = mk(); private to = mk(); private now = mk(); private k = 1; private dur = 1; private t = 0; name: keyof typeof SHOTS = 'cover'; focus = 9; shift = 0;
-  private read(n: keyof typeof SHOTS, o: Pose) { const s: Shot = SHOTS[n]; o.p.set(...s.pos); o.q.setFromRotationMatrix(M.lookAt(o.p, L.set(...s.look), UP)); o.fov = s.fov; o.focus = s.focus; o.shift = s.shift; return o; }
+  private from = mk(); private to = mk(); private now = mk(); private k = 1; private dur = 1; private t = 0; name: keyof typeof SHOTS = 'cover'; /** qué base se ve */ at = 'warehouse'; focus = 9; shift = 0;
+  private read(n: keyof typeof SHOTS, o: Pose) { const s: Shot = (BASES[this.at] ?? SHOTS)[n]; o.p.set(...s.pos); o.q.setFromRotationMatrix(M.lookAt(o.p, L.set(...s.look), UP)); o.fov = s.fov; o.focus = s.focus; o.shift = s.shift; return o; }
   private copy(a: Pose, b: Pose) { a.p.copy(b.p); a.q.copy(b.q); a.fov = b.fov; a.focus = b.focus; a.shift = b.shift; }
   cut(n: keyof typeof SHOTS) { this.name = n; this.read(n, this.to); this.copy(this.from, this.to); this.copy(this.now, this.to); this.k = 1; }
   go(n: keyof typeof SHOTS, dur: number) { this.copy(this.from, this.now); this.name = n; this.read(n, this.to); this.k = 0; this.dur = dur; }

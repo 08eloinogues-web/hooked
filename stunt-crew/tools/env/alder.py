@@ -1,9 +1,9 @@
-"""STUNT CREW — Alder Street, a backlot street at night. Same conventions as warehouse.py.
+"""BAJO MANO — Calle Aliso, a street at night, the other side of the river. Same conventions as warehouse.py.
 The yard x -16..22, y -17..-2 is kept clear and level, so any job laid out for the warehouse floor works here too."""
 import math, random
 import numpy as np
 from kit import Kit, rotz, rotx, roty, smooth
-from warehouse import sandbag, director_chair, flight_case, lamp_stand, camera_rig, cstand, covered_car, truss
+from warehouse import sandbag, covered_car
 from gear import label
 GROUND = 'set_asphalt'; BOUNDS = (-28, -20, 56, 28); Y = 6.6; CURB = 4.4
 
@@ -61,7 +61,7 @@ def buildings(k):
         for s, xx in ((-1,x0),(1,x0+w)): k.sheet('set_brick', (xx,Y+(5 if s < 0 else 0),0), (0,-5 if s < 0 else 5,0), (0,0,h), 1, 2)
         k.grp = 'vc'
     label(k,'laundry',(-24.8,Y-.225,3.2),3.0); label(k,'diner',(6.7,Y-.225,3.2),3.6)
-    # the cinema: canopy, lightbox, vertical sign, doors
+    # the bingo hall: canopy, lightbox, vertical sign, doors
     with k.at(-2.6,Y,0):
         k.box('set_trim',(0,-1.1,3.55),(7.6,2.2,.24),b=.03,seg=2); k.box('emis_soft',(0,-2.16,3.95),(7.2,.05,.95),b=.006,seg=2); [k.box('steel_black',(0,-2.18,z),(7.6,.14,.09),b=.02,seg=2) for z in (3.44,4.46)]; [k.box('steel_black',(s*3.72,-2.18,3.95),(.12,.14,1.1),b=.02) for s in (-1,1)]
         k.box('set_trim',(0,-1.1,4.48),(7.5,2.1,.08),seg=2); label(k,'now',(0,-2.187,3.95),2.9)
@@ -82,7 +82,7 @@ def buildings(k):
     with k.at(5.7,Y,2.95):
         for s in range(20): m = 'fabric_accent' if s % 2 == 0 else 'fabric_white'; k.box(m,(-2.6+s*.26,-.55,-.02),(.26,1.15,.014),R=rotx(.34),b=.002); k.box(m,(-2.6+s*.26,-1.08,-.31),(.26,.012,.2),b=.002)
     for x in (-16.6,-9.4,13.2,18.2): k.box('steel_black',(x,Y-.1,2.95),(.1,.2,.1)); k.lathe('emis_warm',[(0,-.14),(.07,-.1),(.08,.04),(0,.1)],12,(x,Y-.24,2.95))
-    # west end closes the street; the stage building runs along the south and east
+    # west end closes the street; the old market hall runs along the south and east
     k.push((-28,-20,0),rz=math.pi/2); facade(k,0,12.4,8.8,'set_brick',2,'door',y=0,seed=21); facade(k,12.4,12.0,10.8,'set_render',2,'shop',y=0,seed=23); k.pop(); k.col((-28.4,-7,5),(.8,28,10))
     with k.at(-27.8,-2.2,3.2,-math.pi/2+math.pi): label(k,'alder',(0,-.07,0),2.2)
     k.grp = 'lm'; k.sheet('brick',(28,-20,0),(-56,0,0),(0,0,1.6),4,1); k.corr('cladding',(28,-20,1.6),(-56,0,0),(0,0,9.0),.3,.04); k.sheet('brick',(28,8,0),(0,-28,0),(0,0,1.6),3,1); k.corr('cladding',(28,8,1.6),(0,-28,0),(0,0,8.0),.3,.04); k.grp = 'vc'
@@ -91,7 +91,7 @@ def buildings(k):
         k.box('steel_dark',(x,-19.9,2.4),(5.2,.18,4.8),b=.02); [k.box('steel_slat',(x,-19.78,.1+j*.158),(4.8,.04,.15),b=.012) for j in range(29)]; k.box('emis_warm',(x,-19.4,5.2),(.5,.14,.08)); k.box('steel_black',(x,-19.65,5.28),(.6,.6,.05))
     for i, y in enumerate((-13,-5)): k.box('steel_dark',(27.85,y,2.4),(.18,5.0,4.8),b=.02); [k.box('steel_slat',(27.74,y,.1+j*.158),(.04,4.6,.15),b=.012) for j in range(29)]; k.box('emis_warm',(27.3,y,5.2),(.14,.5,.08)); k.box('steel_black',(27.6,y,5.28),(.6,.6,.05))
     with k.at(27.9,-9,7.2,-math.pi/2): label(k,'northgate',(0,-.05,0),6.0)
-    # the gap at the east end: the back of the street, which is timber and sandbags
+    # the gap at the east end: road works, going on since before the mayor
     for i in range(5): k.box('wood_pine',(20.6+i*1.75,Y+1.3,3.0),(.09,.09,6.0),seg=2); k.beam('wood_pine',(20.6+i*1.75,Y+1.3,4.6),(20.6+i*1.75,Y+3.2,.05),.09,.05); sandbag(k,20.6+i*1.75,Y+3.0,.16,.3*i)
     k.grp = 'lm'; k.sheet('wood_ply',(19.4,Y+1.2,0.0),(8.6,0,0),(0,0,6.0),2,1); k.grp = 'vc'; [k.box('wood_pine',(23.7,Y+1.14,z),(8.6,.05,.09),seg=2) for z in (.6,2.4,4.2,5.95)]; k.col((23.7,Y+1.4,3),(8.6,.4,6))
 
@@ -108,13 +108,16 @@ def dressing(k):
     for i in range(7): carton(k,25.6+rnd.uniform(-.5,.8),-17.8+i*.55*(i<4)+rnd.uniform(-.1,.1),.0 if i<4 else .42,.5,.45,.42,rnd.uniform(-.3,.3),rnd)
     k.col((25.8,-17,.4),(1.8,2.4,.8))
     covered_car(k,24.4,1.9,math.pi)
-    # unit base, off to the side: monitors, chairs, cases, lamps that are part of the picture
-    director_chair(k,17.6,-17.6,math.radians(20),'director'); director_chair(k,18.7,-17.9,math.radians(5),'crew')
-    with k.at(20.4,-18.2,0,.1): flight_case(k,1.15,.62,.9)
-    with k.at(21.8,-18.0,0,-.2): flight_case(k,1.15,.62,.72)
-    with k.at(23.2,-15.2,0,math.radians(62)): camera_rig(k)
-    k.col((23.2,-15.2,.9),(1.0,1.0,1.8)); lamp_stand(k,-24.2,-16.2,3.4,(-10,-6,1),.2); lamp_stand(k,24.8,-12.0,3.4,(8,-6,1),.2); cstand(k,-24.8,-12.4,.6)
-    for s in (0,1): truss(k,(-23+s*46,Y+.5,9.4),(-20+s*37,Y+.5,9.4))
+    # la esquina del mercadillo: puesto con toldo, cajas de fruta y bombonas
+    with k.at(19.4,-17.6,0,.06):
+        for sx in (-1,1):
+            for sy in (-1,1): k.box('steel_galv',(sx*1.5,sy*.8,1.15+.1*sy),(.05,.05,2.3+.2*sy),b=.006)
+        for s in range(12): k.box('fabric_accent' if s%2 else 'fabric_white',(-1.6+s*.29,0,2.32),(.29,2.2,.014),R=rotx(.12),b=.002)
+        k.box('wood_plank',(0,.35,.86),(2.9,.8,.05),b=.006); [k.box('wood_plank',(0,.74,.2+i*.22),(2.9,.03,.18),b=.005) for i in range(3)]
+        for i in range(6): k.box('wood_pine',(-1.2+i*.48,.35,.97),(.42,.6,.16),b=.006)
+        for i in range(30): k.lathe('duck' if i%3 else 'paint_accent',[(0,-.045),(.04,-.02),(.045,.01),(.02,.04),(0,.042)],10,(-1.33+(i%12)*.24,.2+.13*(i//12),1.08))
+        k.col((0,.35,.5),(2.9,.8,1.0)); [k.col((sx*1.5,sy*.8,1.2),(.08,.08,2.4)) for sx in (-1,1) for sy in (-1,1)]
+    for i, x in enumerate((22.6,23.1,23.6)): k.lathe('paint_accent' if i != 1 else 'steel_galv',[(0,0),(.15,0),(.16,.03),(.16,.5),(.1,.6),(.06,.62),(.06,.7),(0,.7)],18,(x,-18.6,0)); k.col((x,-18.6,.35),(.3,.3,.7))
 
 def beyond(k):
     rnd = random.Random(7)
@@ -129,7 +132,7 @@ def build():
 
 def D(az, el): return (-math.cos(el)*math.cos(az), -math.cos(el)*math.sin(az), -math.sin(el))
 SUN = dict(type='SUN', dir=D(math.radians(236),math.radians(47)), energy=1.3, color=(.62,.76,1.0), live=True)
-# three film lamps stay live, so the people under them are lit and cast shadows
+# three floodlights stay live, so the people under them are lit and cast shadows
 def L(p, a, e, c, s=.55): return dict(type='SPOT', pos=p, aim=a, energy=e, color=c, size=s, blend=.75, live=True)
 LIVE = [SUN, L((-14.5,-17.6,7.6),(-7,-7,0),12500,(1,.80,.56)), L((16.5,-17.8,7.6),(8,-7,0),12500,(1,.82,.60)), L((1.5,5.2,8.2),(0,-6.5,0),11000,(1,.86,.68),.7)]
 BAKED = [dict(type='POINT', pos=(x-math.sin(a)*-.95*0,y+(-.95 if a == 0 else .95),4.7), energy=700, color=(1,.68,.38), size=.12) for x, y, a in LAMPS] + [dict(type='AREA', pos=(-2.6,Y-1.1,3.35), aim=(-2.6,Y-1.1,0), energy=300, color=(1,.8,.55), size=(6.8,1.8)), dict(type='AREA', pos=(-2.6,Y-2.4,4.0), aim=(-2.6,-6,.5), energy=260, color=(1,.86,.68), size=(7,.9)),

@@ -181,6 +181,7 @@ export class Hands {
   }
   /** Seated things go where their sockets go. */
   settle() {
+    if (this.tick % 20 === 0) for (const s of this.sockets) if (!s.by) { const o = this.names.get(this.cells.str('s:' + s.id)); if (o && o !== this.held && !this.sockets.some((q) => q.by === o)) this.seat(s, o, true); }
     for (const s of this.sockets) { if (s.by && !s.by.alive) s.by = null; if (s.by) { s.at(_a); s.quat(_q); const o = s.by; if (o.pos.distanceToSquared(_a) > 1e-8 || Math.abs(o.quat.dot(_q)) < 0.99999) { o.body.setTranslation(_a, false); o.body.setRotation(_q, false); o.prev.copy(o.pos); o.prevQ.copy(o.quat); o.pos.copy(_a); o.quat.copy(_q); o.moving = true; } } if (s.ghost) this.ghost(s); }
   }
   private ghost(s: Socket) {
@@ -198,10 +199,10 @@ export class Hands {
   }
   /** One label by the reticle, the two or three things the buttons do, and how far along the work is. */
   private show(hints: Hint[]) {
-    const to = this.taking; if (to) { hints.push({ key: 'click', text: 'Hand it over' }); if (this.lastGood !== 'give' + to.id || !ui.get().hand) { this.lastGood = 'give' + to.id; ui.set({ hand: { label: to.name, v: -1, band: null, kind: 'give', busy: false } }); } return; }
+    const to = this.taking; if (to) { hints.push({ key: 'click', text: 'Dárselo' }); if (this.lastGood !== 'give' + to.id || !ui.get().hand) { this.lastGood = 'give' + to.id; ui.set({ hand: { label: to.name, v: -1, band: null, kind: 'give', busy: false } }); } return; }
     const f = this.busy ?? this.focus, o = this.held; let label = '', v = -1, band: [number, number] | null = null; const text = (t: Thing) => (typeof t.label === 'function' ? t.label() : t.label);
-    if (f?.t === 'point') { label = text(f.o); v = f.o.v; band = f.o.band ?? null; hints.push({ key: f.o.mode === 'turn' ? (this.busy ? 'turn' : 'hold') : 'hold', text: f.o.prompt }); } else if (f?.t === 'handle') { label = text(f.o); hints.push({ key: 'hold', text: 'Hold and move' }); } else if (f?.t === 'socket') { label = text(f.o); hints.push({ key: 'click', text: 'Fit' }); } else if (f?.t === 'stick') { label = 'Stick it here'; hints.push({ key: 'click', text: 'Stick' }); } else if (f?.t === 'prop') { label = KINDS[f.o.kind].label; hints.push({ key: 'click', text: 'Pick up' }); }
-    if (o && !this.busy) { if (!KINDS[o.kind].tool) { if (f?.t !== 'socket' && f?.t !== 'stick') hints.push({ key: 'click', text: 'Put down' }); hints.push({ key: 'quarter', text: 'Turn' }); if (!o.kind.startsWith('label')) hints.push({ key: 'tip', text: 'Tip' }); } else hints.push({ key: 'interact', text: 'Put down' }); } if (!this.busy) { if (!o && !f) hints.push({ key: 'crouch', text: 'Crouch' }, { key: 'view', text: 'Step back' }); }
+    if (f?.t === 'point') { label = text(f.o); v = f.o.v; band = f.o.band ?? null; hints.push({ key: f.o.mode === 'turn' ? (this.busy ? 'turn' : 'hold') : 'hold', text: f.o.prompt }); } else if (f?.t === 'handle') { label = text(f.o); hints.push({ key: 'hold', text: 'Mantén y mueve' }); } else if (f?.t === 'socket') { label = text(f.o); hints.push({ key: 'click', text: 'Encajar' }); } else if (f?.t === 'stick') { label = 'Pegar aquí'; hints.push({ key: 'click', text: 'Pegar' }); } else if (f?.t === 'prop') { label = KINDS[f.o.kind].label; hints.push({ key: 'click', text: 'Coger' }); }
+    if (o && !this.busy) { if (!KINDS[o.kind].tool) { if (f?.t !== 'socket' && f?.t !== 'stick') hints.push({ key: 'click', text: 'Dejar' }); hints.push({ key: 'quarter', text: 'Girar' }); if (!o.kind.startsWith('label')) hints.push({ key: 'tip', text: 'Volcar' }); } else hints.push({ key: 'interact', text: 'Dejar' }); } if (!this.busy) { if (!o && !f) hints.push({ key: 'crouch', text: 'Agacharse' }, { key: 'view', text: 'Salir' }); }
     const q = Math.round(v * 50) / 50, old = ui.get().hand; const key = `${label}|${q}|${f?.t ?? ''}|${this.busy ? 1 : 0}`; if (key !== this.lastGood || !old) { this.lastGood = key; ui.set({ hand: { label, v: q, band, kind: f?.t ?? '', busy: !!this.busy } }); }
   }
 }

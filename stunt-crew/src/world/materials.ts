@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, pmremTexture, reflectVector, roughness, smoothstep,
+  Fn, normalWorld, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, pmremTexture, reflectVector, roughness, smoothstep,
   texture, uniformArray, uv, vec2, vec3, min, normalize, time, uniform, sin, fract, step, mx_noise_float,
 } from 'three/tsl';
 
@@ -13,7 +13,7 @@ export interface MaterialAssets {
   sets: Record<string, TextureSet>; decals: THREE.Texture; floorMask: THREE.Texture; lightmap: THREE.Texture;
   gear?: THREE.Texture; /** size of the print sheet when this place was baked, against its size now */ print?: number; env: THREE.Texture; lightScale: number; vertexScale: number;
   /** open air: reflections come from infinitely far away, not from the walls of a room */
-  outdoor?: boolean;
+  outdoor?: boolean; /** los reflejos son los de la nave, que es una caja; en otra parte se miran sin corregir */ flat?: boolean;
 }
 
 /** Surface table. `tint` is linear albedo, `m` metres per texture tile, `r` the roughness range the map is remapped to. */
@@ -90,11 +90,21 @@ const S: Record<string, Surface> = {
   leather: { set: 'plaster', tint: [0.17, 0.075, 0.03], m: 0.12, r: [0.45, 0.7], n: 1.6 },
   bubble: { set: 'plaster', tint: [0.62, 0.67, 0.7], m: 0.05, r: [0.1, 0.25], n: 2.4 },
   jersey: { set: 'linen', tint: [0.3, 0.032, 0.012], m: 0.1, r: [0.85, 1] },
-  chroma: { set: 'linen', tint: [0.05, 0.22, 0.075], m: 0.5, r: [0.85, 1] },
+  // la trastienda y lo que crece en ella
+  wood_floor: { set: 'grain', tint: [0.2, 0.115, 0.062], m: 1.1, r: [0.32, 0.62], k: 1.3 },
+  wood_beam: { set: 'grain', tint: [0.115, 0.07, 0.04], m: 0.9, r: [0.6, 0.9], k: 1.5 },
+  panel_wood: { set: 'paint', tint: [0.05, 0.088, 0.076], m: 0.9, r: [0.35, 0.6], k: 1.4 },
+  plaster_old: { set: 'plaster', tint: [0.5, 0.45, 0.36], m: 1.7, r: [0.8, 1], n: 1.5, k: 1.3 },
+  plaster_night: { set: 'plaster', tint: [0.05, 0.055, 0.12], m: 1.7, r: [0.75, 1], n: 1.3 },
+  fabric_night: { set: 'linen', tint: [0.02, 0.022, 0.06], m: 0.5, r: [0.85, 1] },
+  rug: { set: 'linen', tint: [0.23, 0.045, 0.034], m: 0.35, r: [0.9, 1], n: 1.8 },
+  rug_edge: { set: 'linen', tint: [0.44, 0.31, 0.12], m: 0.3, r: [0.85, 1], n: 1.6 },
+  copper: { set: 'brushed', tint: [0.78, 0.36, 0.18], m: 0.4, r: [0.14, 0.34], metal: 1 },
 };
 const EMISSIVE: Record<string, [number, number, number, number]> = {
   emis_hibay: [1, 0.8, 0.56, 6], emis_warm: [1, 0.74, 0.46, 8], emis_soft: [1, 0.86, 0.7, 3.4], emis_panel: [1, 0.9, 0.76, 4], emis_tally: [1, 0.09, 0.03, 5], emis_led: [0.35, 1, 0.55, 2],
   emis_head: [1, 0.93, 0.8, 5], emis_tail: [1, 0.05, 0.02, 1.6], emis_amber: [1, 0.36, 0.04, 0.7],
+  bell_a: [1, 0.55, 0.16, 1.15], bell_b: [0.18, 1, 0.55, 1.05], bell_c: [0.66, 0.34, 1, 1.35], emis_fog: [0.5, 0.88, 1, 1.05], emis_moon: [0.84, 0.88, 1, 4.6], emis_star: [0.8, 0.86, 1, 2.2], glass_night: [0.3, 0.42, 0.85, 0.35],
   glass_win: [0.7, 0.82, 1, 0.85], glass_win_warm: [1, 0.68, 0.36, 0.9], glass_sky: [0.74, 0.85, 1, 2.6], sky_out: [1, 0.95, 0.88, 3.2],
 };
 
@@ -160,9 +170,12 @@ export class MaterialLibrary {
     if (n in EMISSIVE) {
       const [r, gr, b, i] = EMISSIVE[n]; const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); let c: N = vec3(r, gr, b).mul(i);
       if (n === 'glass_win') { const v: N = (mx_noise_float as N)(positionWorld.mul(vec3(0.35, 0.8, 0.35))).mul(0.5).add(0.5); c = c.mul(mix(0.62, 1.12, v)).mul(mix(0.72, 1, smoothstep(5.4, 7.7, positionWorld.y))); }
+      if (n.startsWith('bell_')) c = c.mul(mix(0.55, 1.35, smoothstep(-0.05, 0.6, abs((normalWorld as N).y)))).mul(sin(time.mul(1.4).add((positionWorld as N).x.mul(5))).mul(0.1).add(0.95));
       if (n === 'emis_tally') c = c.mul(step(0.35, fract(time.mul(0.8))).mul(0.85).add(0.15));
       m.colorNode = c; return m;
     }
+    if (n === 'bottle') return new THREE.MeshPhysicalNodeMaterial({ color: 0xbfd8dc, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+    if (n === 'crystal' || n === 'crystal_raw') { const m: N = new THREE.MeshPhysicalNodeMaterial({ roughness: n === 'crystal' ? 0.05 : 0.6, metalness: 0.1, clearcoat: n === 'crystal' ? 1 : 0, flatShading: true }); m.colorNode = n === 'crystal' ? vec3(0.16, 0.1, 0.42) : vec3(0.07, 0.06, 0.12); m.emissiveNode = vec3(0.34, 0.2, 1).mul(n === 'crystal' ? 0.85 : 0.1).mul(sin(time.mul(0.9).add((positionWorld as N).y.mul(40))).mul(0.3).add(0.8)); return m; }
     if (n === 'leaf') {
       const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.55 }); const q: N = uv(); const rib: N = smoothstep(0.0, 0.07, abs(q.x.sub(0.5))); m.colorNode = mix(vec3(0.12, 0.2, 0.045), vec3(0.03, 0.095, 0.022), rib).mul(mix(0.7, 1.25, q.y)); m.emissiveNode = vec3(0.012, 0.03, 0.005).mul(q.y); return m;
     }
@@ -199,7 +212,7 @@ export class MaterialLibrary {
   private bake(m: N, g: string) {
     const L: N = this.baked(g).toVar(); const c: N = contact().toVar(); m.lightMapNode = L.mul(c).mul(Math.PI);
     // reflections fade where little light arrives, a cheap stand-in for specular occlusion
-    const lum: N = dot(L, vec3(0.3, 0.59, 0.11)); m.specEnv = new BakedEnvironment(this.a.env, clamp(lum.mul(5).add(0.12), 0, 1).mul(c.mul(0.6).add(0.4)), !!this.a.outdoor);
+    const lum: N = dot(L, vec3(0.3, 0.59, 0.11)); m.specEnv = new BakedEnvironment(this.a.env, clamp(lum.mul(5).add(0.12), 0, 1).mul(c.mul(0.6).add(0.4)), !!(this.a.outdoor || this.a.flat));
   }
 
   /** Port apron: worn asphalt in broad bays, damp patches that catch the sky, tyre rubber along the lanes. */

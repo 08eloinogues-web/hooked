@@ -4,11 +4,13 @@ import { Animator } from '../player/Animator';
 import { CrewModel } from '../player/CrewModel';
 import { dressCrew } from '../player/crewMaterials';
 import type { P3, PlayerState } from '../player/PlayerController';
+import type { PersonId } from '../org/catalog';
 import { loadCast } from '../world/assets';
 
-export type Who = 'mara' | 'theo' | 'dov';
-export const PEOPLE: Record<Who, { name: string; role: string; asset: string; hair: number }> = {
-  mara: { name: 'Mara', role: 'Director', asset: 'director', hair: 0.55 }, theo: { name: 'Theo', role: 'Assistant director', asset: 'assistant', hair: 0.5 }, dov: { name: 'Dov', role: 'Key grip', asset: 'grip', hair: 0.6 },
+/** Los tres que siempre están. El resto llega cuando hace falta. */
+export type Who = 'mara' | 'teo' | 'dov';
+export const PEOPLE: Record<PersonId, { asset: string; hair: number }> = {
+  mara: { asset: 'director', hair: 0.55 }, teo: { asset: 'assistant', hair: 0.5 }, dov: { asset: 'grip', hair: 0.6 }, nela: { asset: 'nela', hair: 0.35 }, paco: { asset: 'paco', hair: 0.6 }, encarna: { asset: 'encarna', hair: 0.4 }, remedios: { asset: 'remedios', hair: 1.5 }, conde: { asset: 'conde', hair: 1.3 }, nuri: { asset: 'nuri', hair: 0.8 }, gaspar: { asset: 'gaspar', hair: 1.2 }, lumbreras: { asset: 'lumbreras', hair: 0.5 }, ledesma: { asset: 'ledesma', hair: 0.55 },
 };
 export type Gesture = '' | 'point' | 'facepalm' | 'shrug' | 'hail' | 'cross' | 'clap' | 'wave' | 'cheer' | 'work';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -32,7 +34,7 @@ export function gesturing(s: PlayerState, g: Gesture | 'talk', k: number, t: num
 /** A crew member: same skeleton, same animator and same state shape as the performer, with a much simpler mind. */
 export class Actor {
   s = blank(); model: CrewModel; anim: Animator; fx: ReturnType<typeof dressCrew>; prop: THREE.Object3D | null = null; private body: RAPIER.RigidBody; private path: { x: number; z: number; run: boolean; then?: () => void } | null = null; private look: { x: number; z: number } | null = null; private gest: Gesture = ''; private gestT = 0; private at: P3 | null = null; private t = Math.random() * 9; private talk = 0; private scale: number; visible = true;
-  constructor(public id: Who, scene: THREE.Group, tex: Record<string, THREE.Texture>, ph: Physics) {
+  constructor(public id: PersonId, scene: THREE.Group, tex: Record<string, THREE.Texture>, ph: Physics) {
     this.fx = dressCrew(scene, tex, PEOPLE[id].hair); this.model = new CrewModel(scene); this.scale = this.model.rest.head.y / 1.54; this.anim = new Animator(this.model, () => this.s.y);
     this.body = ph.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); ph.world.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.27).setCollisionGroups(groups(G.PROP, G.PLAYER | G.PROP | G.SOFT)), this.body);
   }
@@ -61,7 +63,7 @@ export class Actor {
     if (this.prop) { const on = this.gestT > 0 && this.gest === 'hail'; this.prop.visible = on; if (on) { const j = this.model.joint.handR, c = Math.cos(state.yaw), q = Math.sin(state.yaw); this.prop.position.set(state.x + j.x * c + j.z * q, state.y + j.y + 0.09, state.z - j.x * q + j.z * c); this.prop.rotation.set(0, state.yaw, 0); this.prop.translateX(0.05); this.prop.translateZ(0.1); } }
   }
 }
-/** Loaded once, on first entering the career, so Free Studio stays as light as it was. */
-export async function gatherCast(ph: Physics, scene: THREE.Object3D) {
-  const out = {} as Record<Who, Actor>; await Promise.all((Object.keys(PEOPLE) as Who[]).map(async (id) => { const { scene: s, tex } = await loadCast(PEOPLE[id].asset); const a = out[id] = new Actor(id, s, tex, ph); a.hide(); a.model.root.visible = false; scene.add(a.model.root); })); return out;
+/** Cada persona se carga una sola vez, la primera vez que aparece. */
+export async function invite(ph: Physics, scene: THREE.Object3D, out: Partial<Record<PersonId, Actor>>, ids: PersonId[]) {
+  await Promise.all(ids.filter((id) => !out[id]).map(async (id) => { const { scene: s, tex } = await loadCast(PEOPLE[id].asset); if (out[id]) return; const a = out[id] = new Actor(id, s, tex, ph); a.hide(); a.model.root.visible = false; scene.add(a.model.root); }));
 }

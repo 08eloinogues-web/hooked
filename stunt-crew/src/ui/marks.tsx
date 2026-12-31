@@ -1,19 +1,31 @@
-import { useEffect, useState } from 'react';
-import type { Contract } from '../career/catalog';
+import { ReactNode, useEffect, useState } from 'react';
+import { euro } from '../org/org';
 
-export const cash = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US');
-/** One flat mark per company, drawn on the same 24 unit grid. */
-const MARKS: Record<Contract['mark'], string> = {
-  column: 'M4 21h16M6 18h12M8 18V7M16 18V7M12 18V7M5 7h14M7 4h10l2 3H5Z', bird: 'M2 13c4 0 5-6 10-6 2 0 3 1 4 2l5-1-3 4c0 5-4 7-8 7-3 0-5-2-8-6ZM15 11h.010',
-  ramp: 'M2 20h20V8L2 20ZM13 6.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
-  cog: 'M12 8.200a3.800 3.800 0 1 0 0 7.600 3.800 3.800 0 0 0 0-7.600M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22M4.900 4.900l2.500 2.500M16.600 16.600l2.500 2.500M4.900 19.100l2.500-2.500M16.600 7.400l2.500-2.500',
-  freight: 'M2 6h12v11H2ZM14 10h4l4 4v3h-8M6 17a2 2 0 1 0 4 0M15.500 17a2 2 0 1 0 4 0',
-  leaf: 'M12 22V11M12 14C4 14 3 7 3 3c6 0 9 3 9 11Zm0-3c0-5 3-8 9-8 0 6-3 9-9 9', box: 'M3 7l9-4 9 4v10l-9 4-9-4ZM3 7l9 4 9-4M12 11v10', arch: 'M3 21V11a9 9 0 0 1 18 0v10M8 21V12a4 4 0 0 1 8 0v9', wave: 'M2 9c4-5 6-5 10 0s6 5 10 0M2 16c4-5 6-5 10 0s6 5 10 0', mask: 'M3 5c6 2 12 2 18 0 0 9-3 14-9 16C6 19 3 14 3 5ZM7 10h3M14 10h3M9 16c2-1.500 4-1.500 6 0', chevron: 'M3 4l8 8-8 8M12 4l8 8-8 8', ring: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+export const URL_ = import.meta.env.BASE_URL + 'assets/ui/';
+export const cara = (id: string) => `${URL_}${id}.webp`, foto = (p: string) => `${URL_}place_${p}.webp`, cosa = (id: string) => `${URL_}kit/${id}.webp`;
+export const Glyph = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" aria-hidden>{children}</svg>;
+/** Trazos sueltos sobre la misma cuadrícula de 24. */
+export const I = {
+  negocio: <><path d="M4 10l1-5h14l1 5M5 10v9h14v-9M4 10a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 10" /><path d="M10 19v-5h4v5" /></>,
+  produccion: <><path d="M12 21V11" /><path d="M7 4c0 5 2 7 5 7s5-2 5-7c-1.500 0-2.500 1-3 2-.4-1.500-1-2.500-2-3-1 .5-1.600 1.500-2 3-.5-1-1.500-2-3-2ZM12 17c-3 0-5-1.500-5.500-4 3 0 5 1.500 5.500 4ZM12 19c2.500 0 4.500-1.200 5-3.500-2.700 0-4.500 1.300-5 3.500" /></>,
+  trabajadores: <><circle cx="9" cy="8.500" r="3" /><path d="M3.500 19c0-3.500 2.500-5.500 5.500-5.500s5.500 2 5.500 5.500M15.500 6a3 3 0 0 1 0 5.500M17 14c2.200.7 3.500 2.500 3.500 5" /></>,
+  finanzas: <path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16V6" />,
+  propiedades: <path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5" />,
+  vehiculos: <><path d="M3 15v-3l2.500-1L8 7h7l3.500 4 2.500 1v3h-2.500M9 15h6M3 15h1" /><circle cx="6.500" cy="15.500" r="2" /><circle cx="17" cy="15.500" r="2" /></>,
+  contactos: <><path d="M6 3.500h12v17H6ZM4 8h3M4 12h3M4 16h3" /><circle cx="12.500" cy="10" r="2" /><path d="M9.500 16c.3-2 1.500-2.800 3-2.800s2.700.8 3 2.800" /></>,
+  mapa: <><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11Z" /><circle cx="12" cy="10" r="2.200" /></>,
+  mensajes: <path d="M4 5h16v11H10l-4 4v-4H4ZM8 9h8M8 12h5" />,
+  agenda: <><path d="M4 6h16v14H4ZM4 10.500h16M8.500 3.500V7M15.500 3.500V7" /><path d="M8 15l2.500 2.500L16 13" /></>,
+  ojo: <><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z" /><circle cx="12" cy="12" r="2.800" /></>,
+  llave: <path d="M14.500 6.500a4 4 0 0 0-5.300 4.900L4 16.600 7.400 20l5.200-5.200a4 4 0 0 0 4.900-5.300l-2.500 2.500-2.600-.4-.4-2.600Z" />,
+  caja: <path d="M3 7l9-4 9 4v10l-9 4-9-4ZM3 7l9 4 9-4M12 11v10" />, bolsa: <path d="M5 8h14l-1 12H6ZM9 8V6a3 3 0 0 1 6 0v2" />, volver: <path d="M15 5l-7 7 7 7" />, bien: <path d="M5 13l4.500 4.500L19 7" />, estrella: <path d="M12 4l2.500 5.200 5.500.7-4 3.900 1 5.600-5-2.700-5 2.700 1-5.600-4-3.900 5.500-.7Z" />, candado: <path d="M6 11h12v9H6ZM9 11V8a3 3 0 0 1 6 0v3" />, gente: <><circle cx="8" cy="9" r="2.500" /><circle cx="16" cy="9" r="2.500" /><path d="M3 18c.4-3 2.400-4.500 5-4.500s4.600 1.500 5 4.500M14 13.800c3-.8 6.500.7 7 4.200" /></>,
 };
-export const Mark = ({ c }: { c: { mark: Contract['mark'] | '' } }) => <svg className="mk" viewBox="0 0 24 24" aria-hidden>{c.mark ? <path d={MARKS[c.mark]} pathLength={1} /> : <path d="M4 6h16v12H4ZM4 7l8 6 8-6" pathLength={1} />}</svg>;
+export { euro };
 
-/** Text that arrives the way it is spoken. */
+/** El texto llega al ritmo al que se dice. */
 export function Typed({ text, cps = 44 }: { text: string; cps?: number }) {
   const [n, set] = useState(0); useEffect(() => { set(0); const t = performance.now(); let id = 0; const f = () => { const k = Math.floor(((performance.now() - t) / 1000) * cps); set(k); if (k < text.length) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [text, cps]);
   return <span aria-label={text}><span aria-hidden>{text.slice(0, n)}</span><span aria-hidden className="unsaid">{text.slice(n)}</span></span>;
 }
+/** Un número que corre hasta su sitio. */
+export function Cuenta({ to, wait = 0, long = 700 }: { to: number; wait?: number; long?: number }) { const [v, set] = useState(0); useEffect(() => { let id = 0; const t = performance.now() + wait, a = v; const f = () => { const k = Math.max(0, Math.min(1, (performance.now() - t) / long)); set(Math.round(a + (to - a) * (1 - (1 - k) ** 3))); if (k < 1) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [to]); return <>{euro(v)}</>; } // eslint-disable-line react-hooks/exhaustive-deps

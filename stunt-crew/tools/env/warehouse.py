@@ -1,4 +1,4 @@
-"""STUNT CREW — Warehouse Studio. All static geometry, colliders and light definitions.
+"""BAJO MANO — La nave. All static geometry, colliders and light definitions.
 Room: x -26..26, y -17..17, eaves 9 m, ridge 12 m. +y is the back of the main stage."""
 import math, random
 import numpy as np
@@ -163,7 +163,7 @@ def extinguisher(k):
     k.lathe('steel_galv', [(.03,.53),(.03,.57),(0,.57)], 10, (0,.11,.62)); k.box('steel_black', (0,.11,1.23), (.03,.13,.03))
     k.sweep('rubber', smooth([(.02,.11,1.19),(.12,.12,1.15),(.13,.14,.95),(.1,.15,.8)],4), .011, 6)
 
-# ------------------------------------------------------------------ film kit
+# ------------------------------------------------------------------ loose kit
 def flight_case(k, w, d, h, col=True, wheels=True):
     z = .1 if wheels else 0
     k.box('case_black', (0,0,z+h/2), (w,d,h), b=.006)
@@ -280,125 +280,44 @@ def truss(k, a, b, s=.3, mat='steel_alu'):
         p, q = c[f], c[(f+1)%4]
         for i in range(n): t0, t1 = L*i/n, L*(i+1)/n; u, v = (p,q) if i % 2 else (q,p); k.cyl(mat, a+u+d*t0, a+v+d*t1, .010, 5, seg=9)
 
-def stage(k):
-    """Main Stage: a night alley set seen from the front, timber and plywood seen from behind."""
-    cx, yb, H = 4.0, 12.2, 5.4
-    k.grp = 'lm'
-    k.box('set_asphalt', (cx,8.0,.06), (13.0,9.4,.12), b=.01)
-    k.box('concrete', (cx,11.35,.2), (13.0,1.7,.16), b=.025); k.grp = 'vc'
-    k.col((cx,8.0,.06), (13.0,9.4,.12)); k.col((cx,11.35,.14), (13.0,1.7,.28))
-    k.box('steel_black', (cx,3.29,.06), (13.02,.03,.13)); 
-    k.col((cx,3.05,.03),(13,.5,.06)); k.grp = 'vc'
-    def flat(ox, oy, rz, w, h, openings, face='set_brick'):
-        """Scenic flat: openings = [(x0,x1,z0,z1,kind)]. Front faces local -y."""
-        k.push((ox,oy,0), rz=rz); k.grp = 'lm'
-        xs = sorted({0,w} | {v for o in openings for v in o[:2]}); zs = sorted({.12,h} | {v for o in openings for v in o[2:4]})
-        for i in range(len(xs)-1):
-            for j in range(len(zs)-1):
-                mx, mz = (xs[i]+xs[i+1])/2, (zs[j]+zs[j+1])/2
-                if any(o[0] < mx < o[1] and o[2] < mz < o[3] for o in openings): continue
-                W, HH = xs[i+1]-xs[i], zs[j+1]-zs[j]
-                k.sheet(face, (xs[i],0,zs[j]), (W,0,0), (0,0,HH), uv=(xs[i]+ox,zs[j],xs[i+1]+ox,zs[j+1]))
-                k.sheet('wood_ply', (xs[i+1],.02,zs[j]), (-W,0,0), (0,0,HH))
-        k.grp = 'vc'
-        for e in ((0,0),(w,0)): k.box('wood_pine', (e[0],.045,h/2+.06), (.045,.09,h-.12))
-        for x in np.arange(1.2, w-.3, 1.2):
-            if not any(o[0]-.05 < x < o[1]+.05 for o in openings): k.box('wood_pine', (x,.065,h/2+.06), (.045,.09,h-.12))
-        for z in (.17, h*.5, h-.03): 
-            if not any(o[2] < z < o[3] for o in openings): k.box('wood_pine', (w/2,.066,z), (w-.05,.088,.045))
-        k.box('wood_pine', (w/2,.0,h+.012), (w,.16,.03))
-        for x in np.arange(.8, w, 2.4):          # french braces + sandbags
-            if any(o[0]-.1 < x < o[1]+.1 and o[2] < .5 for o in openings): continue
-            k.beam('wood_pine', (x,.12,h*.72), (x,1.5,.06), .045, .09); k.box('wood_pine', (x,.8,.04), (.045,1.4,.08)); sandbag(k, x+.02, 1.25, .08, .2)
-        for x0, x1, z0, z1, kind in openings:
-            m = 'set_trim'
-            for z in (z0, z1):
-                if z > .3: k.box(m, ((x0+x1)/2,-.03,z), (x1-x0+.24,.16,.1))
-            for x in (x0, x1): k.box(m, (x,-.03,(z0+z1)/2), (.1,.14,z1-z0))
-            if kind == 'win':
-                k.box(m, ((x0+x1)/2,-.0,(z0+z1)/2), (x1-x0,.05,.045)); k.box(m, ((x0+x1)/2,0,(z0+z1)/2), (.035,.05,z1-z0))
-                k.sheet('glass_win_warm' if x0 % 2 > 1 else 'glass_dark', (x0,.02,z0), (x1-x0,0,0), (0,0,z1-z0))
-            if kind == 'door':
-                k.box('paint_door', ((x0+x1)/2,.02,(z0+z1)/2), (x1-x0-.08,.05,z1-z0-.06), b=.01)
-                for zz, hh in ((z0+.62,.8),(z0+1.62,.7)): k.box('paint_door', ((x0+x1)/2,-.012,zz), (x1-x0-.4,.03,hh), b=.012)
-                k.cyl('steel_galv', (x1-.16,-.02,z0+1.05), (x1-.16,-.09,z0+1.05), .013, 8); k.lathe('steel_galv', [(0,-.035),(.03,-.02),(.035,0),(.02,.02),(0,.02)], 12, (x1-.16,-.1,z0+1.05), 1)
-        k.col((w/2,.05,h/2), (w,.2,h)); k.pop()
-    flat(cx-5.2, yb, 0, 10.4, H, [(1.1,2.3,.28,2.55,'door'),(3.6,5.0,1.25,2.6,'win'),(3.6,5.0,3.4,4.75,'win'),(6.0,7.4,3.4,4.75,'win'),(1.0,2.4,3.4,4.75,'win'),(8.3,9.6,1.25,2.6,'win')])
-    flat(cx-6.3, 8.0, math.radians(75), 4.3, 4.6, [(1.4,2.8,1.4,2.8,'win')], 'set_render')
-    k.push((0,0,0)); flat(cx+5.2, 12.1, math.radians(-72), 4.6, 5.0, [(1.6,2.9,3.1,4.3,'win')], 'set_brick'); k.pop()
-    # dressing: awning, lamp, sign, fire escape, downpipe, bins
-    with k.at(cx-3.5, yb, 2.75):
-        for s in range(8): k.box('fabric_accent' if s % 2 == 0 else 'fabric_white', (-.7+s*.2,-.42,.12), (.2,.92,.012), R=rotx(.38), b=.002); k.box('fabric_accent' if s % 2 == 0 else 'fabric_white', (-.7+s*.2,-.845,-.13), (.2,.01,.16), b=.002)
-    with k.at(cx-1.95, yb, 2.95):
-        k.sweep('steel_black', smooth([(0,-.02,0),(0,-.3,.18),(0,-.5,.1),(0,-.52,0)],5), .014, 8); k.lathe('steel_black', [(.02,.1),(.05,.08),(.16,-.02),(.17,-.03),(.15,-.03),(.03,.06)], 20, (0,-.52,-.08)); k.lathe('emis_warm', [(0,-.07),(.04,-.05),(.045,0),(.02,.04)], 12, (0,-.52,-.09))
-    with k.at(cx+2.0, yb-.02, 2.95):
-        k.box('steel_black', (0,-.06,0), (2.3,.1,.5)); decal(k, 'hotel', (0,-.112,0), 2.2, (1,0,0))
-    with k.at(cx+1.6, yb, 0):                      # fire escape balcony + ladder
-        z = 3.15
-        for i in range(12): k.box('steel_black', (-.95+i*.173,-.55,z), (.03,1.0,.02), b=.002)
-        for y in (-.06,-1.04): k.box('steel_black', (0,y,z-.02), (2.0,.05,.06))
-        for i in range(12): k.cyl('steel_black', (-.97+i*.176,-1.04,z), (-.97+i*.176,-1.04,z+.95), .009, 6, seg=2)
-        for x in (-.98,.98):
-            k.cyl('steel_black', (x,-1.04,z), (x,-1.04,z+1), .018, 8); k.cyl('steel_black', (x,-1.04,z+.97), (x,0,z+.97), .015, 8); k.beam('steel_black', (x,-1.0,z), (x,-.02,z-.9), .04, .04)
-            for y in (-.3,-.6,-.85): k.cyl('steel_black', (x,y,z), (x,y,z+.95), .009, 6, seg=2)
-        k.cyl('steel_black', (-.98,-1.04,z+.97), (.98,-1.04,z+.97), .018, 8)
-        for x in (1.15,1.5): k.cyl('steel_black', (x,-.5,1.1), (x,-.5,z+1.0), .016, 8)
-        for i in range(9): k.cyl('steel_black', (1.15,-.5,1.3+i*.26), (1.5,-.5,1.3+i*.26), .01, 6)
-    k.cyl('steel_dark', (cx-5.0,yb-.1,.3), (cx-5.0,yb-.1,5.3), .05, 12); [k.lathe('steel_dark', [(.05,-.05),(.065,-.05),(.065,.05),(.05,.05)], 12, (cx-5.0,yb-.1,z)) for z in (1,2.6,4.2)]
-    for x, y, r in ((cx+3.0,11.4,0),(cx+3.7,11.55,1)):
-        k.lathe('steel_galv', [(0,0),(.22,0),(.25,.62),(.27,.64),(.27,.66),(.25,.67)], 24, (x,y,.28)); k.lathe('steel_galv', [(.275,.0),(.275,.03),(.2,.09),(.05,.12),(0,.12)], 24, (x+(.05 if r else 0),y,.94)); k.col((x,y,.7),(.45,.45,.85))
-        for z in (.45,.62,.8): k.lathe('steel_galv', [(.238+.02*(z-.28),-.012),(.255+.02*(z-.28),0),(.238+.02*(z-.28),.012)], 24, (x,y,z))
-    # lighting grid over the stage, chain hoists, fixtures
-    z = 6.6; xa, xb, ya, yb2 = -2.2, 10.2, 4.2, 11.0
-    for a, b in (((xa,ya,z),(xb,ya,z)),((xa,yb2,z),(xb,yb2,z)),((xa,ya,z),(xa,yb2,z)),((xb,ya,z),(xb,yb2,z)),((xa,7.6,z),(xb,7.6,z))): truss(k, a, b)
-    for x in (xa, xb):
-        for y in (ya, yb2):
-            k.box('steel_alu', (x,y,z), (.36,.36,.36), b=.02); k.cyl('steel_galv', (x,y,z+.2), (x,y,roof_z(y)-.3), .007, 5); k.box('paint_accent', (x,y,z+.62), (.2,.14,.3), b=.03); k.lathe('steel_black', [(0,-.18),(.1,-.14),(.11,0),(.08,.03)], 14, (x+.2,y,z+.45))
-    fx = [(-1.2,ya,(3,10,1),1),(.8,ya,(4,11,1.5),1),(3.2,ya,(3,11,1),0),(5.2,ya,(5,11,2),1),(7.4,ya,(5,10.5,1),1),(9.2,ya,(6,10,1),0),(0.4,7.6,(2,11.5,2),1),(4.0,7.6,(4,12,2),0),(7.9,7.6,(7,11.5,2),1),(1.5,yb2,(3,6,0),1),(6.5,yb2,(4.5,6,0),1)]
-    for x, y, aim, on in fx:
-        r = .15 if y < 5 else .13; p = np.array([x,y,z-.48]); d = np.array(aim, float)-p; yaw = math.atan2(-d[0],d[1]); pit = math.atan2(d[2],math.hypot(d[0],d[1]))
-        k.box('steel_black', (x,y,z-.17), (.05,.08,.1)); k.push(p, rz=yaw); k.push((0,0,.0), rx=pit); k.push((0,0,0), ry=math.pi); fresnel(k, r, on); k.pop(); k.pop(); k.pop()
-    # large soft source, front left
-    with k.at(-4.6,4.6,0,rz=math.radians(-52)):
-        tripod(k, 2.9, .75, .02); k.push((0,.1,3.1), rx=-.18)
-        k.box('canvas_black', (0,.1,0), (1.9,.05,1.3)); 
-        for sx in (-1,1): k.box('canvas_black', (sx*1.0,.28,0), (.02,.45,1.4), R=rotz(-sx*.28))
-        for sz in (-1,1): k.box('canvas_black', (0,.28,sz*.7), (2.0,.45,.02), R=rotx(sz*.28))
-        k.sheet('emis_soft', (1.05,.42,-.72), (-2.1,0,0), (0,0,1.44), 4, 3); k.pop()
-        k.col((0,0,1.5),(.4,.4,3.0))
-    sandbag(k, -4.9,4.2,.05,1); sandbag(k,-4.2,4.9,.05,2)
+def greenhouse(k):
+    """The hall's showpiece: long troughs of singing bells under a borrowed hotel moon. y 11..16, clear floor in front."""
+    rnd = random.Random(21); from kit import rotz as RZ
+    def bell(x, y, z, m, s=1.0): k.lathe(m, [(0,.034*s),(.014*s,.032*s),(.027*s,.018*s),(.033*s,-.018*s),(.047*s,-.042*s),(.03*s,-.030*s),(0,.018*s)], 10, (x,y,z), crease=1.5)
+    for row, (y, z) in enumerate(((14.9,1.15),(13.4,.62))):
+        for x0 in (-3.2,1.3,5.8):
+            k.box('wood_dark', (x0+2.1,y,z-.14), (4.2,.72,.06), b=.01); [k.box('wood_dark', (x0+2.1,y+s*.34,z-.02), (4.2,.05,.26), b=.01) for s in (-1,1)]; [k.box('wood_dark', (x0+q*4.2,y,z-.02), (.05,.72,.26), b=.01) for q in (0,1)]; k.box('soil', (x0+2.1,y,z+.02), (4.1,.62,.08), b=.01, seg=.5)
+            [k.box('steel_dark', (x0+.15+q*3.9,y+s*.28,(z-.17)/2), (.05,.05,z-.17)) for q in (0,1) for s in (-1,1)]; k.col((x0+2.1,y,z/2+.1), (4.3,.8,z+.2))
+            for i in range(17):
+                x = x0+.2+i*.24+rnd.uniform(-.05,.05); yy = y+rnd.uniform(-.2,.2); h = rnd.uniform(.42,.85); m = ('bell_b','bell_a','bell_c')[int((x0+3.2)/4.5+.1)] if rnd.random() < .82 else rnd.choice(('bell_a','bell_b','bell_c')); a = rnd.random()*6.28; r = rnd.uniform(.06,.15); c, s = math.cos(a), math.sin(a)
+                k.sweep('leaf', smooth([(x,yy,z+.05),(x+c*.02,yy+s*.02,z+h*.6),(x+c*r*.7,yy+s*r*.7,z+h),(x+c*r,yy+s*r,z+h-.05)],4), .008, 5); bell(x+c*r, yy+s*r, z+h-.09, m, rnd.uniform(.9,1.5))
+                for q in range(4):
+                    b = a+q*1.6; L = rnd.uniform(.16,.28); d = np.array([math.cos(b),math.sin(b),0]); sd = np.array([-d[1],d[0],0])*.032; p = np.array([x,yy,z+.05]); k.emit('leaf', [p,p+d*L*.5+sd+[0,0,L*.5],p+d*L,p+d*L*.5-sd+[0,0,L*.5]], [(0,0,1)]*4, [(.5,0),(1,.5),(.5,1),(0,.5)], [(0,1,2,3)])
+    # the moon off the roof of the Pensión, hung on chains from a truss
+    z = 6.6; truss(k, (-2.2,11.6,z), (10.2,11.6,z)); [k.cyl('steel_galv', (x,11.6,z+.2), (x,11.6,roof_z(11.6)-.3), .007, 5) for x in (-2.2,4,10.2)]
+    A = np.linspace(math.pi*.32, math.pi*1.68, 48); B = np.linspace(math.pi*.41, math.pi*1.59, 40); c = (4.4,11.5,4.55); [k.sweep('emis_moon', [(c[0]+math.cos(a)*1.45*q+o,c[1],c[2]+math.sin(a)*1.45*w) for a in P], .045, 10) for P,q,w,o in ((A,1,1,0),(B,.86,.98,.72))]
+    k.sweep('steel_black', [(c[0]+math.cos(a)*1.45,c[1]+.08,c[2]+math.sin(a)*1.45) for a in A], .03, 8); [k.cyl('steel_galv', (c[0]+q,c[1]+.05,c[2]+1.36), (c[0]+q,c[1]+.05,z-.1), .008, 5) for q in (-.45,.35)]
+    with k.at(4.2,16.55,3.2): k.box('steel_black', (0,0,0), (4.2,.1,.72), b=.02); decal(k, 'hotel', (0,-.052,0), 3.2)
+    for x in (-1.4,2.2,6.2,9.4):                    # work lamps on the truss
+        p = np.array([x,11.6,z-.48]); d = np.array([x*.7+1,7.0,0])-p; yaw = math.atan2(-d[0],d[1]); pit = math.atan2(d[2],math.hypot(d[0],d[1])); k.box('steel_black',(x,11.6,z-.17),(.05,.08,.1)); k.push(p, rz=yaw); k.push((0,0,0), rx=pit); k.push((0,0,0), ry=math.pi); fresnel(k, .14, True); k.pop(); k.pop(); k.pop()
+    # velvet hung between the columns, to keep the glow off the windows
+    for x0, w in ((-7.6,3.6),(10.6,5.2)):
+        V, N, U, F = [], [], [], []; n = int(w/.09)
+        for j in range(7):
+            for i in range(n+1): a = i*.95; V.append((x0+i*w/n,16.35+math.sin(a)*(.05+.03*j/6),5.2-j*.85)); N.append(norm((math.cos(a)*.8,-1,0))); U.append((i*w/n*1.4,j*.85))
+        for j in range(6):
+            for i in range(n): q = j*(n+1)+i; F.append((q+n+1,q+n+2,q+1,q))
+        k.emit('fabric_accent', V, N, U, F); k.cyl('steel_galv', (x0-.1,16.35,5.24), (x0+w+.1,16.35,5.24), .03, 10); k.col((x0+w/2,16.4,2.5), (w,.3,5))
 
-def camera_area(k):
-    dolly(k, -2.4, 2.6, 1.2, .6)
-    # video village
-    with k.at(-3.4,-1.6,0,rz=math.radians(-38)):
-        k.box('steel_black', (0,0,.72), (1.7,.6,.03)); k.box('steel_black', (0,0,.2), (1.6,.5,.02))
-        for sx in (-1,1):
-            for sy in (-1,1): k.box('steel_galv', (sx*.8,sy*.26,.4), (.035,.035,.72)); k.cyl('rubber', (sx*.8-.015,sy*.26,.045), (sx*.8+.015,sy*.26,.045), .045, 12)
-        for sx in (-.8,.8): k.box('steel_galv', (sx,.26,1.2), (.035,.035,1.0))
-        k.box('steel_galv', (0,.26,1.68), (1.64,.035,.035))
-        for x, z, w, h, s in ((-.42,1.36,.74,.44,'screen_a'),(.42,1.36,.74,.44,'screen_b'),(-.05,.93,.44,.27,'screen_c')): k.push((x,.2,z)); monitor(k, w, h, s); k.pop()
-        k.box('plastic_black', (.5,-.02,.79), (.42,.32,.1), b=.01); k.box('plastic_black', (-.52,-.08,.75), (.3,.22,.03)); k.box('plastic_black', (-.4,0,.32), (.5,.4,.2)); k.box('steel_galv', (.35,0,.29), (.44,.38,.14))
-        k.col((0,0,.85),(1.75,.65,1.7))
-    director_chair(k, -3.95,-3.35, math.radians(142), 'director'); director_chair(k, -2.95,-3.65, math.radians(165), 'crew')
-    lamp_stand(k, 9.9,2.3,2.5,(6,9,1.2),.2); lamp_stand(k, -6.0,7.0,2.2,(1,10,1.5),.17)
-    cstand(k, 8.3,1.7, 2.0); cstand(k, -3.6,6.1, .6, 2.4, (.6,.9)); cstand(k, 3.6,1.4, -1.2, 1.9, None)
-    with k.at(4.9,-.4,0,.18): flight_case(k, 1.15,.62,.72)
-    with k.at(4.85,-.4,.82,.12): flight_case(k, .8,.52,.38,wheels=False)
-    k.col((4.85,-.4,1.0),(.8,.52,.4))
-    with k.at(6.4,-.1,0,-.35): flight_case(k, 1.15,.62,.9)
-    with k.at(-6.6,-.6,0,1.45): flight_case(k, 1.2,.62,.72)
-    for i, a in enumerate((.1,-.05,.2)): apple_box(k, 2.9,1.15,i*.2,a)
-    apple_box(k, 3.5,.7,0,.9); k.col((2.9,1.15,.3),(.5,.32,.6)); k.col((3.5,.7,.1),(.45,.45,.2))
-    with k.at(2.55,-1.7,0,2.7): tripod(k,1.35,.6,.02); k.push((0,0,1.35), rx=.05); camera_rig(k); k.pop()
-    k.col((2.55,-1.7,.9),(.4,.4,1.8))
-    # cable runs
-    rnd = random.Random(3)
-    def cable(pts, r=.011, m='rubber'): k.sweep(m, [(p[0],p[1],r+.001) for p in smooth(pts,7)], r, 6)
-    cable([(-3.4,-1.2),(-3,0),(-3.6,1.6),(-4.4,3.0),(-4.6,4.4)]); cable([(1.2,-2.6),(.3,-3.4),(-1.2,-2.9),(-2.8,-2.0),(-3.3,-1.4)]); cable([(9.9,2.1),(10.8,.6),(10.9,-1.2),(8.5,-2.4),(4.5,-2.3),(4.85,-.8)])
-    cable([(-4.5,4.6),(-6,3.6),(-7.4,1.6),(-7.0,-.4)]); cable([(-4.4,4.5),(-5.8,3.9),(-7.9,2.2),(-8.6,-4),(-8.7,-12),(-9.6,-16.4)], .016); cable([(-3.3,-1.3),(-5,-.6),(-7.7,-2),(-8.4,-7),(-8.9,-16.4)], .013); cable([(6.6,-.5),(7.4,-1.6),(6.1,-2.9),(4.2,-3.4),(3.7,-9),(3.5,-16.2)], .014)
-    for i, (x, y) in enumerate(((-7.2,-1.6),(8.9,3.0))):
-        for t in range(4): k.sweep('rubber', [(x+math.cos(a)*(.2+.012*t+.02*math.sin(a*3+t)), y+math.sin(a)*(.2+.012*t), .012+.02*t) for a in np.linspace(0,2*math.pi,24,endpoint=False)], .011, 6, closed=True)
+def comfort(k):
+    """A living room somebody unpacked in the middle of a warehouse, plus tables of glassware."""
+    with k.at(-4.6,-1.9,0,rz=math.radians(-150)):
+        k.box('leather',(0,-.42,.27),(2.1,.86,.28),b=.05); k.box('leather',(0,-.02,.66),(2.1,.24,.62),b=.08); [k.box('leather',(s*1.0,-.42,.46),(.22,.88,.42),b=.08) for s in (-1,1)]; [k.box('leather',(s*.45,-.50,.46),(.86,.70,.16),b=.06) for s in (-1,1)]; k.col((0,-.3,.45),(2.2,1.0,.9))
+        k.box('fabric_mat',(0,-1.6,.006),(3.2,2.4,.012),b=.003); k.box('wood_dark',(0,-1.75,.36),(1.2,.6,.05),b=.012); [k.box('wood_dark',(sx*.52,-1.75+sy*.24,.17),(.05,.05,.34)) for sx in (-1,1) for sy in (-1,1)]; k.box('paper',(.2,-1.7,.392),(.3,.21,.012),b=.002); k.lathe('glaze',[(0,.385),(.032,.385),(.036,.47),(.031,.47),(.028,.395),(0,.395)],18,(-.25,-1.65,0)); k.col((0,-1.75,.2),(1.2,.6,.4))
+        k.cyl('brass',(1.5,-.2,.02),(1.5,-.2,1.62),.014,10); k.lathe('brass',[(0,0),(.16,0),(.16,.02),(0,.035)],22,(1.5,-.2,0)); k.lathe('fabric_white',[(.13,1.86),(.24,1.54),(.236,1.54),(.126,1.86)],24,(1.5,-.2,0)); k.lathe('emis_warm',[(0,1.60),(.04,1.64),(.04,1.7),(0,1.74)],12,(1.5,-.2,0)); k.col((1.5,-.2,.8),(.2,.2,1.6))
+    for i,(x,y) in enumerate(((11.6,1.2),(11.6,-1.0))):
+        k.box('wood_plank',(x,y,.80),(.9,2.0,.05),b=.008); [k.box('steel_dark',(x+sx*.38,y+sy*.9,.39),(.05,.05,.78)) for sx in (-1,1) for sy in (-1,1)]; rnd = random.Random(i+2); k.col((x,y,.45),(.9,2.0,.9))
+        for q in range(16): r = rnd.uniform(.03,.06); h = rnd.uniform(.1,.24); m = rnd.choice(('glass_dark','glaze','bell_a','glass_dark','bell_b','glass_dark','bell_c')); p = (x-.3+(q%4)*.2,y-.8+(q//4)*.5+rnd.uniform(-.08,.08),.825); k.lathe(m,[(0,0),(r,0),(r,h*.7),(r*.4,h*.85),(r*.4,h),(0,h)],14,p,crease=.9); k.lathe('leather',[(0,h),(r*.42,h),(r*.42,h+.025),(0,h+.025)],10,p)
 
 def stunt_zone(k):
     # kicker ramp, 5.2 m run to 1.5 m, open timber/steel sides
@@ -561,18 +480,18 @@ def carton(k, x, y, z, w, d, h, rz, rnd):
 
 def props_storage(k):
     rack(k, -25.2, 8.6, math.pi/2, 4, 1); rack(k, -20.6, 9.2, math.pi/2, 3, 2); rack(k, -20.6+1.05, 9.2, -math.pi/2, 3, 3)
-    # scenic flats leaning on the north wall, columns, a rolled backdrop, plants of timber
+    # boards leaning on the north wall, columns, a rolled backdrop, plants of timber
     for i in range(6):
         k.box('wood_ply' if i % 2 else 'set_render', (-13.6+i*.12,16.25-.09*i,1.95), (3.0,.05,3.8), R=rotz(.02*i) @ rotx(-.16), b=.004)
     k.col((-13.3,16.0,1.9),(3.6,1.2,3.8))
     for i in range(9): k.cyl('steel_galv' if i % 3 else 'wood_pine', (-16.8+i*.08,16.7-.03*(i%3),.02), (-16.7+i*.09,16.85,3.4+.2*(i%4)), .024 if i%3 else .035, 8)
     for x, h in ((-10.4,3.4),(-9.4,2.7)):       # polystyrene classical columns
         k.lathe('plaster', [(.34,0),(.34,.12),(.3,.14),(.3,.2),(.25,.24),(.235,h*.5),(.21,h-.3),(.25,h-.24),(.3,h-.12),(.32,h-.1),(.32,h),(0,h)], 28, (x,15.4,0)); k.col((x,15.4,h/2),(.5,.5,h))
-    # green room backdrop frame (chroma, parked)
+    # sheets on a frame: what the neighbours see when the big door opens
     with k.at(-8.6,11.2,0,rz=math.radians(62)):
         W, H = 4.6, 3.6
         for a, b in (((-W/2,0,.3),(-W/2,0,H)),((W/2,0,.3),(W/2,0,H)),((-W/2,0,H),(W/2,0,H)),((-W/2,0,.3),(W/2,0,.3))): k.cyl('steel_alu', a, b, .025, 10)
-        k.grp='lm'; k.sheet('chroma', (-W/2+.08,-.005,.38), (W-.16,0,0), (0,0,H-.46), 1, 1); k.sheet('chroma', (W/2-.08,.005,.38), (-W+.16,0,0), (0,0,H-.46), 1, 1); k.grp='vc'
+        k.grp='lm'; k.sheet('fabric_white', (-W/2+.08,-.005,.38), (W-.16,0,0), (0,0,H-.46), 1, 1); k.sheet('fabric_white', (W/2-.08,.005,.38), (-W+.16,0,0), (0,0,H-.46), 1, 1); k.grp='vc'
         for i in range(12):
             for z in (.34,H-.04): k.cyl('canvas_black', (-W/2+.2+i*(W-.4)/11,0,z-.03), (-W/2+.2+i*(W-.4)/11,0,z+.04), .006, 5)
         for sx in (-W/2,W/2): k.beam('steel_alu', (sx,0,2.2), (sx,-.9,.1), .035, .035); k.beam('steel_alu', (sx,0,2.2), (sx,.9,.1), .035, .035); k.box('steel_alu',(sx,0,.09),(.05,1.9,.05)); [k.cyl('rubber',(sx-.02,s*.88,.05),(sx+.02,s*.88,.05),.05,10) for s in(-1,1)]
@@ -627,12 +546,12 @@ def control_room(k):
     # lounge under the mezzanine: notice board, lockers, kettle bench
     for i in range(6): k.box('paint_grey',(X-.35,9.6+i*.42,.95),(.5,.41,1.9),b=.008); k.box('steel_black',(X-.61,9.72+i*.42,1.0),(.012,.02,.12)); [k.box('steel_dark',(X-.604,9.6+i*.42,1.62+j*.05),(.006,.24,.012),b=.001) for j in range(4)]
     k.col((X-.35,10.65,.95),(.5,2.52,1.9))
-    k.box('wood_ply',(21.0,Y-.1,1.6),(2.6,.04,1.2)); [decal(k,n,(x,Y-.125,zz),w,(1,0,0),off=.004) for n,x,zz,w in (('call_sheet',20.1,1.62,.42),('poster_a',20.75,1.62,.6),('poster_b',21.5,1.6,.6),('storyboard',22.05,1.62,.36))]
+    k.box('wood_ply',(21.0,Y-.1,1.6),(2.6,.04,1.2)); [decal(k,n,(x,Y-.125,zz),w,(1,0,0),off=.004) for n,x,zz,w in (('call_sheet',20.1,1.62,.42),('poster_a',20.75,1.62,.6),('poster_b',21.5,1.6,.6))]
     k.box('emis_panel',(21.6,11.2,z-.36),(1.8,.16,.05)); k.box('emis_panel',(21.6,7.6,z-.36),(1.8,.16,.05)); k.box('steel_black',(21.6,11.2,z-.31),(1.9,.2,.06)); k.box('steel_black',(21.6,7.6,z-.31),(1.9,.2,.06))
 
 def build():
     k = Kit()
-    for f in (shell, frames, services, stage, camera_area, stunt_zone, vehicle_area, props_storage, control_room): f(k); assert not k.stack, f.__name__
+    for f in (shell, frames, services, greenhouse, comfort, stunt_zone, vehicle_area, props_storage, control_room): f(k); assert not k.stack, f.__name__
     return k
 
 def dynamic_props():
@@ -680,17 +599,18 @@ def dynamic_props():
 def D(az, el): return (-math.cos(el)*math.cos(az), -math.cos(el)*math.sin(az), -math.sin(el))
 SUN = dict(type='SUN', dir=(.30,.62,-.80), energy=7.0, color=(1,.93,.82), live=True)
 LIVE = [SUN,
-  dict(type='SPOT', pos=(-4.2,3.4,6.3), aim=(4.2,10.6,1.2), energy=5200, color=(1,.74,.48), size=.62, blend=.55, live=True),
+  dict(type='SPOT', pos=(-3.4,4.0,6.6), aim=(4.2,12.6,.9), energy=3000, color=(1,.74,.48), size=.62, blend=.55, live=True),
   dict(type='SPOT', pos=(10.4,10.6,6.3), aim=(4.0,6.4,.4), energy=3200, color=(.62,.76,1), size=.8, blend=.6, live=True),
   dict(type='SPOT', pos=(14.2,-3.2,7.9), aim=(16.8,-9.6,.4), energy=4200, color=(1,.86,.68), size=.85, blend=.6, live=True)]
+ALB = dict(leaf=(.06,.16,.03), soil=(.03,.02,.013), glaze=(.045,.16,.2), leather=(.17,.075,.03), brass=(.55,.36,.14), paper=(.7,.68,.62), fabric_mat=(.05,.055,.065))
 BAKED = [dict(type='AREA', pos=(s,-8.25,roof_z(-8.25)-.1), aim=(s,-8.25+.0,0), size=(2.5,6.2), energy=300, color=(.72,.84,1)) for s in SKY]
 BAKED += [dict(type='AREA', pos=((COLS[i]+COLS[i+1])/2, sy*(Y-.2), 6.55), aim=((COLS[i]+COLS[i+1])/2, 0, 4.5), size=(6.6,2.1), energy=135 if sy < 0 else 95, color=(.70,.82,1)) for i in range(6) for sy in (-1,1)]
 BAKED += [dict(type='SPOT', pos=(x,y,7.55), aim=(x,y,0), energy=520 if y < 0 else 380, color=(1,.80,.56), size=2.0, blend=.8) for x in (-20,-12,-4,4,12,20) for y in (-13,1.2)]
 BAKED += [
   dict(type='AREA', pos=(-20,-16.6,1.15), aim=(-20,-8,.4), size=(5.8,2.2), energy=620, color=(1,.95,.88)),
-  dict(type='AREA', pos=(-4.35,4.85,3.2), aim=(3,10,1.2), size=(2.1,1.4), energy=330, color=(1,.84,.64)),
-  dict(type='POINT', pos=(2.05,11.55,2.7), energy=55, color=(1,.66,.32), size=.05),
-  dict(type='AREA', pos=(-3.55,-1.85,1.3), aim=(-4.4,-3.4,1), size=(1.4,.6), energy=16, color=(.65,.8,1)),
+  dict(type='AREA', pos=(4.4,11.3,4.6), aim=(4.2,6,1.0), size=(2.6,2.4), energy=300, color=(.74,.80,1)),
+  *[dict(type='AREA', pos=(x,y,z+1.0), aim=(x,y-.9,z), size=(4.0,.5), energy=e, color=c) for x,c in ((-1.1,(.25,1,.66)),(3.4,(1,.60,.24)),(7.9,(.66,.36,1))) for y,z,e in ((14.9,1.15,46),(13.4,.62,40))], dict(type='POINT', pos=(-5.7,-3.0,1.6), energy=40, color=(1,.72,.42), size=.1),
+  
   dict(type='AREA', pos=(21.8,8.5,6.1), aim=(21.8,8.5,0), size=(1.2,.6), energy=70, color=(1,.9,.76)), dict(type='AREA', pos=(21.8,13.5,6.1), aim=(21.8,13.5,0), size=(1.2,.6), energy=70, color=(1,.9,.76)),
   dict(type='AREA', pos=(18.7,11.4,4.7), aim=(21,11.4,4.4), size=(6.0,.5), energy=30, color=(.6,.78,1)),
   dict(type='AREA', pos=(21.6,11.2,2.88), aim=(21.6,11.2,0), size=(1.8,.16), energy=60, color=(1,.88,.72)), dict(type='AREA', pos=(21.6,7.6,2.88), aim=(21.6,7.6,0), size=(1.8,.16), energy=60, color=(1,.88,.72)),

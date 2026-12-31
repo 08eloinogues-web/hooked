@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { Difficulty, ProductionId } from '../../career/catalog';
+import type { Difficulty, ProductionId } from '../../org/catalog';
 import { G, RAPIER, groups } from '../../physics/Physics';
 import type { P3 } from '../../player/PlayerController';
 import type { Who } from '../Cast';

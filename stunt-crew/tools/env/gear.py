@@ -6,6 +6,7 @@ from kit import Kit, rotx, roty, rotz, smooth, norm
 from warehouse import tripod, camera_rig, fresnel, tyre, sandbag
 G = dict(num=(0,0,512,512), tern=(512,0,512,160), halv=(512,160,512,160), nord=(512,320,512,160), volt=(512,480,160,160), seven=(0,512,300,300), slate=(300,640,512,384), rec=(812,640,212,212), pier=(0,812,300,120),
   thisup=(0,1040,300,300), ship0=(320,1040,600,400), ship1=(940,1040,600,400), ship2=(320,1460,600,400), northgate=(940,1460,900,220), polarity=(940,1700,440,150),
+  puri=(0,1870,1000,170), nolight=(1010,1870,1030,84), cerrado=(1010,1960,600,84), ord47=(0,1350,310,500), etqv=(1550,1040,240,160), etqb=(1800,1040,240,160), etqn=(1550,1210,240,160), sym0=(1400,1700,150,150), sym1=(1560,1700,150,150), sym2=(1720,1700,150,150), sym3=(1880,1700,150,150), resona=(1550,1380,490,70), condensa=(1620,1960,420,84),
   alder=(1040,0,640,130), palace=(1040,140,900,210), now=(1040,360,960,300), laundry=(1040,670,620,140), diner=(1040,820,620,150))
 A = 2048                                                         # atlas size in pixels
 GR = {n: ((x+1)/A, 1-(y+h-1)/A, (x+w-1)/A, 1-(y+1)/A, h/w) for n,(x,y,w,h) in G.items()}
@@ -88,7 +89,7 @@ def gear():
     k = new('carwork'); k.push((0,0,-.55)); car.body(k,'car_paint',bonnet=False); car.stripe(k,bonnet=False); [label(k,'seven',(-.02,s*.869,.60),.40,(1,0,0) if s < 0 else (-1,0,0),off=.012) for s in (-1,1)]; k.pop()   # the same car with its bonnet off: work.py makes the bonnet and what is under it
     k = new('wheel'); tyre(k,(0,0,0),1,.33,.21,rim=True); k.lathe('steel_galv',[(0,-.02),(.05,-.02),(.05,.02),(0,.02)],14,axis=1); [k.box('steel_alu',(math.cos(a)*.13,0,math.sin(a)*.13),(.19,.05,.045),R=roty(-a),b=.008) for a in np.arange(5)*2*math.pi/5]
     k = new('bumper'); k.box('car_trim',(0,0,0),(.11,1.60,.15),b=.035); [k.box('car_trim',(-.10,s*.80,0),(.24,.08,.14),b=.03) for s in (-1,1)]
-    import work; work.add(out, new, label); return out
+    import work; work.add(out, new, label); import organ; organ.add(out, new, label); return out
 
 if __name__ == '__main__':
     P = [(f'{n}__{m}', m, dict(POSITION=np.concatenate(b.v), NORMAL=np.concatenate(b.n), TEXCOORD_0=np.concatenate(b.uv)), b.f) for n, k in gear().items() for (g, m), b in k.bufs.items()]

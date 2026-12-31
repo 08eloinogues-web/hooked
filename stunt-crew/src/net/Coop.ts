@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import type { Difficulty, PlaceId, ProductionId } from '../career/catalog';
-import { CONTRACTS, PLACES } from '../career/catalog';
-import { career } from '../career/career';
-import type { Outcome } from '../career/career';
+import type { Difficulty, PlaceId, ProductionId } from '../org/catalog';
+import { CONTRACTS, PLACES } from '../org/catalog';
+import { org } from '../org/org';
+import type { Outcome } from '../org/org';
 import type { Game } from '../game/Game';
 import { ui } from '../game/state';
 import { KINDS, Prop } from '../physics/Props';
@@ -35,6 +35,8 @@ export class Coop {
   get cells() { return this.g.shoot!.h.hands.cells; }
   /** One person's word settles what physics cannot: whoever took the job, or failing that the first by name. */
   get lead() { const ids = [this.me, ...this.here.map((f) => f.id)].sort(), by = this.call?.by; return by && ids.includes(by) ? by : ids[0]; }
+  /** De quién es la organización que se comparte. Quien la abrió, mientras siga aquí. */
+  get host() { const h = this.flow.str('host'); return h === this.me || this.friends.has(h) ? h : [this.me, ...this.friends.keys()].sort()[0]; }
   who(id: string) { return this.friends.get(id)?.name ?? ''; }
 
   // ------------------------------------------------------------------ coming and going
@@ -83,14 +85,14 @@ export class Coop {
   tick(dt: number) {
     if (!this.link) return; this.t += dt; this.age += dt; this.gestT -= dt; for (const f of this.friends.values()) { f.mate.hear(f.e === this.epoch && this.epoch ? f.mateBody ?? null : null); f.mate.tick(dt); }
     const s = this.g.player.s; if (this.gestT > 0 && s.mode === 'ground' && !s.carrying && !this.g.shoot?.h.hands.on && s.speed < 0.4) gesturing(s, GESTURES[this.gest], 1, this.t, null); else if (this.gestT > -0.1 && this.gestT <= 0 && !this.g.shoot?.h.at) s.handL = s.handR = null;
-    const ph = this.g.shoot?.phase; if (!this.g.shoot?.ready || !(ph === 'office' || ph === 'prep') || !this.here.length) { if (this.loose) { this.loose = false; for (const o of this.g.props.list) if (o !== this.g.shoot?.h.hands.held && o.body.gravityScale() !== 1) o.body.setGravityScale(1, true); } return; } this.loose = true; this.things(dt);
+    const ph = this.g.shoot?.phase; if (!this.g.shoot?.ready || !(ph === 'base' || ph === 'prep' || ph === 'meet') || !this.here.length) { if (this.loose) { this.loose = false; for (const o of this.g.props.list) if (o !== this.g.shoot?.h.hands.held && o.body.gravityScale() !== 1) o.body.setGravityScale(1, true); } return; } this.loose = true; this.things(dt);
   }
   private things(dt: number) {
     const sh = this.g.shoot!, H = sh.h.hands, P = this.g.player, C = this.cells, lead = this.lead, out: [string, number[], number][] = []; const seen = new Set<string>(), astray: [Prop, number[]][] = [];
     for (const o of [...this.g.props.list]) {
       if (!o.net) continue; const net = o.net; seen.add(net); if (!this.known.has(net)) this.known.set(net, o.kind);
       const held = H.held === o || P.held === o, own = C.str('own:' + net) || lead;
-      if (held && own !== this.me) { if (this.mine.has(net)) { this.mine.delete(net); if (H.held === o) H.letGo(); else P.give(); sh.g.audio.cloth(1); H.pop(`${this.who(own) || 'Somebody'} has it`, false); } else { this.mine.add(net); C.set('own:' + net, this.me); } continue; }
+      if (held && own !== this.me) { if (this.mine.has(net)) { this.mine.delete(net); if (H.held === o) H.letGo(); else P.give(); sh.g.audio.cloth(1); H.pop(`${this.who(own) || 'Alguien'} lo tiene`, false); } else { this.mine.add(net); C.set('own:' + net, this.me); } continue; }
       if (held) { this.mine.add(net); this.live.add(net); out.push([net, pack(o), 1e3]); continue; }
       if (H.sockets.some((q) => q.by === o) || sh.h.slots.some((q) => q.by === o)) { this.live.delete(net); continue; }
       if (own === this.me) {
@@ -117,7 +119,7 @@ export class Coop {
   private follow(o: Prop, m: number[], dt: number) { const b = o.body; b.setGravityScale(0, true); const x = m[0] / 1000 - o.pos.x, y = m[1] / 1000 - o.pos.y, z = m[2] / 1000 - o.pos.z; if (x * x + y * y + z * z > 1.4) { this.rest(o, m); return; } const k = 0.3 / dt; b.setLinvel({ x: x * k, y: y * k, z: z * k }, true); _q.set(m[3], m[4], m[5], m[6]).normalize(); b.setRotation(_q.slerp(o.quat, 0.65).normalize(), true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
   private rest(o: Prop, m: number[]) { const b = o.body; b.setTranslation({ x: num(m[0]) / 1000, y: num(m[1]) / 1000, z: num(m[2]) / 1000 }, true); if (Math.abs(m[3]) + Math.abs(m[4]) + Math.abs(m[5]) + Math.abs(m[6]) > 100) b.setRotation(_q.set(m[3], m[4], m[5], m[6]).normalize(), true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); o.moving = true; b.sleep(); }
   /** It has been put into my hands. If they are full, it lands on my feet. */
-  private caught(o: Prop) { const sh = this.g.shoot!, H = sh.h.hands, P = this.g.player; o.body.setGravityScale(1, true); H.pop('Got it'); this.g.audio.cloth(1); if (H.on && !H.held) H.take(o, false); else if (!H.on && !P.held && KINDS[o.kind].carry && P.s.mode === 'ground') P.pickup(o); }
+  private caught(o: Prop) { const sh = this.g.shoot!, H = sh.h.hands, P = this.g.player; o.body.setGravityScale(1, true); H.pop('¡Lo tengo!'); this.g.audio.cloth(1); if (H.on && !H.held) H.take(o, false); else if (!H.on && !P.held && KINDS[o.kind].carry && P.s.mode === 'ground') P.pickup(o); }
 
   // ------------------------------------------------------------------ every frame, playing or not
   private gather() { for (const [id, v, n, by] of this.flow.news()) this.push(FLOW, id, v, n, by); if (this.epoch && this.g.shoot?.h) for (const [id, v, n, by] of this.cells.news()) if (by === this.me) this.push(this.epoch, id, v, n, by); }
@@ -127,14 +129,14 @@ export class Coop {
     const l = this.link; if (!l) return; this.read(l); if ((this.streamT -= dt) > 0) return; this.streamT = 0.05; this.gather(); const F = [...this.friends.values()], low = F.length ? Math.min(...F.map((f) => f.acked)) : this.seq; this.out = this.out.filter((q) => q[0] > low);
     const s = this.g.player.s, sh = this.g.shoot, H = sh?.h?.hands, w: News[] = []; let size = 0; for (const q of this.out) { size += JSON.stringify(q).length + 1; if (size > ROOM && w.length) break; w.push(q); }
     const h3 = (p: P3 | null) => (p ? p.map(mm) : 0), k: Record<string, number> = {}; for (const f of F) k[f.id] = f.heard; const room = Math.max(0, Math.floor((3600 - Math.min(size, ROOM)) / 62) - 6), body = [mm(s.x), mm(s.y), mm(s.z), mm(s.vx), mm(s.vz), mm(s.yaw), mm(s.speed), Math.max(0, MODES.indexOf(s.mode)), s.landCount, mm(s.landImpact), this.g.player.held ? 1 : 0, mm(s.lookYaw), mm(s.lookPitch), mm(Math.max(s.bend, H?.on ? H.drop : 0)), h3(s.handL), h3(s.handR), this.gestT > 0 ? this.gest : 0, s.softLanding ? 1 : 0];
-    l.show({ v: 1, n: this.name, l: career.get().look, e: sh?.ready ? this.epoch : '', f: sh?.ready ? sh.phase : '', b: body, m: this.moving.slice(0, room), h: this.g.player.held?.net ?? '', o: w, k });
+    l.show({ v: 1, n: this.name, l: org.get().look, e: sh?.ready ? this.epoch : '', f: sh?.ready ? sh.phase : '', b: body, m: this.moving.slice(0, room), h: this.g.player.held?.net ?? '', o: w, k });
   }
   private read(l: Link) {
     const now = l.peers().filter((p) => p.state.v === 1).sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, 3); let changed = false;
     for (const f of [...this.friends.values()]) if (!now.some((p) => p.id === f.id)) { f.mate.gone(); this.friends.delete(f.id); changed = true; this.g.shoot?.left(f.name); }
     for (const p of now) {
-      let f = this.friends.get(p.id); if (!f) { f = { id: p.id, name: '', e: '', phase: '', heard: 0, acked: 0, mate: this.g.double(), moving: new Map(), at: 0 }; this.friends.set(p.id, f); this.everything(); changed = true; f.name = text(p.state.n, 14).trim() || 'Somebody'; this.g.shoot?.arrived(f.name); }
-      this.hear(f, p.state); const n = text(p.state.n, 14).trim() || 'Somebody'; if (n !== f.name) { f.name = n; changed = true; }
+      let f = this.friends.get(p.id); if (!f) { f = { id: p.id, name: '', e: '', phase: '', heard: 0, acked: 0, mate: this.g.double(), moving: new Map(), at: 0 }; this.friends.set(p.id, f); this.everything(); changed = true; f.name = text(p.state.n, 14).trim() || 'Alguien'; this.g.shoot?.arrived(f.name); }
+      this.hear(f, p.state); const n = text(p.state.n, 14).trim() || 'Alguien'; if (n !== f.name) { f.name = n; changed = true; }
     } if (changed) this.show();
   }
   private hear(f: Friend, s: State) {

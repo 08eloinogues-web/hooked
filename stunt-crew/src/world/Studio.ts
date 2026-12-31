@@ -20,9 +20,9 @@ export class Studio {
   sun!: THREE.DirectionalLight; spots: THREE.SpotLight[] = []; private shafts: ReturnType<typeof sunShafts> | null = null; private bounds: [number, number, number, number]; outdoor: boolean; private probe: THREE.Texture; background: THREE.Color; fog: THREE.Fog | null = null; private dust: THREE.Sprite | null = null; private beams = new THREE.Group(); private sunDir: THREE.Vector3; private frame = 0; private grid: number[];
 
   constructor(a: Assets, private scene: THREE.Scene, away?: PlaceAssets, look?: PlaceLook) {
-    const w = away?.world ?? a.world, probe = away?.probe ?? a.probe, set = away?.studio ?? a.studio; this.outdoor = !!away; this.probe = probe; this.bounds = w.bounds ?? [-26, -17, 52, 34]; this.background = new THREE.Color(look ? look.background : 0x050506); this.grid = w.ambient ?? [];
-    const lib = this.materials = new MaterialLibrary({ sets: a.sets, decals: a.decals, floorMask: a.floorMask, gear: a.gearTex, lightmap: away?.lightmap ?? a.lightmap, env: probe, lightScale: w.lightScale, vertexScale: w.vertexScale, outdoor: !!away, print: look?.print });
-    set.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const name = (m.material as THREE.Material).name; m.material = lib.get(name); const s = name.split('__')[1]; const seeThrough = m.material.transparent || /^(emis_|glass_|sky_out|screen)/.test(s); m.castShadow = !seeThrough && s !== 'floor'; m.receiveShadow = !/^(emis_|sky_out)/.test(s); m.matrixAutoUpdate = false; m.updateMatrix(); if (s.startsWith('decal') || s.startsWith('line_')) m.renderOrder = 2; if (s === 'glass_clear') m.renderOrder = 5; });
+    const w = away?.world ?? a.world, probe = away?.probe ?? a.probe, set = away?.studio ?? a.studio; this.outdoor = !!away && !look?.indoor; this.probe = probe; this.bounds = w.bounds ?? [-26, -17, 52, 34]; this.background = new THREE.Color(look ? look.background : 0x050506); this.grid = w.ambient ?? [];
+    const lib = this.materials = new MaterialLibrary({ sets: a.sets, decals: a.decals, floorMask: a.floorMask, gear: a.gearTex, lightmap: away?.lightmap ?? a.lightmap, env: probe, lightScale: w.lightScale, vertexScale: w.vertexScale, outdoor: this.outdoor, flat: !!away, print: look?.print });
+    set.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const name = (m.material as THREE.Material).name; m.material = lib.get(name); const s = name.split('__')[1]; const seeThrough = m.material.transparent || /^(emis_|glass_|bell_|sky_out|screen)/.test(s); m.castShadow = !seeThrough && s !== 'floor'; m.receiveShadow = !/^(emis_|bell_|sky_out)/.test(s); m.matrixAutoUpdate = false; m.updateMatrix(); if (s.startsWith('decal') || s.startsWith('line_')) m.renderOrder = 2; if (s === 'glass_clear') m.renderOrder = 5; });
     this.group.add(set);
     if (!away) for (const src of [a.props, a.gear]) { src.updateMatrixWorld(true); src.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; let n: THREE.Object3D | null = m; while (n && !n.name.includes('__')) n = n.parent; const [kind] = (n?.name ?? '').split('__'); const mat = (m.material as THREE.Material).name.split('__').pop()!; (this.propParts[kind] ??= []).push({ geo: unpackGeometry(m), mat: lib.get('dyn__' + mat) }); }); }
     if (!away) { this.compose(); this.propParts.roadwheel = this.propParts.wheel; }
@@ -35,7 +35,7 @@ export class Studio {
         this.beams.add(lampBeam(s.position, s.target.position, Math.tan(l.angle! * 0.55), s.color, 0.16));
       }
     }
-    if (look) { this.group.add(look.night ? nightSky(this.sunDir) : sky(this.sunDir)); if (look.water) this.group.add(sea(this.sunDir)); if (look.beams) this.group.add(this.beams); this.fog = new THREE.Fog(new THREE.Color(...look.fog[0]), look.fog[1], look.fog[2]); }
+    if (look?.indoor) { /* paredes */ } else if (look) { this.group.add(look.night ? nightSky(this.sunDir) : sky(this.sunDir)); if (look.water) this.group.add(sea(this.sunDir)); if (look.beams) this.group.add(this.beams); this.fog = new THREE.Fog(new THREE.Color(...look.fog[0]), look.fog[1], look.fog[2]); }
     else { this.shafts = sunShafts(this.sunDir, new THREE.Color(1, 0.9, 0.74)); this.shafts.strength.value = 0.42; this.group.add(this.shafts.group, this.beams); }
     scene.add(this.group); this.enter();
   }
@@ -44,7 +44,7 @@ export class Studio {
   leave() { this.group.visible = false; }
   /** Props that are more than one modelled part. */
   private compose() {
-    const P = this.propParts; P.pot_empty = [...P.pot]; for (const { geo, mat } of P.leaf0) P.pot.push({ geo: geo.clone().translate(0, 0.12, 0), mat }); P.shard = [{ geo: new THREE.CylinderGeometry(0.07, 0.05, 0.022, 5, 1), mat: this.materials.get('dyn__terracotta') }]; }
+    const P = this.propParts; P.pot_empty = [...P.pot]; for (const { geo, mat } of P.leaf0) P.pot.push({ geo: geo.clone().translate(0, 0.12, 0), mat }); for (const b of ['bolsa', 'tarro', 'estuche', 'cofre']) { const [lid, y, z] = ({ bolsa: ['cordon', 0.062, 0], tarro: ['tapa', 0.088, 0], estuche: ['estuche_t', 0.062, -0.1], cofre: ['cofre_t', 0.085, -0.14] } as Record<string, [string, number, number]>)[b]; P[b + '_c'] = [...P[b], ...P[lid].map(({ geo, mat }) => ({ geo: geo.clone().translate(0, y, z), mat }))]; } P.shard = [{ geo: new THREE.CylinderGeometry(0.07, 0.05, 0.022, 5, 1), mat: this.materials.get('dyn__terracotta') }]; }
   /** A fixture built from the shared parts: not simulated, moved only by the production that owns it. */
   make(...kinds: string[]) { const g = new THREE.Group(); for (const k of kinds) for (const { geo, mat } of this.propParts[k] ?? []) { const m = new THREE.Mesh(geo, mat); m.castShadow = !mat.transparent && !mat.name.includes('emis_'); m.receiveShadow = true; g.add(m); } g.name = kinds[0]; return g; }
 

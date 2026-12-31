@@ -58,6 +58,11 @@ export class Audio {
   rip(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.07, 'bandpass', 1500 + p * 1900, 1300, 1.2, 0.2); }
   horn(on: number) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); for (const f of [392, 494]) this.mode(b, t, f, on, 0.09, 'sawtooth'); }
   hiss(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.3, 'bandpass', 2100, 3400, 0.8, 0.1 * p); }
+  /** Una campanilla: `f` en hercios. Dos parciales limpios y uno raro, que es el que da la gracia. */
+  bell(f: number, g = 1, at?: { x: number; y: number; z: number }) { if (!this.ctx || this.voices > 60) return; const t = this.ctx.currentTime, b = this.bus(at); this.mode(b, t, f, 1.5, 0.07 * g); this.mode(b, t, f * 2.76, 0.7, 0.026 * g); this.mode(b, t, f * 5.4, 0.3, 0.012 * g); }
+  /** Una nota desafinada a propósito. */
+  sour(f: number) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.mode(b, t, f, 0.3, 0.04, 'triangle'); this.mode(b, t, f * 1.06, 0.3, 0.035, 'triangle'); }
+  pop() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.mode(b, t, 420, 0.07, 0.3); this.burst(b, t, 0.05, 'bandpass', 900, 500, 1.4, 0.4); }
   beep(high = false) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.mode(b, t, high ? 1480 : 990, 0.09, 0.07, 'square'); }
   boom() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 1.5, 'lowpass', 900, 40, 0.6, 1.1); this.burst(b, t, 0.18, 'highpass', 900, 500, 0.5, 0.4); this.mode(b, t, 44, 1.1, 0.7); this.mode(b, t, 61, 0.7, 0.4); for (let i = 0; i < 9; i++) this.burst(b, t + 0.15 + Math.random() * 0.8, 0.06, 'bandpass', 800 + Math.random() * 2600, 700, 1.4, 0.1); }
   /** Timber deciding whether to hold. */
