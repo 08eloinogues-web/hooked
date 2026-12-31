@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { WorldCollider } from '../physics/Physics';
+import type { PuebloAssets, PuebloData } from './Pueblo';
 import type { TextureSet } from './materials';
 
 export interface LiveLight { type: 'sun' | 'spot'; color: [number, number, number]; intensity: number; dir?: [number, number, number]; pos?: [number, number, number]; aim?: [number, number, number]; angle?: number; penumbra?: number }
@@ -40,4 +41,11 @@ export async function loadPlace(id: string, onProgress: (p: number) => void): Pr
 export async function loadCast(id: string) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const at = `${BASE}cast/${id}/`, tex: Record<string, THREE.Texture> = {}; const T = new THREE.TextureLoader();
   const [scene] = await Promise.all([gl.loadAsync(at + 'crew.glb').then((g) => g.scene as unknown as THREE.Group), ...['outfit_c.jpg', 'outfit_n.jpg', 'shoes_c.jpg', 'skin_c.jpg', 'hair.webp', 'brows.webp', 'lashes.webp', 'eyes.webp'].map(async (f) => { const t = await T.loadAsync(at + f); t.flipY = false; t.colorSpace = f === 'outfit_n.jpg' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[f.split('.')[0]] = t; })]); return { scene, tex };
+}
+
+/** Villagrís: malla por celdas, dos horneados y los rótulos. */
+export async function loadPueblo(onProgress: (p: number) => void) {
+  let done = 0; const step = <T>(p: Promise<T>) => p.then((v) => { onProgress(++done / 7); return v; }); const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const at = `${BASE}pueblo/`, T = new THREE.TextureLoader(), H = new HDRLoader();
+  const [world, scene, cielo, faroles, rotulos, dia, noche] = await Promise.all([step(fetch(at + 'world.json').then((r) => { if (!r.ok) throw new Error('falta el pueblo'); return r.json() as Promise<PuebloData>; })), step(gl.loadAsync(at + 'pueblo.glb').then((g) => g.scene as unknown as THREE.Group)), step(T.loadAsync(at + 'cielo.webp')), step(T.loadAsync(at + 'faroles.webp')), step(T.loadAsync(`${BASE}tex/rotulos.webp`)), step(H.loadAsync(at + 'dia.hdr')), step(H.loadAsync(at + 'noche.hdr'))]);
+  for (const t of [cielo, faroles]) { t.colorSpace = THREE.NoColorSpace; t.flipY = false; } rotulos.colorSpace = THREE.SRGBColorSpace; rotulos.anisotropy = 8; for (const t of [dia, noche]) t.mapping = THREE.EquirectangularReflectionMapping; return { world, scene, cielo, faroles, rotulos, dia, noche } satisfies PuebloAssets;
 }

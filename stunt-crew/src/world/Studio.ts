@@ -12,10 +12,12 @@ export function unpackGeometry(mesh: THREE.Mesh) {
   for (const n of Object.keys(src.attributes)) { const a = src.attributes[n]; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); g.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)); }
   g.setIndex(src.index); g.applyMatrix4(mesh.matrixWorld); return g;
 }
+/** Lo que el juego necesita de un sitio, sea el que sea. */
+export interface Place { group: THREE.Group; materials: MaterialLibrary; outdoor: boolean; enter(): void; leave(): void; configure(t: Tier): void; refreshShadows(m: Mover[]): void; ambient(x: number, z: number): number }
 export type Mover = { x: number; y: number; z: number };
 
 /** The static set: baked meshes, the few lights that stay live, and the air between them. */
-export class Studio {
+export class Studio implements Place {
   group = new THREE.Group(); materials: MaterialLibrary; propParts: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material }[]> = {};
   sun!: THREE.DirectionalLight; spots: THREE.SpotLight[] = []; private shafts: ReturnType<typeof sunShafts> | null = null; private bounds: [number, number, number, number]; outdoor: boolean; private probe: THREE.Texture; background: THREE.Color; fog: THREE.Fog | null = null; private dust: THREE.Sprite | null = null; private beams = new THREE.Group(); private sunDir: THREE.Vector3; private frame = 0; private grid: number[];
 
@@ -40,7 +42,7 @@ export class Studio {
     scene.add(this.group); this.enter();
   }
   /** Make this the place the scene is lit by. */
-  enter() { this.scene.environment = this.probe; this.scene.background = this.background; this.scene.fog = this.fog; this.group.visible = true; this.frame = 0; }
+  enter() { (this.scene as unknown as { environmentNode: unknown }).environmentNode = null; this.scene.environment = this.probe; this.scene.background = this.background; this.scene.fog = this.fog; this.group.visible = true; this.frame = 0; }
   leave() { this.group.visible = false; }
   /** Props that are more than one modelled part. */
   private compose() {

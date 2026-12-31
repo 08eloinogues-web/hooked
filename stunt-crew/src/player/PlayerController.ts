@@ -7,8 +7,8 @@ export interface Command { x: number; z: number; sprint: boolean; walk: boolean;
   /** hands-on input: action held, signed turn (radians this tick), push/pull -1..1, and raw aim movement */
   hold: boolean; turn: number; lift: number; aimX: number; aimY: number; spin: number; brake: boolean;
   /** first person: quarter turns, wheel notches, view toggle */
-  quarter: boolean; tip: boolean; wheel: number; view: boolean }
-export const idleCommand = (): Command => ({ x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false, quarter: false, tip: false, wheel: 0, view: false });
+  quarter: boolean; tip: boolean; wheel: number; view: boolean; /** apuntar */ aim: boolean }
+export const idleCommand = (): Command => ({ x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false, quarter: false, tip: false, wheel: 0, view: false, aim: false });
 
 export type Mode = 'ground' | 'air' | 'recover' | 'seat';
 export type P3 = [number, number, number];

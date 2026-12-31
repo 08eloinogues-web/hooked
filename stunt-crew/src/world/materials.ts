@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, normalView, normalWorld, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, pmremTexture, reflectVector, roughness, smoothstep,
+  Fn, normalView, normalWorld, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, positionLocal, positionView, pmremTexture, reflectVector, roughness, smoothstep,
   texture, uniformArray, uv, vec2, vec3, min, normalize, time, uniform, sin, fract, step, mx_noise_float,
 } from 'three/tsl';
 
@@ -13,8 +13,11 @@ export interface MaterialAssets {
   sets: Record<string, TextureSet>; decals: THREE.Texture; floorMask: THREE.Texture; lightmap: THREE.Texture;
   gear?: THREE.Texture; /** size of the print sheet when this place was baked, against its size now */ print?: number; env: THREE.Texture; lightScale: number; vertexScale: number;
   /** open air: reflections come from infinitely far away, not from the walls of a room */
-  outdoor?: boolean; /** los reflejos son los de la nave, que es una caja; en otra parte se miran sin corregir */ flat?: boolean;
+  horas?: Horas; outdoor?: boolean; /** los reflejos son los de la nave, que es una caja; en otra parte se miran sin corregir */ flat?: boolean;
 }
+
+/** Un sitio con día y noche: dos horneados (cielo y farolas), dos reflejos, y la hora que los mezcla. */
+export interface Horas { cielo: THREE.Texture; faroles: THREE.Texture; rotulos: THREE.Texture; noche: THREE.Texture; /** color y fuerza de cada luz ahora mismo */ sky: N; lamp: N; /** 0 de día, 1 de noche */ dark: N; /** cuántas ventanas quedan encendidas */ awake: N }
 
 /** Surface table. `tint` is linear albedo, `m` metres per texture tile, `r` the roughness range the map is remapped to. */
 interface Surface { set: string; tint: [number, number, number]; m: number; r: [number, number]; metal?: number; k?: number; n?: number; side?: THREE.Side }
@@ -99,9 +102,15 @@ const S: Record<string, Surface> = {
   fabric_night: { set: 'linen', tint: [0.02, 0.022, 0.06], m: 0.5, r: [0.85, 1] },
   rug: { set: 'linen', tint: [0.23, 0.045, 0.034], m: 0.35, r: [0.9, 1], n: 1.8 },
   rug_edge: { set: 'linen', tint: [0.44, 0.31, 0.12], m: 0.3, r: [0.85, 1], n: 1.6 },
+  // Villagrís
+  cal_ocre: { set: 'plaster', tint: [0.6, 0.41, 0.19], m: 2.4, r: [0.8, 1], n: 1.5, k: 1.5 }, cal_teja: { set: 'plaster', tint: [0.5, 0.215, 0.12], m: 2.4, r: [0.8, 1], n: 1.5, k: 1.5 }, cal_blanco: { set: 'plaster', tint: [0.72, 0.69, 0.62], m: 2.2, r: [0.8, 1], n: 1.3, k: 1.2 }, cal_rosa: { set: 'plaster', tint: [0.62, 0.37, 0.29], m: 2.4, r: [0.8, 1], n: 1.5, k: 1.5 }, cal_gris: { set: 'plaster', tint: [0.4, 0.41, 0.41], m: 2.4, r: [0.8, 1], n: 1.4, k: 1.5 }, cal_verde: { set: 'plaster', tint: [0.32, 0.41, 0.31], m: 2.4, r: [0.8, 1], n: 1.5, k: 1.5 },
+  zocalo: { set: 'concrete', tint: [0.27, 0.26, 0.24], m: 1.8, r: [0.7, 0.95], k: 1.6 }, piedra: { set: 'concrete', tint: [0.46, 0.41, 0.33], m: 2.2, r: [0.6, 0.9], k: 1.5 }, bordillo: { set: 'concrete', tint: [0.36, 0.35, 0.33], m: 1.2, r: [0.7, 0.95], k: 1.4 }, cemento: { set: 'concrete', tint: [0.25, 0.245, 0.235], m: 3.2, r: [0.35, 0.8], k: 1.6 },
+  teja: { set: 'plaster', tint: [0.46, 0.185, 0.095], m: 0.7, r: [0.75, 1], n: 1.8, k: 2.2, side: THREE.DoubleSide }, corteza: { set: 'grain', tint: [0.17, 0.12, 0.085], m: 0.5, r: [0.85, 1], n: 2.4, k: 2 }, persiana: { set: 'paint', tint: [0.42, 0.4, 0.36], m: 0.8, r: [0.5, 0.8], k: 1.4 }, contra: { set: 'paint', tint: [0.07, 0.15, 0.12], m: 0.8, r: [0.45, 0.75], k: 1.8 },
+  puerta_verde: { set: 'paint', tint: [0.032, 0.12, 0.078], m: 0.8, r: [0.3, 0.6], k: 1.6 }, puerta_azul: { set: 'paint', tint: [0.04, 0.12, 0.25], m: 0.8, r: [0.3, 0.6], k: 1.6 }, puerta_roja: { set: 'paint', tint: [0.36, 0.04, 0.025], m: 0.8, r: [0.3, 0.6], k: 1.6 }, letrero: { set: 'paint', tint: [0.03, 0.034, 0.034], m: 0.8, r: [0.35, 0.6], k: 1.2 },
   copper: { set: 'brushed', tint: [0.78, 0.36, 0.18], m: 0.4, r: [0.14, 0.34], metal: 1 },
 };
 const EMISSIVE: Record<string, [number, number, number, number]> = {
+  emis_int: [1, 0.86, 0.66, 5], emis_farola: [1, 0.68, 0.36, 9],
   emis_hibay: [1, 0.8, 0.56, 6], emis_warm: [1, 0.74, 0.46, 8], emis_soft: [1, 0.86, 0.7, 3.4], emis_panel: [1, 0.9, 0.76, 4], emis_tally: [1, 0.09, 0.03, 5], emis_led: [0.35, 1, 0.55, 2],
   emis_head: [1, 0.93, 0.8, 5], emis_tail: [1, 0.05, 0.02, 1.6], emis_amber: [1, 0.36, 0.04, 0.7],
   bell_a: [1, 0.3, 0.025, 1.5], bell_b: [0.02, 0.85, 0.3, 1.15], bell_c: [0.3, 0.07, 1, 1.9], emis_fog: [0.5, 0.88, 1, 1.05], emis_moon: [0.84, 0.88, 1, 4.6], emis_star: [0.8, 0.86, 1, 2.2], glass_night: [0.3, 0.42, 0.85, 0.35],
@@ -134,9 +143,9 @@ const boxReflect = Fn(() => {
 /** Specular-only environment for baked surfaces: their diffuse light already lives in the bake. */
 class BakedEnvironment extends THREE.LightingNode {
   static get type() { return 'BakedEnvironment'; }
-  constructor(private env: THREE.Texture, private occ: N, private outdoor: boolean) { super(); }
+  constructor(private env: THREE.Texture, private occ: N, private outdoor: boolean, private horas?: Horas) { super(); }
   setup(builder: N) {
-    builder.context.radiance.addAssign((pmremTexture as N)(this.env, this.outdoor ? reflectVector : boxReflect(), roughness).mul(this.occ));
+    const H = this.horas, d: N = this.outdoor ? reflectVector : boxReflect(), day: N = (pmremTexture as N)(this.env, d, roughness); builder.context.radiance.addAssign((H ? mix(day.mul(dot(H.sky, vec3(0.34))), (pmremTexture as N)(H.noche, d, roughness), H.dark) : day).mul(this.occ));
     return undefined as N;
   }
 }
@@ -161,6 +170,7 @@ export class MaterialLibrary {
   }
 
   private baked(g: string): N {
+    const H = this.a.horas; if (H) { const q: N = g === 'lm' ? vec2((texture(H.cielo, uv(1)) as N).r, (texture(H.faroles, uv(1)) as N).r) : (attribute('color', 'vec4') as N).rg; const l: N = q.mul(q).mul(1.8); return H.sky.mul(l.x).add(H.lamp.mul(l.y)); }
     const e: N = g === 'lm' ? (texture(this.a.lightmap, uv(1)) as N).rgb : (attribute('color', 'vec3') as N).rgb;
     return e.mul(e).mul(g === 'lm' ? this.a.lightScale : this.a.vertexScale);
   }
@@ -171,6 +181,7 @@ export class MaterialLibrary {
       const [r, gr, b, i] = EMISSIVE[n]; const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); let c: N = vec3(r, gr, b).mul(i);
       if (n === 'glass_win') { const v: N = (mx_noise_float as N)(positionWorld.mul(vec3(0.35, 0.8, 0.35))).mul(0.5).add(0.5); c = c.mul(mix(0.62, 1.12, v)).mul(mix(0.72, 1, smoothstep(5.4, 7.7, positionWorld.y))); }
       if (n.startsWith('bell_')) c = c.mul(mix(0.5, 1.5, smoothstep(0.95, 0.25, abs((normalView as N).z)))).mul(mix(0.7, 1.2, smoothstep(-0.3, 0.6, (normalWorld as N).y))).mul(sin(time.mul(1.4).add((positionWorld as N).x.mul(5))).mul(0.1).add(0.95));
+      const H = this.a.horas; if (H && /^emis_(farola|warm)$/.test(n)) c = c.mul(H.dark.mul(0.96).add(0.04)); if (H && n === 'emis_int') c = c.mul(1);
       if (n === 'emis_tally') c = c.mul(step(0.35, fract(time.mul(0.8))).mul(0.85).add(0.15));
       m.colorNode = c; return m;
     }
@@ -179,6 +190,7 @@ export class MaterialLibrary {
     if (n === 'leaf') {
       const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.55 }); const q: N = uv(); const rib: N = smoothstep(0.0, 0.07, abs(q.x.sub(0.5))); m.colorNode = mix(vec3(0.12, 0.2, 0.045), vec3(0.03, 0.095, 0.022), rib).mul(mix(0.7, 1.25, q.y)); m.emissiveNode = vec3(0.012, 0.03, 0.005).mul(q.y); return m;
     }
+    const V = this.a.horas ? this.villa(n, g) : null; if (V) return V;
     if (n === 'car_paint') { const m: N = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.42, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.09 }); m.colorNode = (carPaint as N).mul((mx_noise_float as N)(uv().mul(3)).mul(0.03).add(1)); return m; }
     if (n === 'car_glass') return new THREE.MeshStandardNodeMaterial({ color: 0x050607, roughness: 0.06, metalness: 0.1 });
     if (n === 'car_well') return new THREE.MeshBasicNodeMaterial({ color: 0x040404 });
@@ -209,10 +221,34 @@ export class MaterialLibrary {
     return m;
   }
 
+  /** Lo que solo hay en Villagrís: calzada, baldosas, ventanas con gente detrás, hojas y rótulos. */
+  private villa(n: string, g: string): THREE.Material | null {
+    const H = this.a.horas!, w: N = positionWorld.xz, noise = mx_noise_float as N; const hash = (p: N): N => fract(sin(p.mul(12.9898)).mul(43758.5453));
+    if (n === 'lejos' || n === 'monte') { const m: N = new THREE.MeshBasicNodeMaterial(); const sh: N = max(dot(normalWorld as N, vec3(0.5, 0.35, 0.75)), 0).mul(0.6).add(0.45); m.colorNode = (n === 'monte' ? vec3(0.13, 0.17, 0.12) : vec3(0.27, 0.27, 0.28)).mul(H.sky.mul(1.15).add(vec3(0.018, 0.017, 0.02).mul(H.dark))).mul(sh); return m; }
+    if (n === 'agua') { const m: N = new BakedMaterial(); m.color.set(0x15262a); m.roughness = 0.08; const a: N = time.mul(0.6); m.normalNode = (normalMap as N)(vec3(noise(vec3(w.x.mul(3), a, w.y.mul(3))).mul(0.12).add(0.5), noise(vec3(w.x.mul(3).add(9), a, w.y.mul(3))).mul(0.12).add(0.5), 1)); this.bake(m, g); return m; }
+    if (n === 'fronda' || n === 'follaje') {
+      const m: N = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.75 }); const q: N = uv(), k: N = noise(positionWorld.mul(0.9)).mul(0.25).add(1); if (n === 'fronda') { const t: N = texture(H.rotulos, q); m.colorNode = t.rgb.mul(1.7).mul(k); m.opacityNode = t.a; m.alphaTest = 0.42; } else m.colorNode = mix(vec3(0.055, 0.13, 0.028), vec3(0.1, 0.2, 0.05), smoothstep(0.02, 0.12, abs(q.x.sub(0.5)))).mul(q.y.mul(0.5).add(0.75)).mul(k);
+      const p: N = positionLocal; const s: N = time.mul(1.3).add(p.x.mul(0.5)).add(p.z.mul(0.4)); m.positionNode = p.add(vec3(sin(s), sin(s.mul(1.7)).mul(0.5), sin(s.mul(1.3).add(2))).mul(0.022).mul(smoothstep(0.6, 3, p.y))); m.envMapIntensity = 0.62; return m;
+    }
+    if (n === 'decal3') { const m: N = new BakedMaterial(), t: N = texture(H.rotulos, uv()); m.colorNode = t.rgb; m.opacityNode = t.a; m.transparent = true; m.roughness = 0.6; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; this.bake(m, g); m.emissiveNode = t.rgb.mul(H.dark).mul(0.5); return m; }
+    if (n === 'ventana' || n === 'escaparate') {
+      const m: N = new BakedMaterial(), q: N = uv(), i: N = q.x.floor(), h: N = hash(i.add(0.5)), h2: N = hash(i.add(7.3)), x: N = fract(q.x); m.color.set(0x0b0e10); m.roughness = 0.07; m.metalness = 0; m.specEnv = new BakedEnvironment(this.a.env, float(1.1), true, H);
+      if (n === 'escaparate') { const sh: N = step(0.5, fract(q.y.mul(3.2))).mul(0.25).add(0.75); m.emissiveNode = mix(vec3(0.2, 0.12, 0.065), vec3(0.34, 0.24, 0.15), q.y).mul(sh).mul(H.dark.mul(1.5).add(0.45)); return m; }
+      const on: N = step(h, H.awake).mul(H.dark), cur: N = smoothstep(0.3, 0.24, abs(x.sub(0.5))).mul(0.55).add(0.45), warm: N = mix(vec3(1, 0.62, 0.28), vec3(0.72, 0.84, 1), step(0.86, h2)); m.emissiveNode = warm.mul(on).mul(cur).mul(q.y.mul(0.5).add(0.4)).mul(h2.mul(0.9).add(0.5)).add(vec3(0.02, 0.022, 0.024).mul(cur).mul(H.sky)); return m;
+    }
+    const road = n === 'calzada', slab = n === 'baldosa' || n === 'baldosa_bar', cobble = n === 'adoquin'; if (!road && !slab && !cobble) return null;
+    const m: N = new BakedMaterial(), T = this.a.sets[road ? 'asphalt' : 'concrete'] as Required<TextureSet>; const a: N = w.div(road ? 2.4 : 2.1), b: N = vec2(w.y, w.x.negate()).div(6.7).add(0.21), det: N = (texture(T.d, a) as N).r.mul(0.6).add((texture(T.d, b) as N).r.mul(0.4)), nr: N = texture(T.nr, a); const mid: N = noise(vec3(w.x.mul(0.3), 3, w.y.mul(0.3))).mul(0.5).add(0.5), big: N = noise(vec3(w.x.mul(0.07), 0, w.y.mul(0.09))).mul(0.5).add(0.5);
+    if (road) { // parches de asfalto más nuevo, rodadas y alguna mancha húmeda
+      const patch: N = step(0.62, noise(vec3(w.x.mul(0.13).floor(), 5, w.y.mul(0.09).floor()).mul(1.7)).mul(0.5).add(0.5)), wet: N = smoothstep(0.7, 0.82, big.mul(0.8).add(mid.mul(0.25))); m.colorNode = vec3(0.088, 0.087, 0.087).mul(det.mul(2).sub(1).mul(1.5).add(1).max(0.2)).mul(mid.mul(0.35).add(0.82)).mul(patch.mul(-0.22).add(1)).mul(wet.mul(-0.4).add(1)); m.roughnessNode = mix(mix(0.72, 0.98, nr.b), float(0.2), wet.mul(0.8)); m.normalNode = (normalMap as N)(vec3(nr.xy, 1), vec2(mix(float(1), float(0.2), wet))); this.bake(m, g); return m; }
+    const s = cobble ? vec2(0.24, 0.15) : n === 'baldosa_bar' ? vec2(0.3, 0.3) : vec2(0.4, 0.4); const row: N = w.y.div(s.y).floor(), u: N = vec2(w.x.div(s.x).add(cobble ? row.mul(0.5) : 0), w.y.div(s.y)), id: N = u.floor(), f: N = fract(u).sub(0.5).abs(), j: N = cobble ? smoothstep(0.5, 0.4, max(f.x, f.y)) : smoothstep(0.5, 0.482, max(f.x, f.y)), tone: N = hash(id.x.add(id.y.mul(57.3))); const far: N = smoothstep(26, 9, (positionView as N).z.negate());
+    const g3: N = (fract(u.mul(3)) as N).sub(0.5).abs(); const base: N = cobble ? vec3(0.2, 0.18, 0.16) : n === 'baldosa_bar' ? mix(vec3(0.42, 0.33, 0.24), vec3(0.16, 0.06, 0.04), step(0.5, fract(id.x.add(id.y).mul(0.5)))) : vec3(0.35, 0.325, 0.29); const dado: N = slab && n === 'baldosa' ? step(0.42, max(g3.x, g3.y)).mul(-0.13).mul(far).add(1) : float(1);
+    m.colorNode = base.mul(det.mul(2).sub(1).mul(1.3).add(1).max(0.3)).mul(tone.sub(0.5).mul(cobble ? 0.5 : 0.16).add(1)).mul(mid.mul(0.3).add(0.85)).mul(mix(float(1), j.mul(0.55).add(0.45), far.mul(0.75).add(0.25))).mul(dado); m.roughnessNode = mix(n === 'baldosa_bar' ? 0.22 : 0.62, n === 'baldosa_bar' ? 0.5 : 0.95, nr.b); m.normalNode = (normalMap as N)(vec3(nr.xy, 1), vec2(0.7)); this.bake(m, g); return m;
+  }
+
   private bake(m: N, g: string) {
     const L: N = this.baked(g).toVar(); const c: N = contact().toVar(); m.lightMapNode = L.mul(c).mul(Math.PI);
     // reflections fade where little light arrives, a cheap stand-in for specular occlusion
-    const lum: N = dot(L, vec3(0.3, 0.59, 0.11)); m.specEnv = new BakedEnvironment(this.a.env, clamp(lum.mul(5).add(0.12), 0, 1).mul(c.mul(0.6).add(0.4)), !!(this.a.outdoor || this.a.flat));
+    const lum: N = dot(L, vec3(0.3, 0.59, 0.11)); m.specEnv = new BakedEnvironment(this.a.env, clamp(lum.mul(5).add(0.12), 0, 1).mul(c.mul(0.6).add(0.4)), !!(this.a.outdoor || this.a.flat), this.a.horas);
   }
 
   /** Port apron: worn asphalt in broad bays, damp patches that catch the sky, tyre rubber along the lanes. */
