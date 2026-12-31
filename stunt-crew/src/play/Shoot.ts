@@ -28,7 +28,7 @@ const OFFICE: Record<Who, [number, number, number]> = { mara: [-5.3, 0.4, -0.4],
 /** Runs a career: offers, travel, preparation, takes, playback, pay. The whole flow is this one machine. */
 export class Shoot {
   h!: Stage; fx = new Fx(); cast!: Record<Who, Actor>; rushes: Rushes; job: Production | null = null; phase: Phase = 'office'; place: PlaceId = 'warehouse'; ready = false;
-  private t = 0; private take = 0; private snap: { kind: string; p: THREE.Vector3; q: THREE.Quaternion }[] = []; private queue: { who: Who; text: string; g?: Gesture; at?: P3 | null }[] = []; private lineT = 0; private lineId = 0; private bannerId = 0; private toastId = 0; private offerIn = 5; private declined: ProductionId[] = []; private play = 0; private mark!: Marker; private slate!: THREE.Object3D; private clap!: THREE.Object3D; private idle = 24; private idleN = 0; private still = 0; private falseStarts = 0; private pointer = new THREE.Vector3(); private pointed = false; private busy = false; private runner = -1; private slow = 1; private viewYaw = 0; private viewPitch = 0; private cutAt = 0;
+  private t = 0; private take = 0; private snap: { kind: string; p: THREE.Vector3; q: THREE.Quaternion }[] = []; private queue: { who: Who; text: string; g?: Gesture; at?: P3 | null }[] = []; private lineT = 0; private lineId = 0; private bannerId = 0; private toastId = 0; private offerIn = 5; private declined: ProductionId[] = []; private play = 0; private mark!: Marker; private slate!: THREE.Object3D; private clap!: THREE.Object3D; private idle = 24; private idleN = 0; private still = 0; private falseStarts = 0; private pointer = new THREE.Vector3(); private pointed = false; private busy = false; private runner = -1; private slow = 1; private viewYaw = 0; private viewPitch = 0; private cutAt = 0; /** fixed by tests and by co-op, otherwise a surprise */ seed: number | null = null;
   constructor(public g: Game) { this.rushes = new Rushes(g.props); }
 
   async open() {
@@ -58,9 +58,9 @@ export class Shoot {
   }
   decline() { const o = ui.get().offer; if (!o) return; this.declined.push(o.id); if (this.declined.length >= 3) this.declined = []; ui.set({ offer: null }); this.g.audio.ui('back'); this.offerIn = 7; if (Math.random() < 0.5) this.say('mara', 'Picky. I like it. I do not like it.', 'shrug'); }
   private async set_up(id: ProductionId, difficulty: Difficulty) {
-    const g = this.g; g.props.layout = () => {}; g.props.clear(); const j = this.job = produce(id, this.h, difficulty); this.take = 0; this.falseStarts = 0; this.runner = -1; j.build(); const s = j.start, c = j.camera, e = j.entry ?? { x: c.x - Math.sin(c.yaw) * 2.6, z: c.z - Math.cos(c.yaw) * 2.6, yaw: c.yaw }; g.player.teleport(e.x, 0.02, e.z, e.yaw); g.cam.snap(e.yaw + Math.PI); g.anim.reset(); for (const k of Object.keys(this.cast) as Who[]) { const q = j.crew[k]; this.cast[k].put(q.x, 0, q.z, q.yaw); } this.mark.at(s.x, 0, s.z); this.mark.group.rotation.y = s.yaw; this.mark.group.visible = true; this.mark.tint('paper', 0.7);
-    if (owns('store')) { const open = this.h.slots.filter((q) => q.kind !== 'can' && !q.by); open.slice(0, Math.ceil(open.length / 2)).forEach((q) => this.h.fillFor(q)); }
-    g.settle(); this.busy = false; this.set('prep'); for (const [w, t] of j.intro) this.say(w, t, w === 'mara' ? 'point' : '', w === 'mara' ? [s.x, 1, s.z] : null); if (owns('runner')) this.sendTheo();
+    const g = this.g; g.props.layout = () => {}; g.props.clear(); const j = this.job = produce(id, this.h, difficulty, this.seed ?? (Math.random() * 1e6) | 0); this.take = 0; this.falseStarts = 0; this.runner = -1; j.build(); const s = j.start, c = j.camera, e = j.entry ?? { x: c.x - Math.sin(c.yaw) * 2.6, z: c.z - Math.cos(c.yaw) * 2.6, yaw: c.yaw }; g.player.teleport(e.x, 0.02, e.z, e.yaw); g.cam.snap(e.yaw + Math.PI); g.anim.reset(); for (const k of Object.keys(this.cast) as Who[]) { const q = j.crew[k]; this.cast[k].put(q.x, 0, q.z, q.yaw); } this.mark.at(s.x, 0, s.z); this.mark.group.rotation.y = s.yaw; this.mark.group.visible = !j.work; this.mark.tint('paper', 0.7);
+    if (owns('store') && !j.work) { const open = this.h.slots.filter((q) => q.kind !== 'can' && !q.by); open.slice(0, Math.ceil(open.length / 2)).forEach((q) => this.h.fillFor(q)); }
+    g.settle(); this.busy = false; this.set('prep'); for (const [w, t] of j.intro) this.say(w, t, w === 'mara' ? 'point' : '', w === 'mara' ? [s.x, 1, s.z] : null); if (owns('runner') && !j.work) this.sendTheo();
   }
   private sendTheo() { const T = this.h.tasks.findIndex((t) => t.id !== 'camera' && !t.done()); if (T < 0) return; const t = this.h.tasks[T], at = t.spot(); if (!at) return; this.runner = T; this.say('theo', `I will do this one. ${t.text}, right?`, 'wave'); this.cast.theo.go(at[0] + 0.7, at[2] + 0.7, true, () => { this.cast.theo.watch({ x: at[0], z: at[2] }); this.cast.theo.gesture('work', 5); this.h.after(5, () => { if (this.phase === 'prep' && !t.done()) { t.finish(); this.say('theo', 'Done! I think. Done!', 'cheer'); } this.cast.theo.watch(null); const q = this.job!.crew.theo; this.cast.theo.go(q.x, q.z); }); }); }
 
@@ -73,13 +73,13 @@ export class Shoot {
   private rollSoon() { this.set('slate'); const j = this.job!, th = this.cast.theo; const s = j.start; th.watch({ x: s.x, z: s.z }); th.gesture('hail', 2.6); this.say('theo', `${j.c.title.toLowerCase().replace(/^./, (c) => c.toUpperCase())}, take ${this.take}.`, 'hail', null, true); }
   private action() { const j = this.job!; this.set('take'); this.cast.theo.watch(null); this.banner('ACTION', true); this.g.audio.clap(); this.rushes.begin([...this.h.movers]); j.go(); }
   private wrapTake() {
-    const j = this.job!, g = this.g; this.set('cut'); this.cutAt = 1.5; this.banner('CUT'); g.audio.loop('engine', 0); g.audio.loop('chase', 0); g.audio.loop('skid', 0); g.audio.sting(j.ok ? 'good' : 'bad'); const L = j.ok ? (this.take > 3 ? LATE[this.take % 2] : YES[(this.take + career.get().history.length) % 3]) : pick(CUT, this.take - 1); this.say(L[0], L[1], L[2], null, true); if (!j.ok && this.take % 3 === 0) this.say('theo', 'I thought it was good!', 'shrug'); if (j.ok) { this.cast.theo.gesture('cheer', 3); this.cast.dov.gesture('clap', 3); }
+    const j = this.job!, g = this.g; this.set('cut'); this.cutAt = 1.5; this.banner(j.work ? 'DONE' : 'CUT'); g.audio.loop('engine', 0); g.audio.loop('chase', 0); g.audio.loop('skid', 0); g.audio.sting(j.ok ? 'good' : 'bad'); const L: V = j.closing ? [j.closing[0], j.closing[1], j.ok ? 'clap' : 'facepalm'] : j.ok ? (this.take > 3 ? LATE[this.take % 2] : YES[(this.take + career.get().history.length) % 3]) : pick(CUT, this.take - 1); this.say(L[0], L[1], L[2], null, true); if (!j.ok && this.take % 3 === 0) this.say('theo', 'I thought it was good!', 'shrug'); if (j.ok) { this.cast.theo.gesture('cheer', 3); this.cast.dov.gesture('clap', 3); }
   }
   /** Keep the take, whatever it was. */
   print() {
     if (this.phase !== 'cut' || this.busy) return; this.busy = true; this.rushes.stop(); ui.set({ verdict: null }); const g = this.g; this.queue = []; this.lineT = 0; g.blackout(async () => { this.g.player.dock = null; if (this.rushes.length < 1.5 || !this.job!.frame) { this.busy = false; this.pay(); return; } this.set('rushes'); this.job!.hideRig(true); this.play = this.job!.clip()[0]; this.rushes.open(); this.slow = 1; const f = this.job!.frame; this.viewYaw = f.yaw; this.viewPitch = f.pitch; ui.set({ line: null }); this.mark.group.visible = false; this.busy = false; });
   }
-  retake() { if (this.phase === 'cut' && ui.get().verdict) { this.rushes.stop(); this.again(); } }
+  retake() { if (this.phase === 'cut' && ui.get().verdict && !this.job!.work) { this.rushes.stop(); this.again(); } }
   private skip() { if (this.phase !== 'rushes' || this.busy) return; this.busy = true; this.g.blackout(async () => { this.rushes.close(); this.job!.hideRig(false); this.busy = false; this.pay(); }); }
   private pay() { const j = this.job!, r = bank(j.c.id, j.difficulty, j.outcome(this.take)); this.set('slip'); ui.set({ slip: { ...r.slip, title: j.c.title, record: r.record, levelUp: r.levelUp, takes: this.take } }); this.g.audio.sting(r.slip.total > 0 ? 'good' : 'bad'); this.g.grab(false); }
   /** Leave the pay slip and go home. */
@@ -96,14 +96,14 @@ export class Shoot {
     if (!this.ready) return c; const g = this.g, p = g.player, j = this.job; if (this.phase === 'rushes') { if (c.interact || c.jump) this.skip(); return c; } if (this.phase === 'travel' || this.phase === 'slip' || ui.get().phone) return still(c);
     if (this.phase === 'slate' || (this.phase === 'cut' && this.t > 0.6)) { const s = j!.start; if (this.phase === 'slate' && Math.hypot(c.x, c.z) > 0.3 && this.t > 0.8 && this.falseStarts < 2 && !j!.chase) { this.falseStarts++; this.say('mara', this.falseStarts === 1 ? 'I have not said it yet. I say it, then you go.' : 'The word is ACTION. You will know it. It is loud.', 'facepalm', null, true); this.t = -1.2; } c = still(c); if (this.phase === 'slate' && !j!.chase) p.dock = s; }
     if (this.phase === 'take') { p.dock = this.h.at ? p.dock : null; this.last = c; c = j!.drive(c); }
-    return this.h.before(c, this.phase === 'prep' || this.phase === 'take' || this.phase === 'places');
+    return this.h.before(c, this.phase === 'prep' || (this.phase === 'take' && !j!.work) || this.phase === 'places');
   }
   after() {
     if (!this.ready || this.phase === 'rushes') return; const dt = 1 / 60, p = this.g.player.s, j = this.job; this.t += dt; for (const a of Object.values(this.cast)) a.tick(dt, p); this.h.update(dt); j?.after(dt);
     if (this.phase === 'office') this.idling(dt); else if (this.phase === 'prep') this.preparing(); else if (this.phase === 'places') this.placing(dt);
     else if (this.phase === 'slate') { if (this.t > 2.5 && this.t - dt <= 2.5) this.say('mara', 'And...', '', null, true); if (this.t > 3.3) this.action(); }
     else if (this.phase === 'take') { j!.t += dt; j!.run(dt, { ...idle, ...this.last }); if (this.phase === 'take' && j!.over) this.wrapTake(); }
-    else if (this.phase === 'cut') { if (this.t > this.cutAt && this.t - dt <= this.cutAt) { if (this.rushes.recording) this.rushes.stop(); const o = j!.outcome(this.take); ui.set({ verdict: { ok: j!.ok, title: j!.ok ? 'Good take' : 'No good', note: j!.why, score: Math.round((j!.ok ? 40 : 0) + (j!.c.goals.filter((q) => j!.goals[q.id]).length / j!.c.goals.length) * 60 * clamp(o.performance * 0.5 + 0.5)) } }); } }
+    else if (this.phase === 'cut') { if (this.t > this.cutAt && this.t - dt <= this.cutAt) { if (this.rushes.recording) this.rushes.stop(); const o = j!.outcome(this.take); ui.set({ verdict: { ok: j!.ok, title: j!.work ? (j!.ok ? 'Job done' : 'Job over') : j!.ok ? 'Good take' : 'No good', final: j!.work, note: j!.why, score: Math.round((j!.ok ? 40 : 0) + (j!.c.goals.filter((q) => j!.goals[q.id]).length / j!.c.goals.length) * 60 * clamp(o.performance * 0.5 + 0.5)) } }); } }
     if (this.rushes.recording) this.rushes.sample([p, ...Object.values(this.cast).map((a) => a.s)]);
   }
   last: Partial<Command> = {};
@@ -112,7 +112,9 @@ export class Shoot {
     if ((this.idle -= dt) <= 0) { this.idle = 34; const L = IDLE_LINES[this.idleN++ % IDLE_LINES.length]; this.say(L[0], L[1], L[2], [8, 5, -8]); }
     const s = this.g.player.s; for (const a of Object.values(this.cast)) a.watch(Math.hypot(a.s.x - s.x, a.s.z - s.z) < 3.2 ? s : null);
   }
-  private preparing() { const T = this.h.tasks; if (T.every((t) => t.done() || t.optional) && !this.h.at) { this.set('places'); this.toTake(true); this.g.settle(); this.t = this.still = 0; this.say('mara', this.job!.chase ? 'Get in the car. Places, everyone.' : 'Good. Places, everyone. Yours is the T on the floor.', 'point', [this.job!.start.x, 0.5, this.job!.start.z]); this.mark.group.visible = true; } }
+  /** The job is tested the moment it is finished: no reset, no second go. */
+  private test() { const g = this.g; this.h.leave(); this.h.hands.leave(true); g.player.drop(0); this.take = 1; this.h.clearTimers(); this.queue = []; this.lineT = 0; const j = this.job!, was = j.goals; j.begin(1); j.goals = was; ui.set({ take: 1, verdict: null, clock: '' }); this.set('take'); j.go(); }
+  private preparing() { const T = this.h.tasks; if (this.job!.work) { if ((this.job as unknown as { sent: boolean }).sent) this.test(); return; } if (T.every((t) => t.done() || t.optional) && !this.h.at) { this.set('places'); this.toTake(true); this.g.settle(); this.t = this.still = 0; this.say('mara', this.job!.chase ? 'Get in the car. Places, everyone.' : 'Good. Places, everyone. Yours is the T on the floor.', 'point', [this.job!.start.x, 0.5, this.job!.start.z]); this.mark.group.visible = true; } }
   private placing(dt: number) { const p = this.g.player.s, s = this.job!.start; const d = Math.hypot(p.x - s.x, p.z - s.z); this.mark.tint(d < 0.55 ? 'good' : 'accent', 0.7 + Math.sin(this.t * 5) * 0.25); if (this.job!.chase ? p.mode === 'seat' : d < 0.5 && p.speed < 0.4 && !p.carrying) this.still += dt; else this.still = 0; if (this.still > 0.35) { this.mark.tint('paper', 0.35); this.rollSoon(); } }
 
   // ------------------------------------------------------------------ display
@@ -120,7 +122,7 @@ export class Shoot {
   frame(dt: number, k: number, crew: { anim: Animator; root: THREE.Object3D }) {
     if (!this.ready) return false; if (!ui.get().card) this.talk(dt); const amb = (x: number, z: number) => clamp(this.g.studioNow.ambient(x, z), 0.55, 1.5); let done = false;
     if (this.phase === 'rushes') { this.play += dt * this.slow; const [, end] = this.job!.clip(); const S = this.rushes.seek(this.play); if (S) { this.shown = S; crew.anim.update(S[0], dt); crew.root.position.set(S[0].x, S[0].y, S[0].z); crew.root.rotation.y = S[0].yaw; crew.root.visible = S[0].mode !== 'seat'; Object.values(this.cast).forEach((a, i) => a.draw(dt, amb(a.s.x, a.s.z), S[i + 1])); done = true; } if (this.play > Math.min(end, this.rushes.length) && !this.busy) this.skip(); }
-    else { for (const a of Object.values(this.cast)) a.draw(dt, amb(a.s.x, a.s.z)); this.job?.render(k, dt); }
+    else { for (const a of Object.values(this.cast)) a.draw(dt, amb(a.s.x, a.s.z)); this.job?.render(k, dt); this.h.hands.frame(k); }
     if (this.slate.visible) this.clap.rotation.z = this.phase === 'slate' && this.t < 1.7 ? 0.45 : 0; this.fx.update(dt); this.hud(); return done;
   }
   private shown: PlayerState[] | null = null;
@@ -141,5 +143,5 @@ export class Shoot {
     if (Object.keys(patch).length) ui.set(patch);
   }
 }
-const idle: Command = { x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false };
+const idle: Command = { x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false, quarter: false, tip: false, wheel: 0, view: false };
 const still = (c: Command): Command => ({ ...idle, lookYaw: c.lookYaw, lookPitch: c.lookPitch });

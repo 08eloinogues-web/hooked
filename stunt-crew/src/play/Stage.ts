@@ -10,9 +10,10 @@ import type { PlayerCamera } from '../player/PlayerCamera';
 import type { Studio } from '../world/Studio';
 import type { Actor, Gesture, Who } from './Cast';
 import { Cable, Fx, Marker } from './Fx';
+import { Hands } from './hands/Hands';
 import type { Rushes } from './Rushes';
 
-export type Key = 'aim' | 'interact' | 'action' | 'hold' | 'turn' | 'updown' | 'pull' | 'rotate' | 'leave';
+export type Key = 'aim' | 'interact' | 'action' | 'hold' | 'turn' | 'updown' | 'pull' | 'rotate' | 'leave' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view';
 export interface Hint { key: Key; text: string }
 export interface Meter { label: string; v: number; lo?: number; hi?: number }
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -33,7 +34,8 @@ export interface Station {
 /** What a production is handed to work with. It owns everything it creates here; `strike` takes the lot away. */
 export class Stage {
   stations: Station[] = []; at: Station | null = null; near: Station | null = null; tasks: Task[] = []; solids: RAPIER.RigidBody[] = []; movers: THREE.Object3D[] = []; markers: Marker[] = []; cables: { c: Cable; a: () => THREE.Vector3; b: () => THREE.Vector3 }[] = []; vessels: Carry[] = []; slots: Slot[] = []; private tick: ((dt: number) => void)[] = []; meterNow: Meter | null = null; hintsNow: Hint[] = []; spilled = 0; private timers: { t: number; f: () => void }[] = [];
-  constructor(public ph: Physics, public props: Props, public player: PlayerController, public studio: Studio, public audio: Audio, public cam: PlayerCamera, public fx: Fx, public cast: Record<Who, Actor>, public rushes: Rushes, public say: (who: Who, text: string, o?: { g?: Gesture; at?: P3 | null; now?: boolean }) => void, public capture: (on: boolean) => void) {}
+  constructor(public ph: Physics, public props: Props, public player: PlayerController, public studio: Studio, public audio: Audio, public cam: PlayerCamera, public fx: Fx, public cast: Record<Who, Actor>, public rushes: Rushes, public say: (who: Who, text: string, o?: { g?: Gesture; at?: P3 | null; now?: boolean }) => void, public capture: (on: boolean) => void) { this.hands = new Hands(this); }
+  hands: Hands;
   get p() { return this.player.s; }
   has(i: ItemId) { return owns(i); }
   dist(x: number, z: number) { return Math.hypot(this.p.x - x, this.p.z - z); }
@@ -50,7 +52,7 @@ export class Stage {
   clearTimers() { this.timers.length = 0; }
   /** Take everything back out. */
   strike() {
-    this.leave(); this.player.onUse = () => false; for (const b of this.solids) this.ph.world.removeRigidBody(b); for (const m of this.movers) this.fx.group.remove(m); for (const m of this.markers) this.fx.remove(m); for (const c of this.cables) { this.fx.group.remove(c.c.mesh); c.c.mesh.geometry.dispose(); }
+    this.leave(); this.hands.strike(); this.player.onUse = () => false; for (const b of this.solids) this.ph.world.removeRigidBody(b); for (const m of this.movers) this.fx.group.remove(m); for (const m of this.markers) this.fx.remove(m); for (const c of this.cables) { this.fx.group.remove(c.c.mesh); c.c.mesh.geometry.dispose(); }
     this.solids = []; this.movers = []; this.markers = []; this.cables = []; this.vessels = []; this.slots = []; this.stations = []; this.tasks = []; this.tick = []; this.timers = []; this.spilled = 0; this.meterNow = null;
   }
 
@@ -59,18 +61,19 @@ export class Stage {
   /** Before the player's own step: hands-on work gets the first say on every button. */
   before(c: Command, work: boolean) {
     const p = this.player, s = p.s; this.near = null; let hints: Hint[] = []; this.meterNow = null; for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; if ((t.t -= DT) <= 0) { this.timers.splice(i, 1); t.f(); } }
-    if (!work) { this.leave(); this.hintsNow = []; return c; }
+    if (!work) { this.leave(); this.hands.leave(true); this.hintsNow = []; return c; }
     if (this.at) {
       const st = this.at; if (c.interact || !st.enabled()) { this.leave(); return { ...c, interact: false }; }
       if (p.docked) { if (st.step(c, this)) { this.leave(); } else { hints = st.hints(); this.meterNow = st.meter?.() ?? null; } } this.hintsNow = hints; return { ...c, x: 0, z: 0, interact: false, action: false, jump: false };
     }
+    const fp = this.hands.before(c); c = fp.c; if (this.hands.on) { this.hintsNow = fp.hints; return c; }
     const held = p.held; let best = 1e9;
     if (!held && s.mode === 'ground') for (const st of this.stations) { if (!st.enabled()) continue; const d = Math.hypot(st.x - s.x, st.z - s.z); if (d < (st.reach ?? 1.0) && d < best) { best = d; this.near = st; } }
     // a loose prop right in front wins over a machine to one side
     if (this.near && !(p.target && (best > 0.7 || this.near.yields?.()))) { hints.push({ key: 'interact', text: this.near.label }); if (c.interact) { this.at = this.near; p.dock = { x: this.near.x, z: this.near.z, yaw: this.near.yaw }; p.docked = false; this.near.begin?.(); this.capture(true); this.audio.cloth(1); c = { ...c, interact: false }; this.near = null; } } else this.near = null;
     for (const v of this.vessels) { const h = v.step(c, this); if (h) { hints = h; c = { ...c, action: false }; if (v.meter) this.meterNow = v.meter; } }
     if (p.held) { const r = this.offerSlot(p.held); if (r) { hints = r.hints; if (c.interact) { c = { ...c, interact: false }; this.fill(r.slot); } } else if (this.slots.some((q) => q.kind === p.held!.kind && !q.by)) hints.push({ key: 'rotate', text: 'Rotate' }); }
-    this.hintsNow = hints; return c;
+    if (!held || !hints.length) hints.push(...fp.hints); this.hintsNow = hints; return c;
   }
   update(dt: number) { for (const f of [...this.tick]) f(dt); this.pulse += dt; for (const s of this.slots) { if (s.by && (s.by === this.player.held || !s.by.alive)) s.by = null; this.drawSlot(s); } for (const v of this.vessels) v.draw(this); for (const { c, a, b } of this.cables) c.update(a(), b(), dt); }
   private pulse = 0;

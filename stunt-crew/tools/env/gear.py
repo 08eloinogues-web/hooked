@@ -4,8 +4,10 @@ import sys, os, math, random; sys.path.insert(0, os.path.dirname(__file__))
 import numpy as np, glb, car
 from kit import Kit, rotx, roty, rotz, smooth, norm
 from warehouse import tripod, camera_rig, fresnel, tyre, sandbag
-G = dict(num=(0,0,512,512), tern=(512,0,512,160), halv=(512,160,512,160), nord=(512,320,512,160), volt=(512,480,160,160), seven=(0,512,300,300), slate=(300,640,512,384), rec=(812,640,212,212), pier=(0,812,300,120))
-GR = {n: ((x+1)/1024, 1-(y+h-1)/1024, (x+w-1)/1024, 1-(y+1)/1024, h/w) for n,(x,y,w,h) in G.items()}
+G = dict(num=(0,0,512,512), tern=(512,0,512,160), halv=(512,160,512,160), nord=(512,320,512,160), volt=(512,480,160,160), seven=(0,512,300,300), slate=(300,640,512,384), rec=(812,640,212,212), pier=(0,812,300,120),
+  thisup=(0,1040,300,300), ship0=(320,1040,600,400), ship1=(940,1040,600,400), ship2=(320,1460,600,400), northgate=(940,1460,900,220), polarity=(940,1700,440,150))
+A = 2048                                                         # atlas size in pixels
+GR = {n: ((x+1)/A, 1-(y+h-1)/A, (x+w-1)/A, 1-(y+1)/A, h/w) for n,(x,y,w,h) in G.items()}
 def label(k, name, c, w, u=(1,0,0), v=(0,0,1), off=.003):
     r = GR[name]; u, v = norm(u), norm(v); h = w*r[4]; o = np.array(c, float)-u*w/2-v*h/2+np.cross(u,v)*off; k.sheet('decal2', o, u*w, v*h, 1, 1, uv=r[:4], grp='vc')
 
@@ -82,9 +84,10 @@ def gear():
         if n == 'car':
             for s in (-1,1): label(k,'seven',(-.02,s*.869,.60),.40,(1,0,0) if s < 0 else (-1,0,0),off=.012)
         k.pop()
+    k = new('carwork'); k.push((0,0,-.55)); car.body(k,'car_paint',bonnet=False); car.stripe(k,bonnet=False); [label(k,'seven',(-.02,s*.869,.60),.40,(1,0,0) if s < 0 else (-1,0,0),off=.012) for s in (-1,1)]; k.pop()   # the same car with its bonnet off: work.py makes the bonnet and what is under it
     k = new('wheel'); tyre(k,(0,0,0),1,.33,.21,rim=True); k.lathe('steel_galv',[(0,-.02),(.05,-.02),(.05,.02),(0,.02)],14,axis=1); [k.box('steel_alu',(math.cos(a)*.13,0,math.sin(a)*.13),(.19,.05,.045),R=roty(-a),b=.008) for a in np.arange(5)*2*math.pi/5]
     k = new('bumper'); k.box('car_trim',(0,0,0),(1.60,.11,.15),b=.035); [k.box('car_trim',(s*.80,.14,0),(.08,.24,.14),b=.03) for s in (-1,1)]
-    return out
+    import work; work.add(out, new, label); return out
 
 if __name__ == '__main__':
     P = [(f'{n}__{m}', m, dict(POSITION=np.concatenate(b.v), NORMAL=np.concatenate(b.n), TEXCOORD_0=np.concatenate(b.uv)), b.f) for n, k in gear().items() for (g, m), b in k.bufs.items()]

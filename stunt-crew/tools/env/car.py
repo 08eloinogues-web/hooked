@@ -28,7 +28,8 @@ def surface(k, mat, V, F, crease=.6):
         Q.append(tuple(q))
     k.emit(mat, P, N, U, Q)
 
-def body(k, paint='car_paint', trim='car_trim'):
+def body(k, paint='car_paint', trim='car_trim', bonnet=True):
+    """bonnet=False leaves a hole where the separate, opening bonnet goes."""
     xs = sorted(set(np.round(np.concatenate([np.linspace(-2.3,2.3,47)] + [np.linspace(c-RA,c+RA,27) for c in (-AX,AX)]), 4)))
     ring = lambda x: section(x)
     def section(x):
@@ -46,7 +47,9 @@ def body(k, paint='car_paint', trim='car_trim'):
     V, F = [], []; n = len(section(0)); m = 2*n-1
     for x in xs: P = section(x); V += [(x, y, z) for y, z in P] + [(x, -y, z) for y, z in P[-2::-1]]
     for i in range(len(xs)-1):
-        for j in range(m-1): a = i*m+j; F.append((a+m, a+m+1, a+1, a))
+        for j in range(m-1):
+            if not bonnet and 12 <= j < 20 and .89 < (xs[i]+xs[i+1])/2 < 2.07: continue
+            a = i*m+j; F.append((a+m, a+m+1, a+1, a))
     for i, s in ((0,1),(len(xs)-1,-1)):                # nose and tail
         b = i*m; c = len(V); V.append((xs[i], 0, .52)); q = [b+j for j in range(m)]
         for j in range(m): t = (c, q[j], q[(j+1)%m]); F.append(t[::-1] if s < 0 else t)
@@ -101,10 +104,11 @@ def body(k, paint='car_paint', trim='car_trim'):
             q = [(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(an)-1)]; V.append((c, s*.34, RW)); q += [(len(V)-1,2*i+1,2*i+3) for i in range(len(an)-1)]; k.emit('car_well', V, [(0,s,0)]*len(V), [(0,0)]*len(V), [f[::-1] for f in q] if s > 0 else q); k.emit('car_well', V, [(0,s,0)]*len(V), [(0,0)]*len(V), q if s > 0 else [f[::-1] for f in q])
     k.box(trim, (-2.27,0,.45), (.10,1.52,.15), b=.035)     # rear bumper stays on; the front one is a separate part
 
-def stripe(k, mat='car_stripe'):
+def stripe(k, mat='car_stripe', bonnet=True):
     """A pair of stripes over bonnet, roof and boot, following the panel crown."""
     for y0, y1 in ((-.25,-.05),(.05,.25)):
         for xa, xb, zf in ((.86,2.12,lambda x,y: ss(x,TOP)+.035*(1-(y/ss(x,WID))**2)),(-2.12,-1.70,lambda x,y: ss(x,TOP)+.035*(1-(y/ss(x,WID))**2)),(-.94,-.02,lambda x,y: 1.4425-(0 if -.64<x<-.32 else .012*min(1,(abs(x+.48)-.16)/.3)))):
+            if not bonnet and xa == .86: continue
             n = 16; V = []; 
             for i in range(n+1):
                 x = xa+(xb-xa)*i/n

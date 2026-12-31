@@ -5,8 +5,10 @@ import { KINDS, Prop, Props } from '../physics/Props';
 /** One tick of intent. This is what a client would send to a server. */
 export interface Command { x: number; z: number; sprint: boolean; walk: boolean; jump: boolean; interact: boolean; action: boolean; lookYaw: number; lookPitch: number;
   /** hands-on input: action held, signed turn (radians this tick), push/pull -1..1, and raw aim movement */
-  hold: boolean; turn: number; lift: number; aimX: number; aimY: number; spin: number; brake: boolean }
-export const idleCommand = (): Command => ({ x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false });
+  hold: boolean; turn: number; lift: number; aimX: number; aimY: number; spin: number; brake: boolean;
+  /** first person: quarter turns, wheel notches, view toggle */
+  quarter: boolean; tip: boolean; wheel: number; view: boolean }
+export const idleCommand = (): Command => ({ x: 0, z: 0, sprint: false, walk: false, jump: false, interact: false, action: false, lookYaw: 0, lookPitch: 0, hold: false, turn: 0, lift: 0, aimX: 0, aimY: 0, spin: 0, brake: false, quarter: false, tip: false, wheel: 0, view: false });
 
 export type Mode = 'ground' | 'air' | 'recover' | 'seat';
 export type P3 = [number, number, number];
@@ -29,6 +31,8 @@ export class PlayerController {
   dock: { x: number; z: number; yaw: number } | null = null; docked = false;
   /** tilt of the held object (pouring) and its extra yaw */
   tilt = 0; heldYaw = 0;
+  /** first person: the body faces where the eyes do and steps sideways instead of turning */
+  face: number | null = null;
   /** set to veto the usual throw or put-down for special props */
   onUse: (o: Prop, what: 'interact' | 'action') => boolean = () => false;
   prev = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -59,11 +63,14 @@ export class PlayerController {
     let mag = Math.min(1, Math.hypot(c.x, c.z)); if (s.mode === 'recover') mag *= Math.max(0, (s.modeTime * this.mods.rise - 0.55) / 0.5);
     let top = c.walk ? WALK : c.sprint && !carry ? this.mods.sprint : RUN; if (carry) top = Math.min(top, this.mods.carry); top *= mag; if (this.shoveT > 0.25) top *= 0.35;
     const want = mag > 0.02 ? Math.atan2(c.x, c.z) : s.yaw; const sp = Math.hypot(s.vx, s.vz);
+    if (this.face !== null && grounded) {
+      const e = wrap(this.face - s.yaw); s.yawRate = e * 14; s.yaw = wrap(s.yaw + e * Math.min(1, dt * 14)); const tx = Math.sin(want) * top * 0.62, tz = Math.cos(want) * top * 0.62, a = Math.min(1, dt * 12); s.vx += (tx - s.vx) * a; s.vz += (tz - s.vz) * a; s.accel = 0;
+    }
     // --- turning: quick at rest, wider at speed, and a hard turn bleeds speed instead of snapping
-    const err = mag > 0.02 ? wrap(want - s.yaw) : 0; const rate = grounded ? THREE.MathUtils.lerp(13, 6.2, Math.min(sp / SPRINT, 1)) : 2.4; const turn = THREE.MathUtils.clamp(err * rate, -rate * 0.95, rate * 0.95);
-    s.yawRate += (turn - s.yawRate) * Math.min(1, dt * 22); s.yaw = wrap(s.yaw + s.yawRate * dt); if (Math.abs(err) > 1.9 && sp > 2) top *= 0.25; else if (Math.abs(err) > 0.9) top *= 0.75;
+    const free = this.face === null || !grounded; const err = free && mag > 0.02 ? wrap(want - s.yaw) : 0; const rate = grounded ? THREE.MathUtils.lerp(13, 6.2, Math.min(sp / SPRINT, 1)) : 2.4; const turn = THREE.MathUtils.clamp(err * rate, -rate * 0.95, rate * 0.95);
+    if (free) { s.yawRate += (turn - s.yawRate) * Math.min(1, dt * 22); s.yaw = wrap(s.yaw + s.yawRate * dt); } if (Math.abs(err) > 1.9 && sp > 2) top *= 0.25; else if (Math.abs(err) > 0.9) top *= 0.75;
     // --- acceleration along facing on the ground, limited steering in the air
-    if (grounded) {
+    if (!free) { /* handled above */ } else if (grounded) {
       const acc = top > sp ? (sp < 1.2 ? 15 : 11.5 - sp * 0.9) : mag > 0.02 ? 12 : 14; const ns = sp + THREE.MathUtils.clamp(top - sp, -acc * dt, acc * dt); s.accel += ((ns - sp) / dt - s.accel) * Math.min(1, dt * 12);
       const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw); const k = Math.min(1, dt * 14), ux = sp > 0.05 ? s.vx / sp : fx, uz = sp > 0.05 ? s.vz / sp : fz; const dx = ux + (fx - ux) * k, dz = uz + (fz - uz) * k, dl = Math.hypot(dx, dz) || 1; s.vx = (dx / dl) * ns; s.vz = (dz / dl) * ns;
     } else if (mag > 0.02) { s.vx += (Math.sin(want) * top - s.vx) * dt * 1.6; s.vz += (Math.cos(want) * top - s.vz) * dt * 1.6; s.accel *= 0.9; }

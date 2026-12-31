@@ -6,14 +6,14 @@ const DZ = 0.16; const dead = (v: number) => (Math.abs(v) < DZ ? 0 : (v - Math.s
 export class Input {
   enabled = false; device: 'keys' | 'pad' = 'keys'; onPause: () => void = () => {}; onDevice: (d: 'keys' | 'pad') => void = () => {}; onLook: (dx: number, dy: number) => void = () => {}; onZoom: (d: number) => void = () => {}; onSwap: () => void = () => {}; onMenu: (a: 'up' | 'down' | 'ok' | 'back') => void = () => {};
   /** hands are busy: mouse and right stick turn things instead of the camera */
-  capture = false; onKey: (code: string) => void = () => {}; private held = false; private wheel = { x: 0, y: 0, a: 0 }; private turnAcc = 0; private aim = { x: 0, y: 0 };
+  capture = false; onKey: (code: string) => void = () => {}; private held = false; private wheel = { x: 0, y: 0, a: 0 }; private turnAcc = 0; private wheelAcc = 0; private aim = { x: 0, y: 0 };
   private keys = new Set<string>(); private edges = new Set<string>(); private pad: boolean[] = []; private drag = false; private wanted = false; private navT = 0;
   constructor(private el: HTMLElement) {
     addEventListener('keydown', (e) => { if (!this.enabled || e.repeat) return; this.use('keys'); if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); this.onPause(); return; } if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); this.keys.add(e.code); this.edges.add(e.code); this.onKey(e.code); if (e.code === 'KeyQ') this.onSwap(); });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.drag = this.held = false; });
     el.addEventListener('mousedown', (e) => { if (!this.enabled) return; if (this.locked) { if (e.button === 0) { this.edges.add('Action'); this.held = true; } } else { this.drag = this.held = true; this.lock(); } });
     addEventListener('mouseup', () => (this.drag = this.held = false)); addEventListener('mousemove', (e) => { if (this.enabled && (this.locked || this.drag) && Math.abs(e.movementX) < 400) { if (this.capture) this.crank(e.movementX, e.movementY); else this.onLook(e.movementX, e.movementY); } });
-    el.addEventListener('wheel', (e) => { if (this.enabled) { e.preventDefault(); if (this.capture) this.turnAcc += Math.sign(e.deltaY) * 0.5; else this.onZoom(e.deltaY); } }, { passive: false }); el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('wheel', (e) => { if (this.enabled) { e.preventDefault(); this.wheelAcc += Math.sign(e.deltaY); if (this.capture) this.turnAcc += Math.sign(e.deltaY) * 0.5; else this.onZoom(e.deltaY); } }, { passive: false }); el.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => { if (!this.locked && this.wanted && this.enabled) { this.wanted = false; this.onPause(); } else if (this.locked) this.wanted = true; });
   }
   /** Drawing circles turns a wheel: the direction of travel is fed to a virtual crank pin. */
@@ -27,7 +27,7 @@ export class Input {
   poll(dt: number) {
     const g = navigator.getGamepads?.()?.find((p) => p?.connected); if (!g) return; const now = g.buttons.map((b) => b.pressed), hit = (i: number) => now[i] && !this.pad[i];
     if (now.some(Boolean) || g.axes.some((a) => Math.abs(a) > 0.4)) this.use('pad');
-    if (this.enabled) { const x = dead(g.axes[2] ?? 0), y = dead(g.axes[3] ?? 0); if (this.capture) { const l = Math.hypot(x, y); if (l > 0.5) { const a = Math.atan2(y, x), q = Math.atan2(Math.sin(a - this.wheel.a), Math.cos(a - this.wheel.a)); this.wheel.a = a; if (Math.abs(q) < 1.6) this.turnAcc += q; } this.aim.x += x * 700 * dt; this.aim.y += y * 500 * dt; } else if (x || y) this.onLook(x * Math.abs(x) * 1500 * dt, y * Math.abs(y) * 1000 * dt); if (hit(0)) this.edges.add('Space'); if (hit(2)) this.edges.add('KeyE'); if (hit(7) || hit(5)) this.edges.add('Action'); if (hit(11)) this.onSwap(); if (hit(9)) this.onPause(); if (hit(8)) this.onKey('Tab'); if (hit(12)) this.onKey('KeyY'); if (hit(13)) this.onKey('KeyN'); }
+    if (this.enabled) { const x = dead(g.axes[2] ?? 0), y = dead(g.axes[3] ?? 0); if (this.capture) { const l = Math.hypot(x, y); if (l > 0.5) { const a = Math.atan2(y, x), q = Math.atan2(Math.sin(a - this.wheel.a), Math.cos(a - this.wheel.a)); this.wheel.a = a; if (Math.abs(q) < 1.6) this.turnAcc += q; } this.aim.x += x * 700 * dt; this.aim.y += y * 500 * dt; } else if (x || y) this.onLook(x * Math.abs(x) * 1500 * dt, y * Math.abs(y) * 1000 * dt); if (hit(0)) this.edges.add('Space'); if (hit(2)) this.edges.add('KeyE'); if (hit(7) || hit(5)) this.edges.add('Action'); if (hit(11)) this.onSwap(); if (hit(15)) this.edges.add('KeyR'); if (hit(14)) this.edges.add('KeyT'); if (hit(3)) this.edges.add('KeyV'); if (hit(9)) this.onPause(); if (hit(8)) this.onKey('Tab'); if (hit(12)) this.onKey('KeyY'); if (hit(13)) this.onKey('KeyN'); }
     else { this.navT -= dt; const y = g.axes[1] ?? 0; if (hit(12) || (y < -0.6 && this.navT <= 0)) { this.onMenu('up'); this.navT = 0.22; } if (hit(13) || (y > 0.6 && this.navT <= 0)) { this.onMenu('down'); this.navT = 0.22; } if (hit(0)) this.onMenu('ok'); if (hit(1) || hit(9)) this.onMenu('back'); }
     this.pad = now;
   }
@@ -36,7 +36,7 @@ export class Input {
     const c = idleCommand(); c.lookYaw = camYaw + Math.PI; c.lookPitch = -camPitch; if (!this.enabled) return c; const k = this.keys, d = (...n: string[]) => (n.some((x) => k.has(x)) ? 1 : 0); let x = d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft'), y = d('KeyW', 'ArrowUp') - d('KeyS', 'ArrowDown'); let sprint = !!d('ShiftLeft', 'ShiftRight'); const g = navigator.getGamepads?.()?.find((p) => p?.connected);
     if (g) { const gx = dead(g.axes[0] ?? 0), gy = -dead(g.axes[1] ?? 0); if (gx || gy) { x = gx; y = gy; } sprint ||= !!g.buttons[10]?.pressed || (g.buttons[6]?.value ?? 0) > 0.4 || !!g.buttons[4]?.pressed; }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } const s = Math.sin(camYaw), co = Math.cos(camYaw); c.x = x * co - y * s; c.z = -x * s - y * co; c.sprint = sprint; c.walk = !!d('ControlLeft', 'KeyC', 'AltLeft') || (l > 0 && l < 0.55);
-    c.jump = this.edges.has('Space'); c.interact = this.edges.has('KeyE'); c.action = this.edges.has('KeyF') || this.edges.has('Action'); this.edges.clear();
+    c.jump = this.edges.has('Space'); c.interact = this.edges.has('KeyE'); c.action = this.edges.has('KeyF') || this.edges.has('Action'); c.quarter = this.edges.has('KeyR'); c.tip = this.edges.has('KeyT'); c.view = this.edges.has('KeyV'); c.wheel = this.wheelAcc; this.wheelAcc = 0; this.edges.clear();
     c.hold = this.held || k.has('KeyF') || !!g?.buttons[7]?.pressed; c.spin = d('KeyR') + (g?.buttons[1]?.pressed ? 1 : 0); c.brake = k.has('Space') || !!g?.buttons[0]?.pressed; c.lift = y; c.turn = this.turnAcc + (this.capture ? x * 0.13 : 0); c.aimX = this.aim.x; c.aimY = this.aim.y; this.turnAcc = 0; this.aim.x = this.aim.y = 0; return c;
   }
 }

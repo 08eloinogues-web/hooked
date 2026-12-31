@@ -40,10 +40,11 @@ export const ITEMS: Item[] = [
 export type PlaceId = 'warehouse' | 'port';
 export const PLACES: Record<PlaceId, { name: string; slate: string }> = { warehouse: { name: 'Warehouse Studio', slate: 'Stage 01' }, port: { name: 'Pier 9', slate: 'Container terminal, 18:40' } };
 
-export type ProductionId = 'green_thumb' | 'last_second' | 'collapsing_set' | 'big_escape' | 'wrong_hero' | 'high_speed' | 'perfect_take';
+export type ProductionId = 'green_thumb' | 'last_second' | 'collapsing_set' | 'big_escape' | 'wrong_hero' | 'high_speed' | 'perfect_take' | 'fragile';
 export interface Goal { id: string; text: string; pay: number; optional?: boolean }
 export interface Contract {
-  id: ProductionId; title: string; company: string; mark: 'leaf' | 'box' | 'arch' | 'wave' | 'mask' | 'chevron' | 'ring'; place: PlaceId; level: number;
+  /** 'work' is done by hand and tested once; everything else is shot */
+  kind?: 'work'; id: ProductionId; title: string; company: string; mark: 'leaf' | 'box' | 'arch' | 'wave' | 'mask' | 'chevron' | 'ring' | 'freight'; place: PlaceId; level: number;
   base: number; rep: number; quality: number; par: number; timeBonus: number;
   pitch: string; brief: string; goals: Goal[];
 }
@@ -71,5 +72,10 @@ export const CONTRACTS: Contract[] = [
     pitch: 'One shot. No cuts. Everyone has said it cannot be done, mostly Theo.', brief: 'Six beats, one unbroken take.',
     goals: [{ id: 'main', text: 'Finish the shot', pay: 2000 }, { id: 'beats', text: 'Hit all six beats', pay: 1200, optional: true }, { id: 'clean', text: 'Do not break anything you were not asked to', pay: 600, optional: true }] },
 ];
+CONTRACTS.unshift(
+  { id: 'fragile', kind: 'work', title: 'FRAGILE', company: 'Northgate Freight', mark: 'freight', place: 'warehouse', level: 0, base: 380, rep: 24, quality: 320, par: 0, timeBonus: 0,
+    pitch: 'We move things for film people. Film people own a lot of gnomes.', brief: 'Pack it, tape it, strap it down. Then Dov drives.',
+    goals: [{ id: 'main', text: 'Everything arrives in one piece', pay: 260 }, { id: 'label', text: 'It goes to the right place', pay: 120 }, { id: 'neat', text: 'Tape that Mara cannot fault', pay: 110, optional: true }, { id: 'phone', text: 'Send nobody’s phone', pay: 90, optional: true }] },
+);
 export const contract = (id: ProductionId) => CONTRACTS.find((c) => c.id === id)!;
 export const item = (id: ItemId) => ITEMS.find((i) => i.id === id)!;

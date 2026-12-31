@@ -3,7 +3,7 @@ import { G, Physics, RAPIER, STEP, groups } from './Physics';
 
 type V3 = [number, number, number];
 interface Kind {
-  shape: 'box' | 'cyl' | 'cone'; half: V3; density: number; friction: number; bounce: number; damping: number;
+  shape: 'box' | 'cyl' | 'cone' | 'bin'; half: V3; /** collider centre, when the model hangs from a handle; and cylinders lying along z */ off?: V3; flat?: boolean; /** works in first person: picked up with the hands rather than the arms */ hand?: boolean; tool?: boolean; density: number; friction: number; bounce: number; damping: number;
   /** weight class for the player: liftable by hand, or push only */
   carry?: boolean; soft?: boolean; label: string; sound: 'card' | 'wood' | 'metal' | 'rubber' | 'cloth' | 'clay';
 }
@@ -29,13 +29,51 @@ export const KINDS: Record<string, Kind> = {
   par: { shape: 'box', half: [0.17, 0.2, 0.2], density: 220, friction: 0.6, bounce: 0.1, damping: 0.4, label: 'Lamp', sound: 'metal' },
   bumper: { shape: 'box', half: [0.075, 0.075, 0.8], density: 300, friction: 0.5, bounce: 0.15, damping: 0.3, label: 'Bumper', sound: 'metal' },
   shard: { shape: 'box', half: [0.055, 0.012, 0.05], density: 900, friction: 0.7, bounce: 0.1, damping: 0.5, label: '', sound: 'clay' },
+  // --- small things for first-person work. Dimensions match tools/env/work.py.
+  trophy: { shape: 'cyl', half: [0.07, 0.17, 0.07], density: 500, friction: 0.7, bounce: 0.05, damping: 1, hand: true, label: 'Trophy', sound: 'metal' },
+  duck: { shape: 'box', half: [0.07, 0.075, 0.095], density: 160, friction: 0.8, bounce: 0.45, damping: 0.8, hand: true, label: 'Rubber duck', sound: 'rubber' },
+  lens: { shape: 'cyl', half: [0.05, 0.075, 0.05], density: 1100, friction: 0.7, bounce: 0.02, damping: 1.4, hand: true, label: 'Lens', sound: 'metal' },
+  vase: { shape: 'cyl', half: [0.084, 0.14, 0.084], density: 420, friction: 0.6, bounce: 0.02, damping: 1.4, hand: true, label: 'Vase', sound: 'clay' },
+  phone: { shape: 'box', half: [0.108, 0.07, 0.1], density: 420, friction: 0.8, bounce: 0.05, damping: 1, hand: true, label: 'Telephone', sound: 'rubber' },
+  headpiece: { shape: 'cyl', half: [0.095, 0.15, 0.095], density: 260, friction: 0.8, bounce: 0.1, damping: 1.4, hand: true, label: 'Spare Derek', sound: 'cloth' },
+  script: { shape: 'box', half: [0.108, 0.026, 0.146], density: 700, friction: 0.8, bounce: 0, damping: 1, hand: true, label: 'Script', sound: 'card' },
+  lunch: { shape: 'box', half: [0.12, 0.066, 0.08], density: 320, friction: 0.7, bounce: 0.05, damping: 1, hand: true, label: 'Lunch box', sound: 'metal' },
+  gnome: { shape: 'cyl', half: [0.084, 0.19, 0.084], density: 420, friction: 0.7, bounce: 0.03, damping: 1.4, hand: true, label: 'Gnome', sound: 'clay' },
+  alarm: { shape: 'box', half: [0.068, 0.09, 0.034], density: 700, friction: 0.7, bounce: 0.1, damping: 1, hand: true, label: 'Alarm clock', sound: 'metal' },
+  foam: { shape: 'box', half: [0.13, 0.052, 0.1], density: 40, friction: 1, bounce: 0.02, damping: 1.5, hand: true, label: 'Foam', sound: 'cloth' },
+  box_s: { shape: 'bin', half: [0.2, 0.16, 0.17], density: 240, friction: 1.4, bounce: 0, damping: 2, hand: true, label: 'Small carton', sound: 'card' },
+  box_m: { shape: 'bin', half: [0.29, 0.19, 0.21], density: 240, friction: 1.4, bounce: 0, damping: 2, hand: true, label: 'Medium carton', sound: 'card' },
+  box_l: { shape: 'bin', half: [0.36, 0.24, 0.28], density: 240, friction: 1.4, bounce: 0, damping: 2, hand: true, label: 'Large carton', sound: 'card' },
+  pack_s: { shape: 'box', half: [0.2, 0.16, 0.17], density: 90, friction: 0.65, bounce: 0.02, damping: 0.8, carry: true, hand: true, label: 'Parcel', sound: 'card' },
+  pack_m: { shape: 'box', half: [0.29, 0.19, 0.21], density: 70, friction: 0.65, bounce: 0.02, damping: 0.8, carry: true, hand: true, label: 'Parcel', sound: 'card' },
+  pack_l: { shape: 'box', half: [0.36, 0.24, 0.28], density: 50, friction: 0.65, bounce: 0.02, damping: 0.8, carry: true, hand: true, label: 'Parcel', sound: 'card' },
+  label0: { shape: 'box', half: [0.075, 0.006, 0.05], density: 500, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Label: Pier 9', sound: 'card' },
+  label1: { shape: 'box', half: [0.075, 0.006, 0.05], density: 500, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Label: Stage 4', sound: 'card' },
+  label2: { shape: 'box', half: [0.075, 0.006, 0.05], density: 500, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Label: Mara’s flat', sound: 'card' },
+  tapegun: { shape: 'box', half: [0.032, 0.09, 0.1], off: [0, 0.026, 0.04], density: 420, friction: 0.8, bounce: 0.02, damping: 1.4, hand: true, tool: true, label: 'Tape gun', sound: 'rubber' },
+  wrench: { shape: 'box', half: [0.026, 0.014, 0.135], off: [0, 0, 0.033], density: 2200, friction: 0.7, bounce: 0.05, damping: 1.4, hand: true, tool: true, label: 'Wrench', sound: 'metal' },
+  torque: { shape: 'box', half: [0.028, 0.03, 0.18], off: [0, 0, 0.055], density: 1500, friction: 0.7, bounce: 0.05, damping: 1.4, hand: true, tool: true, label: 'Torque wrench', sound: 'metal' },
+  drill: { shape: 'box', half: [0.036, 0.105, 0.13], off: [0, -0.005, 0.045], density: 560, friction: 0.7, bounce: 0.02, damping: 1.6, hand: true, tool: true, label: 'Drill', sound: 'rubber' },
+  duster: { shape: 'box', half: [0.066, 0.018, 0.06], off: [0, 0, 0.02], density: 200, friction: 0.9, bounce: 0, damping: 2, hand: true, tool: true, label: 'Rag', sound: 'cloth' },
+  clampr: { shape: 'box', half: [0.028, 0.02, 0.06], off: [0, 0, -0.035], density: 1200, friction: 0.8, bounce: 0, damping: 2, hand: true, label: 'Red battery lead', sound: 'metal' },
+  clampb: { shape: 'box', half: [0.028, 0.02, 0.06], off: [0, 0, -0.035], density: 1200, friction: 0.8, bounce: 0, damping: 2, hand: true, label: 'Black battery lead', sound: 'metal' },
+  plugcap: { shape: 'cyl', half: [0.018, 0.035, 0.018], density: 900, friction: 0.8, bounce: 0.1, damping: 3, hand: true, label: 'Spark plug cap', sound: 'rubber' },
+  oilcap: { shape: 'cyl', half: [0.03, 0.02, 0.03], density: 800, friction: 0.8, bounce: 0.1, damping: 2, hand: true, label: 'Oil cap', sound: 'rubber' },
+  smokepot: { shape: 'cyl', half: [0.052, 0.102, 0.052], density: 900, friction: 0.7, bounce: 0.05, damping: 1.5, hand: true, label: 'Smoke pot', sound: 'metal' },
+  roadwheel: { shape: 'cyl', half: [0.33, 0.105, 0.33], flat: true, density: 120, friction: 0.9, bounce: 0.35, damping: 0.25, carry: true, hand: true, label: 'Wheel', sound: 'rubber' },
+  plank: { shape: 'box', half: [0.5, 0.018, 0.095], density: 320, friction: 0.8, bounce: 0.05, damping: 0.8, hand: true, label: 'Board', sound: 'wood' },
+  pplug0: { shape: 'cyl', half: [0.032, 0.065, 0.032], flat: true, density: 900, friction: 0.8, bounce: 0.05, damping: 2.5, hand: true, label: 'Square plug', sound: 'rubber' },
+  pplug1: { shape: 'cyl', half: [0.032, 0.065, 0.032], flat: true, density: 900, friction: 0.8, bounce: 0.05, damping: 2.5, hand: true, label: 'Triangle plug', sound: 'rubber' },
+  pplug2: { shape: 'cyl', half: [0.032, 0.065, 0.032], flat: true, density: 900, friction: 0.8, bounce: 0.05, damping: 2.5, hand: true, label: 'Hexagon plug', sound: 'rubber' },
+  pplug3: { shape: 'cyl', half: [0.032, 0.065, 0.032], flat: true, density: 900, friction: 0.8, bounce: 0.05, damping: 2.5, hand: true, label: 'Round plug', sound: 'rubber' },
+  dolly: { shape: 'box', half: [0.35, 0.07, 0.5], off: [0, -0.06, 0], density: 160, friction: 0.03, bounce: 0.02, damping: 0.4, label: 'Dolly', sound: 'wood' },
   slat_a: { shape: 'box', half: [0.39, 0.01, 0.075], density: 480, friction: 0.6, bounce: 0.15, damping: 0.3, label: '', sound: 'wood' },
   slat_b: { shape: 'box', half: [0.2, 0.01, 0.075], density: 480, friction: 0.6, bounce: 0.15, damping: 0.3, label: '', sound: 'wood' },
   slat_c: { shape: 'box', half: [0.042, 0.011, 0.4], density: 480, friction: 0.6, bounce: 0.15, damping: 0.3, label: '', sound: 'wood' },
 };
-const CAP: Record<string, number> = { shard: 90, pot: 14, can: 2, plug: 2, sandbag: 6, dummy: 2, beam: 12, flat: 8, par: 6, carton_l: 90, carton_m: 40, carton_s: 24, crate: 8, drum: 12, cone: 44, tyre: 24, mat: 4, barricade: 4, case: 4, slat_a: 90, slat_b: 90, slat_c: 60 };
+const CAP: Record<string, number> = { plank: 24, plugcap: 10, foam: 16, roadwheel: 6, box_s: 4, box_m: 4, box_l: 4, pack_s: 24, pack_m: 24, pack_l: 24,  shard: 90, pot: 14, can: 2, plug: 2, sandbag: 6, dummy: 2, beam: 12, flat: 8, par: 6, carton_l: 90, carton_m: 40, carton_s: 24, crate: 8, drum: 12, cone: 44, tyre: 24, mat: 4, barricade: 4, case: 4, slat_a: 90, slat_b: 90, slat_c: 60 };
 
-export interface Prop { id: number; kind: string; body: RAPIER.RigidBody; slot: number; prev: THREE.Vector3; prevQ: THREE.Quaternion; pos: THREE.Vector3; quat: THREE.Quaternion; home: { p: V3; ry: number }; alive: boolean; born: number; lastHit: number; moving: boolean }
+export interface Prop { /** size, for things cut to length */ scale: THREE.Vector3; /** the name every player in the room knows it by */ net?: string; id: number; kind: string; body: RAPIER.RigidBody; slot: number; prev: THREE.Vector3; prevQ: THREE.Quaternion; pos: THREE.Vector3; quat: THREE.Quaternion; home: { p: V3; ry: number }; alive: boolean; born: number; lastHit: number; moving: boolean }
 export interface Impact { kind: string; sound: Kind['sound']; energy: number; x: number; y: number; z: number }
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -56,33 +94,38 @@ export class Props {
   private broken: Prop[] = [];
 
   constructor(private ph: Physics, parts: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material }[]>) {
-    for (const k in parts) {
+    for (const k in parts) { if (!KINDS[k]) continue;
       this.meshes[k] = parts[k].map(({ geo, mat }) => {
-        const m = new THREE.InstancedMesh(geo, mat, CAP[k] ?? 8); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = !mat.transparent; m.receiveShadow = true;
+        const m = new THREE.InstancedMesh(geo, mat, CAP[k] ?? 8); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.visible = false; m.castShadow = !mat.transparent; m.receiveShadow = true;
         for (let i = 0; i < m.count; i++) m.setMatrixAt(i, ZERO); this.group.add(m); return m;
       });
       this.used[k] = 0; this.free[k] = [];
     }
   }
 
-  spawn(kind: string, p: V3, ry = 0, q?: THREE.Quaternion): Prop | null {
+  private shown = new Map<string, Set<number>>(); private scales = new Map<string, THREE.Vector3>();
+  /** Empty instance sets are not drawn at all. */
+  private see(kind: string, slot: number, on: boolean) { let s = this.shown.get(kind); if (!s) this.shown.set(kind, (s = new Set())); if (on) s.add(slot); else s.delete(slot); const v = s.size > 0; for (const m of this.meshes[kind] ?? []) m.visible = v; }
+
+  spawn(kind: string, p: V3, ry = 0, q?: THREE.Quaternion, scale: V3 = [1, 1, 1]): Prop | null {
     const k = KINDS[kind]; const slot = this.free[kind].pop() ?? this.used[kind]++; if (slot >= (CAP[kind] ?? 8)) { this.used[kind]--; return null; }
     const rot = q ?? _q.setFromAxisAngle(_p.set(0, 1, 0), ry).clone(); const debris = kind.startsWith('slat') || kind === 'shard';
     const body = this.ph.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(...p).setRotation(rot).setLinearDamping(k.damping * 0.4).setAngularDamping(k.damping).setCcdEnabled(!debris && kind !== 'mat').setSleeping(!debris));
-    const [x, y, z] = k.half; const r = 0.012;
-    const d = k.shape === 'box' ? (debris ? RAPIER.ColliderDesc.cuboid(x, y, z) : RAPIER.ColliderDesc.roundCuboid(x - r, y - r, z - r, r)) : k.shape === 'cyl' ? RAPIER.ColliderDesc.cylinder(y, x) : RAPIER.ColliderDesc.cylinder(0.02, x).setTranslation(0, -y + 0.02, 0);
+    const x = k.half[0] * scale[0], y = k.half[1] * scale[1], z = k.half[2] * scale[2]; const r = Math.min(0.012, x * 0.4, y * 0.4, z * 0.4), T = 0.007;
+    const d = k.shape === 'box' ? (debris ? RAPIER.ColliderDesc.cuboid(x, y, z) : RAPIER.ColliderDesc.roundCuboid(x - r, y - r, z - r, r)) : k.shape === 'bin' ? RAPIER.ColliderDesc.cuboid(x, T, z).setTranslation(0, -y + T, 0) : k.shape === 'cyl' ? RAPIER.ColliderDesc.cylinder(y, x) : RAPIER.ColliderDesc.cylinder(0.02, x).setTranslation(0, -y + 0.02, 0);
+    if (k.off) d.setTranslation(...k.off); if (k.flat) d.setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 });
     const mem = debris ? G.DEBRIS : k.soft ? G.SOFT : G.PROP, filt = debris ? G.WORLD | G.PROP | G.SOFT : 0xffff;
     const make = (c: RAPIER.ColliderDesc) => this.ph.world.createCollider(c.setDensity(k.density).setFriction(k.friction).setRestitution(k.bounce).setCollisionGroups(groups(mem, filt)).setActiveEvents(debris ? 0 : RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(60), body);
-    const cols = [make(d)]; if (k.shape === 'cone') cols.push(make(RAPIER.ColliderDesc.cone(y - 0.02, 0.16).setTranslation(0, 0.02, 0)));
-    const o: Prop = { id: this.nextId++, kind, body, slot, prev: new THREE.Vector3(...p), prevQ: rot.clone(), pos: new THREE.Vector3(...p), quat: rot.clone(), home: { p, ry }, alive: true, born: this.clock, lastHit: -1, moving: false };
+    const cols = [make(d)]; if (k.shape === 'bin') for (const s of [-1, 1]) cols.push(make(RAPIER.ColliderDesc.cuboid(x, y, T).setTranslation(0, 0, s * (z - T))), make(RAPIER.ColliderDesc.cuboid(T, y, z).setTranslation(s * (x - T), 0, 0))); if (k.shape === 'cone') cols.push(make(RAPIER.ColliderDesc.cone(y - 0.02, 0.16).setTranslation(0, 0.02, 0)));
+    const o: Prop = { scale: new THREE.Vector3(...scale), id: this.nextId++, kind, body, slot, prev: new THREE.Vector3(...p), prevQ: rot.clone(), pos: new THREE.Vector3(...p), quat: rot.clone(), home: { p, ry }, alive: true, born: this.clock, lastHit: -1, moving: false };
     for (const c of cols) this.byCollider.set(c.handle, o);
-    this.list.push(o); this.write(o, o.pos, o.quat); return o;
+    this.list.push(o); this.see(kind, slot, true); if (scale[0] !== 1 || scale[1] !== 1 || scale[2] !== 1) this.scales.set(kind + slot, o.scale); else this.scales.delete(kind + slot); this.write(o, o.pos, o.quat); return o;
   }
 
   remove(o: Prop) {
     if (!o.alive) return; o.alive = false;
     for (let i = 0; i < o.body.numColliders(); i++) this.byCollider.delete(o.body.collider(i).handle);
-    this.ph.world.removeRigidBody(o.body); this.onWrite?.(o.kind, o.slot, null, null); this.free[o.kind].push(o.slot); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, ZERO); m.instanceMatrix.needsUpdate = true; } this.list.splice(this.list.indexOf(o), 1);
+    this.ph.world.removeRigidBody(o.body); this.see(o.kind, o.slot, false); this.onWrite?.(o.kind, o.slot, null, null); this.free[o.kind].push(o.slot); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, ZERO); m.instanceMatrix.needsUpdate = true; } this.list.splice(this.list.indexOf(o), 1);
   }
 
   /** Splits a crate into its own planks, inheriting its motion. */
@@ -135,11 +178,11 @@ export class Props {
   /** Put a prop somewhere exactly, at rest. */
   place(o: Prop, x: number, y: number, z: number, yaw = 0) { _q.setFromAxisAngle(_p.set(0, 1, 0), yaw); o.body.setTranslation({ x, y, z }, true); o.body.setRotation(_q, true); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); o.body.setAngvel({ x: 0, y: 0, z: 0 }, true); o.pos.set(x, y, z); o.quat.copy(_q); o.prev.copy(o.pos); o.prevQ.copy(o.quat); o.moving = true; this.write(o, o.pos, o.quat); }
   /** Raw pose for playback; null hides the slot. */
-  show(kind: string, slot: number, p: THREE.Vector3 | null, q: THREE.Quaternion | null) { const m4 = p && q ? _m.compose(p, q, ONE) : ZERO; for (const m of this.meshes[kind] ?? []) { m.setMatrixAt(slot, m4); m.instanceMatrix.needsUpdate = true; } }
+  show(kind: string, slot: number, p: THREE.Vector3 | null, q: THREE.Quaternion | null) { this.see(kind, slot, !!p); const m4 = p && q ? _m.compose(p, q, this.scales.get(kind + slot) ?? ONE) : ZERO; for (const m of this.meshes[kind] ?? []) { m.setMatrixAt(slot, m4); m.instanceMatrix.needsUpdate = true; } }
   /** Poses of everything alive right now. */
   poses() { return this.list.map((o) => ({ kind: o.kind, slot: o.slot, p: o.pos.clone(), q: o.quat.clone() })); }
   refresh() { for (const o of this.list) this.write(o, o.pos, o.quat); }
-  private write(o: Prop, p: THREE.Vector3, q: THREE.Quaternion) { this.onWrite?.(o.kind, o.slot, p, q); _m.compose(p, q, ONE); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, _m); m.instanceMatrix.needsUpdate = true; } }
+  private write(o: Prop, p: THREE.Vector3, q: THREE.Quaternion) { this.onWrite?.(o.kind, o.slot, p, q); _m.compose(p, q, o.scale); for (const m of this.meshes[o.kind]) { m.setMatrixAt(o.slot, _m); m.instanceMatrix.needsUpdate = true; } }
   render(alpha: number) { for (const o of this.list) if (o.moving) this.write(o, _p.lerpVectors(o.prev, o.pos, alpha), _q.slerpQuaternions(o.prevQ, o.quat, alpha)); }
 
   /** What this place looks like before anyone has touched it. */

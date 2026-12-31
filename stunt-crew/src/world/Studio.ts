@@ -24,7 +24,7 @@ export class Studio {
     set.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const name = (m.material as THREE.Material).name; m.material = lib.get(name); const s = name.split('__')[1]; const seeThrough = m.material.transparent || /^(emis_|glass_|sky_out|screen)/.test(s); m.castShadow = !seeThrough && s !== 'floor'; m.receiveShadow = !/^(emis_|sky_out)/.test(s); m.matrixAutoUpdate = false; m.updateMatrix(); if (s.startsWith('decal') || s.startsWith('line_')) m.renderOrder = 2; if (s === 'glass_clear') m.renderOrder = 5; });
     this.group.add(set);
     if (!away) for (const src of [a.props, a.gear]) { src.updateMatrixWorld(true); src.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; let n: THREE.Object3D | null = m; while (n && !n.name.includes('__')) n = n.parent; const [kind] = (n?.name ?? '').split('__'); const mat = (m.material as THREE.Material).name.split('__').pop()!; (this.propParts[kind] ??= []).push({ geo: unpackGeometry(m), mat: lib.get('dyn__' + mat) }); }); }
-    if (!away) this.compose();
+    if (!away) { this.compose(); this.propParts.roadwheel = this.propParts.wheel; }
     this.sunDir = new THREE.Vector3(0, -1, 0);
     for (const l of w.lights) {
       if (l.type === 'sun') {

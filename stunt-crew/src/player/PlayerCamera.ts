@@ -9,7 +9,9 @@ export class PlayerCamera {
   yaw = Math.PI; pitch = 0.12; dist = 3.3; private want = 3.3; private free = 3.3; private piv = new THREE.Vector3(); private shoulder = 1; private side = 0.42; private fov = 58; private trauma = 0; private dip = 0; private dipV = 0; private lands = 0; private t = 0; private still = 0; private ball = new RAPIER.Ball(0.19); private frame = 0; private init = false;
   pos = new THREE.Vector3(); target = new THREE.Vector3(); roll = 0; private rollT = 0;
   constructor(private ph: Physics) {}
-  look(dx: number, dy: number) { const s = settings.get(), k = 0.0021 * s.sensitivity; this.yaw -= dx * k; this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * (s.invertY ? -1 : 1), -0.75, 1.25); if (Math.abs(dx) + Math.abs(dy) > 0.5) this.still = 0; }
+  /** first person can look almost straight down */
+  eye = false;
+  look(dx: number, dy: number) { const s = settings.get(), k = 0.0021 * s.sensitivity; this.yaw -= dx * k; this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * (s.invertY ? -1 : 1), this.eye ? -1.3 : -0.75, this.eye ? 1.42 : 1.25); if (Math.abs(dx) + Math.abs(dy) > 0.5) this.still = 0; }
   zoom(d: number) { this.want = THREE.MathUtils.clamp(this.want * (1 + d * 0.0011), 1.7, 6.2); }
   swap() { this.shoulder *= -1; }
   shake(a: number) { this.trauma = Math.min(1, this.trauma + a); }

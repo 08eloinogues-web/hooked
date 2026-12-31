@@ -78,6 +78,18 @@ const S: Record<string, Surface> = {
   line_white: { set: 'plaster', tint: [0.42, 0.41, 0.37], m: 0.9, r: [0.55, 0.9], k: 2.2 },
   line_accent: { set: 'plaster', tint: [0.5, 0.08, 0.028], m: 0.9, r: [0.55, 0.9], k: 2.2 },
   steel_rail: { set: 'brushed', tint: [0.3, 0.27, 0.24], m: 0.6, r: [0.25, 0.55], metal: 0.9 },
+  // small props and the truck
+  brass: { set: 'brushed', tint: [0.72, 0.46, 0.16], m: 0.3, r: [0.16, 0.38], metal: 1 },
+  duck: { set: 'plaster', tint: [0.86, 0.5, 0.035], m: 0.3, r: [0.28, 0.42], n: 0.2 },
+  glaze: { set: 'plaster', tint: [0.045, 0.16, 0.2], m: 0.4, r: [0.08, 0.2], n: 0.3 },
+  paper: { set: 'plaster', tint: [0.72, 0.7, 0.64], m: 0.3, r: [0.8, 0.95], n: 0.2 },
+  skin_clay: { set: 'plaster', tint: [0.6, 0.32, 0.21], m: 0.3, r: [0.45, 0.65], n: 0.3 },
+  paint_navy: { set: 'paint', tint: [0.03, 0.06, 0.15], m: 0.5, r: [0.28, 0.5], k: 1.2 },
+  foam: { set: 'plaster', tint: [0.16, 0.165, 0.175], m: 0.08, r: [0.9, 1], n: 2 },
+  truck_paint: { set: 'paint', tint: [0.6, 0.58, 0.53], m: 1.4, r: [0.2, 0.42], k: 0.8, n: 0.3 },
+  leather: { set: 'plaster', tint: [0.17, 0.075, 0.03], m: 0.12, r: [0.45, 0.7], n: 1.6 },
+  bubble: { set: 'plaster', tint: [0.62, 0.67, 0.7], m: 0.05, r: [0.1, 0.25], n: 2.4 },
+  jersey: { set: 'linen', tint: [0.3, 0.032, 0.012], m: 0.1, r: [0.85, 1] },
   chroma: { set: 'linen', tint: [0.05, 0.22, 0.075], m: 0.5, r: [0.85, 1] },
 };
 const EMISSIVE: Record<string, [number, number, number, number]> = {

@@ -17,6 +17,8 @@ export abstract class Production {
   entry: Spot | null = null;
   /** what the camera ought to see */
   abstract interest: P3[];
+  /** done with the hands: no slate, no second take */
+  work = false; closing: [Who, string] | null = null; seed = 1;
   intro: [Who, string][] = []; frame: Frame | null = null; framing = 0; private used = 0;
   constructor(public h: Stage, id: ProductionId, public difficulty: Difficulty) { this.c = contract(id); this.ease = DIFFICULTY[difficulty].ease; }
   /** Set pieces, props and the preparation list. */

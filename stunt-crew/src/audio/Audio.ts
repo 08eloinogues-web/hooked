@@ -1,7 +1,7 @@
 import { settings } from '../core/settings';
 
 type Mat = 'card' | 'wood' | 'metal' | 'rubber' | 'cloth' | 'clay';
-export type Loop = 'water' | 'engine' | 'skid' | 'chase' | 'sea';
+export type Loop = 'water' | 'engine' | 'skid' | 'chase' | 'sea' | 'drill' | 'saw' | 'phone';
 /** Synthesised foley: filtered noise bodies plus a few damped modes per material. No audio files. */
 export class Audio {
   private ctx?: AudioContext; private out!: GainNode; private room!: ConvolverNode; private noise!: AudioBuffer; private hum!: GainNode; private voices = 0; private L = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -43,6 +43,8 @@ export class Audio {
       if (level <= 0) return; const g = c.createGain(); g.gain.value = 0; g.connect(this.out); const noise = (type: BiquadFilterType, f: number, q: number, a: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const v = c.createGain(); v.gain.value = a; s.connect(fl).connect(v).connect(g); s.start(); return fl; };
       if (k === 'water') { const a = noise('bandpass', 1500, 0.7, 0.5), b = noise('lowpass', 420, 2, 0.5); l = { g, set: (q) => { a.frequency.setTargetAtTime(1100 + q * 1500, c.currentTime, 0.08); b.frequency.setTargetAtTime(300 + q * 420, c.currentTime, 0.08); } }; }
       else if (k === 'sea') { noise('lowpass', 380, 0.4, 0.6); noise('bandpass', 900, 0.3, 0.08); l = { g, set: () => {} }; }
+      else if (k === 'drill' || k === 'saw') { const lp = c.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = k === 'saw' ? 2400 : 1100; lp.Q.value = 0.7; lp.connect(g); const os = [1, 2.02, 3.97].map((m) => { const o = c.createOscillator(); o.type = 'sawtooth'; const a = c.createGain(); a.gain.value = 0.3 / m; o.connect(a).connect(lp); o.start(); return { o, m }; }); noise('bandpass', k === 'saw' ? 4200 : 2600, 0.8, 0.35); const base = k === 'saw' ? 210 : 96; l = { g, set: (q) => { for (const { o, m } of os) o.frequency.setTargetAtTime(base * (1.35 - q * 0.6) * m, c.currentTime, 0.03); } }; }
+      else if (k === 'phone') { const lfo = c.createOscillator(), a = c.createGain(), d = c.createGain(); lfo.type = 'square'; lfo.frequency.value = 22; d.gain.value = 0.5; a.gain.value = 0.5; lfo.connect(d).connect(a.gain); for (const f of [1180, 1490]) { const o = c.createOscillator(); o.frequency.value = f; o.connect(a); o.start(); } lfo.start(); a.connect(g); l = { g, set: () => {} }; }
       else if (k === 'skid') { const a = noise('bandpass', 1250, 3.2, 0.8), b = noise('bandpass', 2300, 5, 0.3); l = { g, set: (q) => { a.frequency.setTargetAtTime(900 + q * 600, c.currentTime, 0.05); b.frequency.setTargetAtTime(1900 + q * 800, c.currentTime, 0.05); } }; }
       else { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.Q.value = 1.2; lp.connect(g); const os = [1, 0.5, 1.505].map((m, i) => { const o = c.createOscillator(); o.type = i ? 'square' : 'sawtooth'; const a = c.createGain(); a.gain.value = [0.5, 0.34, 0.12][i]; o.connect(a).connect(lp); o.start(); return { o, m }; }); const air = noise('bandpass', 700, 0.6, 0.3); const base = k === 'chase' ? 40 : 46; l = { g, set: (q) => { for (const { o, m } of os) o.frequency.setTargetAtTime((base + q * 150) * m, c.currentTime, 0.04); lp.frequency.setTargetAtTime(360 + q * 1700, c.currentTime, 0.05); air.frequency.setTargetAtTime(500 + q * 1500, c.currentTime, 0.05); } }; }
       this.loops.set(k, l);
@@ -52,6 +54,9 @@ export class Audio {
   silence() { for (const k of this.loops.keys()) this.loop(k, 0); }
   ratchet(p = 0) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.022, 'bandpass', 2600 + p * 900, 1700, 2.5, 0.16); this.mode(b, t, 330 + p * 120, 0.04, 0.03); }
   clunk(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.05, 'lowpass', 900, 160, 1, 0.34 * p); this.mode(b, t, 148, 0.14, 0.14 * p); this.burst(b, t + 0.02, 0.03, 'highpass', 2500, 2000, 0.7, 0.07 * p); }
+  /** Parcel tape: the least dignified sound in logistics. */
+  rip(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.07, 'bandpass', 1500 + p * 1900, 1300, 1.2, 0.2); }
+  horn(on: number) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); for (const f of [392, 494]) this.mode(b, t, f, on, 0.09, 'sawtooth'); }
   hiss(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.3, 'bandpass', 2100, 3400, 0.8, 0.1 * p); }
   beep(high = false) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.mode(b, t, high ? 1480 : 990, 0.09, 0.07, 'square'); }
   boom() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 1.5, 'lowpass', 900, 40, 0.6, 1.1); this.burst(b, t, 0.18, 'highpass', 900, 500, 0.5, 0.4); this.mode(b, t, 44, 1.1, 0.7); this.mode(b, t, 61, 0.7, 0.4); for (let i = 0; i < 9; i++) this.burst(b, t + 0.15 + Math.random() * 0.8, 0.06, 'bandpass', 800 + Math.random() * 2600, 700, 1.4, 0.1); }

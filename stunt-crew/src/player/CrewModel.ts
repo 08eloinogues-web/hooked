@@ -17,6 +17,9 @@ export class CrewModel {
   hands: Record<Side, HandTarget> = { L: { pos: V(), w: 0 }, R: { pos: V(), w: 0 } };
   /** character-space positions after the last solve, for contact shadows and effects */
   joint: Record<string, THREE.Vector3> = {};
+  /** first person: arms that always reach what they are holding, and no head in front of the eyes */
+  stretch: Record<Side, number> = { L: 1, R: 1 };
+  headless(on: boolean) { this.bones.head.scale.setScalar(on ? 0.001 : 1); }
   private w: Record<string, THREE.Quaternion> = {};
   private align: Record<string, THREE.Quaternion> = {};
   readonly hipHeight: number; readonly legLength: number; private ankle: number;
@@ -62,13 +65,16 @@ export class CrewModel {
     const rd = _a.subVectors(this.rest[child], this.rest[n]).normalize(); const rx = _b.copy(X).addScaledVector(rd, -rd.x).normalize(); _m.makeBasis(rx, rd, _c.crossVectors(rx, rd)); const h = V().copy(hinge).addScaledVector(dir, -hinge.dot(dir)).normalize(); if (h.x < 0) h.negate(); _n.makeBasis(h, dir, V().crossVectors(h, dir)); this.set(n, parent, _q2.setFromRotationMatrix(_n.multiply(_m.transpose())));
   }
 
+  private was = { L: 1, R: 1 };
+  get reach() { return this.rest.upperarmL.distanceTo(this.rest.forearmL) + this.rest.forearmL.distanceTo(this.rest.handL); }
   private arm(s: Side, p: Pose, k: number, lift: number, curl: number) {
     const m = s === 'L' ? 1 : -1; const U = 'upperarm' + s, F = 'forearm' + s, H = 'hand' + s; ax(_q, 0, 0, m * lift); this.set('clavicle' + s, 'chest', _r.copy(this.w.chest).multiply(_q));
     const flex = p[k], abd = p[k + 1], tw = p[k + 2], el = p[k + 3], wr = p[k + 4]; const base = this.w['clavicle' + s];
     const up = V4.copy(base).multiply(_q.setFromAxisAngle(Z, m * abd)).multiply(_r.setFromAxisAngle(X, -flex)).multiply(_s.setFromAxisAngle(Y, -m * tw)); const fo = V5.copy(up).multiply(_q.setFromAxisAngle(X, -el)); const ha = V6.copy(fo).multiply(_q.setFromAxisAngle(Z, m * wr * 0.6)).multiply(_r.setFromAxisAngle(X, -wr));
     const t = this.hands[s]; const S = V().copy(this.bones[U].position).applyQuaternion(base).add(this.joint['clavicle' + s]);
+    const st = this.stretch[s]; if (st !== this.was[s]) { this.was[s] = st; for (const [a, b] of [[F, U], ['twist' + s, F], [H, 'twist' + s]]) this.bones[a].position.copy(this.rest[a]).sub(this.rest[b]).multiplyScalar(st); }
     if (t.w > 0.001) {                                        // two-bone reach towards a held object or a surface
-      const l1 = this.rest[U].distanceTo(this.rest[F]), l2 = this.rest[F].distanceTo(this.rest[H]); const D = V().subVectors(t.pos, S); let d = Math.min(D.length(), (l1 + l2) * 0.995); D.normalize(); const pole = V().set(m * 0.55, -1, -0.35).applyQuaternion(this.w.chest); const side = V().copy(pole).addScaledVector(D, -pole.dot(D)).normalize(); const a = Math.acos(THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+      const l1 = this.rest[U].distanceTo(this.rest[F]) * st, l2 = this.rest[F].distanceTo(this.rest[H]) * st; const D = V().subVectors(t.pos, S); let d = Math.min(D.length(), (l1 + l2) * 0.995); D.normalize(); const pole = V().set(m * 0.55, -1, -0.35).applyQuaternion(this.w.chest); const side = V().copy(pole).addScaledVector(D, -pole.dot(D)).normalize(); const a = Math.acos(THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
       const ud = V().copy(D).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); const fd = V().copy(D).multiplyScalar(d).addScaledVector(ud, -l1).normalize(); const hinge = V().crossVectors(ud, fd).normalize(); const fr = (dir: THREE.Vector3, o: THREE.Quaternion) => { const h = V().copy(hinge).addScaledVector(dir, -hinge.dot(dir)).normalize().negate(); const y = V().copy(dir).negate(); return o.setFromRotationMatrix(_m.makeBasis(h, y, V().crossVectors(h, y))); };
       up.slerp(fr(ud, _q), t.w); fo.slerp(fr(fd, _r), t.w); ha.slerp(_q.copy(_r).multiply(_s.setFromAxisAngle(X, 0.25)), t.w);
     }
