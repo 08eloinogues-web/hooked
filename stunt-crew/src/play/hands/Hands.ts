@@ -13,8 +13,8 @@ const REACH = 2.25, EYE = 1.6;
 interface Thing { id: string; label: string | (() => string); on: () => boolean }
 /** Somewhere a tool does its work: a nut, a screw, a seam. `v` is how far along it is. */
 export interface Point extends Thing {
-  tool: string | null; /** circle the mouse, hold the button, or drag along */ mode: 'turn' | 'hold' | 'sweep'; at: (o: V3) => V3; /** the way the tool faces */ dir: (o: V3) => V3; r: number; v: number; prompt: string; band?: [number, number];
-  /** returns the new value */ work: (h: Hands, turn: number, dt: number) => number; /** button released, or the work has nothing left to give */ rest?: (h: Hands) => void; changed?: (v: number, remote: boolean) => void; /** end of a sweep */ to?: (o: V3) => V3; /** how the tool spins while working */ spin?: number;
+  tool: string | null; /** circle the mouse, hold the button, or drag along */ mode: 'turn' | 'hold' | 'sweep' | 'trazo'; /** sin anillo de progreso: lo que pasa se ve en la cosa misma */ mudo?: boolean; /** cómo se sujeta la herramienta aquí; si falta, apunta a la tarea */ pose?: (W: V3, q: Q4) => void; /** trabajo menudo: la vista se acerca, de 0 a 1 */ cerca?: number; /** dónde van las manos si no es en la tarea misma */ manos?: (d: V3, i: V3) => boolean; /** cuánto se vuelca la regadera, de 0 a 1 */ vuelco?: () => number; at: (o: V3) => V3; /** the way the tool faces */ dir: (o: V3) => V3; r: number; v: number; prompt: string; band?: [number, number];
+  /** returns the new value */ work: (h: Hands, turn: number, dt: number) => number; /** button released, or the work has nothing left to give */ rest?: (h: Hands) => void; changed?: (v: number, remote: boolean) => void; /** al empezar */ empieza?: (h: Hands) => void; /** end of a sweep */ to?: (o: V3) => V3; /** how the tool spins while working */ spin?: number;
 }
 /** Something hinged or sliding that follows the hand directly. */
 export interface Handle extends Thing { at: (v: number, o: V3) => V3; r: number; v: number; speed?: number; /** nothing moves past this */ gate?: (want: number) => number; /** where it drifts when let go */ rest?: (v: number, dt: number) => number; changed?: (v: number, remote: boolean) => void; grab?: () => void; let?: (v: number) => void }
@@ -27,12 +27,14 @@ export interface Sticker { kinds: string[]; onto: (o: Prop) => boolean; stuck: (
 export const halfOf = (o: Prop, out = V()) => { const k = KINDS[o.kind], h = k.half; return out.set(h[0], k.flat ? h[0] : h[1], k.flat ? h[1] : h[2]).multiply(o.scale); };
 /** World-aligned half size of a turned box. */
 const spread = (h: V3, q: Q4, out: V3) => { const e = _m.makeRotationFromQuaternion(q).elements; return out.set(Math.abs(e[0]) * h.x + Math.abs(e[4]) * h.y + Math.abs(e[8]) * h.z, Math.abs(e[1]) * h.x + Math.abs(e[5]) * h.y + Math.abs(e[9]) * h.z, Math.abs(e[2]) * h.x + Math.abs(e[6]) * h.y + Math.abs(e[10]) * h.z); };
+/** por dónde se coge cada herramienta */
+const AGARRE: Record<string, [number, number, number]> = { tijeras: [0, 0, -0.07], mazo: [0, -0.17, 0] };
 const _m = new THREE.Matrix4(), _a = V(), _b = V(), _c = V(), _d = V(), _h = V(), _x = V(), _q = Q(), _r = Q(), _s = Q();
 
 /** Working in first person. Look at a thing and take it; what is held is a real body that is pulled towards where you look,
  *  so it bumps, catches on edges and has to be turned to fit. */
 export class Hands {
-  on = false; cells = new Cells(); held: Prop | null = null; focus: Focus = null; crouch = 0; points: Point[] = []; handles: Handle[] = []; sockets: Socket[] = []; stickers: Sticker[] = []; names = new Map<string, Prop>(); near = false; /** tools come to the hand */ belt = false;
+  on = false; /** cuánto se ha movido la mano en este paso, en píxeles: lo leen los trazos */ dx = 0; dy = 0; cells = new Cells(); held: Prop | null = null; focus: Focus = null; crouch = 0; points: Point[] = []; handles: Handle[] = []; sockets: Socket[] = []; stickers: Sticker[] = []; names = new Map<string, Prop>(); near = false; /** tools come to the hand */ belt = false;
   /** where this job is done by hand; walking in offers first person */
   zones: { x: number; z: number; r: number; text: string }[] = []; busy: Focus = null; eye = V(); dir = V(); drop = 0; hit: { p: V3; n: V3; o: Prop | null } | null = null; reachK = 1; onTake: (o: Prop) => void = () => {}; onLet: (o: Prop) => void = () => {}; onBump: ((o: Prop, v: number) => void) | null = null;
   /** otro uso para las manos, mientras dure: recibe los mandos y devuelve el control al acabar */ mando: ((c: Command) => void) | null = null; pistas: Hint[] = []; /** echar a la bolsa lo que se lleva */ guarda: ((o: Prop) => boolean) | null = null; /** cómo se llama algo en concreto */ nombre: (o: Prop) => string | null = () => null;
@@ -50,7 +52,7 @@ export class Hands {
   thing(net: string, kind: string, x: number, y: number, z: number, yaw = 0, scale?: [number, number, number]) { return this.name(this.h.props.spawn(kind, [x, y, z], yaw, undefined, scale)!, net); }
   forget(o: Prop) { if (this.held === o) this.letGo(); if (o.net) this.names.delete(o.net); for (const s of this.sockets) if (s.by === o) s.by = null; this.follow = this.follow.filter((f) => { if (f.o !== o) return true; this.h.fx.group.remove(f.g); return false; }); this.h.props.remove(o); }
   /** Fix a model to a loose prop: a label, a strip of tape. */
-  attach(g: THREE.Object3D, o: Prop, p: V3, q: Q4) { this.h.fx.group.add(g); this.follow.push({ g, o, p: p.clone(), q: q.clone() }); return g; }
+  attach(g: THREE.Object3D, o: Prop, p: V3, q: Q4) { this.h.fx.group.add(g); const f = { g, o, p: p.clone(), q: q.clone() }; this.follow.push(f); g.userData.giro = f.q; return g; }
   setPoint(p: Point, v: number) { if (p.v === v) return; p.v = v; this.cells.set('p:' + p.id, Math.round(v * 500) / 500); p.changed?.(v, false); }
   setHandle(p: Handle, v: number) { if (p.v === v) return; p.v = v; this.cells.set('h:' + p.id, Math.round(v * 500) / 500); p.changed?.(v, false); }
   pop(text: string, good = true) { ui.set({ pop: { id: ++this.popId, text, good } }); if (good) this.h.audio.sting('coin'); }
@@ -71,7 +73,7 @@ export class Hands {
   }
   /** Where the eyes are, between ticks. */
   view(cam: THREE.PerspectiveCamera, x: number, y: number, z: number, dt: number) {
-    const Y = this.cam.yaw, p = this.cam.pitch, s = this.h.p; this.t += dt; this.swing += s.speed * dt; const bob = Math.min(1, s.speed / 2.5) * 0.012; cam.position.set(x - Math.sin(Y) * 0.1, y + EYE - this.drop + Math.sin(this.swing * 6.4) * bob + Math.sin(this.t * 1.1) * 0.002, z - Math.cos(Y) * 0.1); cam.up.set(0, 1, 0); const roll = Math.sin(this.swing * 3.2) * bob * 0.35; cam.rotation.set(-p + this.tremor * Math.sin(this.t * 47) * 0.004, Y + this.tremor * Math.sin(this.t * 39) * 0.003, roll, 'YXZ'); cam.fov = 62; cam.near = 0.04; cam.updateProjectionMatrix();
+    const Y = this.cam.yaw, p = this.cam.pitch, s = this.h.p; this.t += dt; this.swing += s.speed * dt; const bob = Math.min(1, s.speed / 2.5) * 0.012; cam.position.set(x - Math.sin(Y) * 0.1, y + EYE - this.drop + Math.sin(this.swing * 6.4) * bob + Math.sin(this.t * 1.1) * 0.002, z - Math.cos(Y) * 0.1); cam.up.set(0, 1, 0); const roll = Math.sin(this.swing * 3.2) * bob * 0.35; cam.rotation.set(-p + this.tremor * Math.sin(this.t * 47) * 0.004, Y + this.tremor * Math.sin(this.t * 39) * 0.003, roll, 'YXZ'); const f = this.busy, tz = f?.t === 'point' && f.o.mode === 'trazo', nuevo = this.asoma < 0.01; this.asoma += ((tz ? 1 : 0) - this.asoma) * (1 - Math.exp(-dt * 5)); if (tz) { f.o.at(_c); this.asomaC = f.o.cerca ?? 0; if (nuevo) this.asomaA.copy(_c); this.asomaA.lerp(_c, 1 - Math.exp(-dt * 4)); } if (this.asoma > 0.002) { const u = this.asoma, d = _a.subVectors(this.asomaA, cam.position).setY(0), l = d.length() || 1; _q.copy(cam.quaternion); const low = this.asomaA.y < cam.position.y - 0.25 ? 1 : 0; cam.position.addScaledVector(d, (u * Math.min(0.3 + 0.2 * this.asomaC, l * (0.34 + 0.24 * this.asomaC))) / l); cam.position.y += u * (0.09 - 0.2 * this.asomaC) * low; _m.lookAt(cam.position, this.asomaA, UP); _r.setFromRotationMatrix(_m); cam.quaternion.slerpQuaternions(_q, _r, u); } cam.fov = 62 - 14 * this.asoma * this.asomaC; cam.near = 0.04; cam.updateProjectionMatrix();
   }
 
   // ------------------------------------------------------------------ one tick, before the body moves
@@ -101,6 +103,7 @@ export class Hands {
   }
   private along(o: Point, a: V3) { const b = o.to!(_d); const ab = _x.subVectors(b, a), w = _b.subVectors(this.eye, a); const d = this.dir, A = ab.lengthSq(), B = ab.dot(d), C = ab.dot(w), D = d.dot(w), k = A - B * B; const u = k < 1e-6 ? 0 : clamp((B * D - C) * -1 / k, 0, 1); return a.addScaledVector(ab, u); }
 
+  /** inclinarse sobre lo que se está haciendo */ private asoma = 0; private asomaA = V(); private asomaC = 0;
   private taking: { id: string; name: string } | null = null;
   private press(c: Command) {
     const f = this.focus, click = c.action, e = c.interact; this.taking = null; if (this.busy) return;
@@ -155,9 +158,9 @@ export class Hands {
   }
   /** Tools point along +z of their own model. */
   private pose(p: Point, at: V3, W: V3, wq: Q4, back: number) {
-    const d = p.dir(_d).normalize();
+    if (p.pose && this.busy) { p.pose(W, wq); return; } const d = p.dir(_d).normalize();
     const up = _b.set(0, 1, 0); if (Math.abs(d.y) > 0.8) up.set(-Math.sin(this.cam.yaw), 0, -Math.cos(this.cam.yaw)); const x = _c.crossVectors(up, d).normalize(); _m.makeBasis(x, _a.crossVectors(d, x), _h.copy(d)); wq.setFromRotationMatrix(_m);
-    if (p.tool === 'regadera') { const q = this.cam.yaw, k = this.busy ? 1 : 0.12, g = 0.95, fx = -Math.sin(q), fz = -Math.cos(q), sx = Math.cos(q), sz = -Math.sin(q); wq.setFromAxisAngle(UP, q + Math.PI + g).multiply(_s.setFromAxisAngle(_a.set(1, 0, 0), 0.62 * k)); W.set(at.x + sx * 0.24 - fx * 0.14, at.y + 0.13 - back * 0.25, at.z + sz * 0.24 - fz * 0.14); return; }
+    if (p.tool === 'regadera') { const q = this.cam.yaw, k = this.busy ? p.vuelco?.() ?? 1 : 0.12, g = 0.95, fx = -Math.sin(q), fz = -Math.cos(q), sx = Math.cos(q), sz = -Math.sin(q); wq.setFromAxisAngle(UP, q + Math.PI + g).multiply(_s.setFromAxisAngle(_a.set(1, 0, 0), 0.62 * k)); W.set(at.x + sx * 0.24 - fx * 0.14, at.y + 0.13 - back * 0.25, at.z + sz * 0.24 - fz * 0.14); return; }
     W.copy(at).addScaledVector(d, -0.05 - back);
   }
   private flat(q: Q4) { const n = this.hit!.n, up = _b.set(-Math.sin(this.cam.yaw), 0, -Math.cos(this.cam.yaw)); if (Math.abs(n.y) < 0.5) up.set(0, 1, 0); up.addScaledVector(n, -up.dot(n)).normalize(); const x = _c.crossVectors(up, n).normalize(); _m.makeBasis(x, _a.copy(n), _h.copy(up).negate()); q.setFromRotationMatrix(_m); q.multiply(_s.setFromAxisAngle(UP, this.user)); }
@@ -170,13 +173,17 @@ export class Hands {
 
   // ------------------------------------------------------------------ working on something
   /** an arc seen edge on looks the same coming and going: when in doubt, carry on to the other end */ private way = 1;
-  private begin(f: Exclude<Focus, null>) { this.busy = this.focus = f; this.work = 0; if (f.t === 'handle') { this.way = f.o.v < 0.5 ? 1 : -1; f.o.grab?.(); this.h.audio.cloth(0.7); } else if (f.t === 'point' && f.o.mode === 'turn') this.h.capture(true); }
+  private begin(f: Exclude<Focus, null>) { this.busy = this.focus = f; this.work = 0; if (f.t === 'handle') { this.way = f.o.v < 0.5 ? 1 : -1; f.o.grab?.(); this.h.audio.cloth(0.7); } else if (f.t === 'point' && (f.o.mode === 'turn' || f.o.mode === 'trazo')) this.h.capture(true); if (f.t === 'point') f.o.empieza?.(this); }
+  /** Lo que estaba sujeto se suelta y se queda en la mano. */
+  arranca(o: Prop) { this.endWork(); this.take(o); }
+  /** Deja lo que estuviera haciendo. */
+  deja() { this.endWork(); }
   private endWork() { const f = this.busy; if (!f) return; this.busy = null; this.tremor = 0; this.h.capture(false); if (f.t === 'point') f.o.rest?.(this); else if (f.t === 'handle') f.o.let?.(f.o.v); }
   private working(c: Command) {
-    const f = this.busy!; if (!c.hold || ((f.t === 'point' || f.t === 'handle') && !f.o.on())) { this.endWork(); this.pick(); return; } this.ray();
+    this.dx = clamp(c.aimX, -60, 60); this.dy = clamp(c.aimY, -60, 60); const f = this.busy!; if (!c.hold || ((f.t === 'point' || f.t === 'handle') && !f.o.on())) { this.endWork(); this.pick(); return; } this.ray();
     if (f.t === 'handle') { // follow the eyes: the value whose grip lies closest to the line of sight
       const o = f.o; let best = 1e9, bv = o.v; for (let i = -24; i <= 24; i++) { const v = clamp(o.v + i * 0.012, 0, 1); o.at(v, _c); _a.subVectors(_c, this.eye); const d = Math.max(0.1, _a.dot(this.dir)), e = Math.sqrt(Math.max(0, _a.lengthSq() - d * d)) / d + Math.abs(i) * 1e-5 + (i * this.way < 0 ? Math.abs(i) * 0.0015 : 0); if (e < best) { best = e; bv = v; } } const sp = (o.speed ?? 2.4) * STEP; let v = o.v + clamp(bv - o.v, -sp, sp); if (o.gate) { const g = o.gate(v); v = g > v && v < o.v ? v : g; } this.setHandle(o, v);
-    } else if (f.t === 'point') { const o = f.o; const t = clamp(c.turn, -0.5, 0.5); if (o.mode === 'turn') this.work += t; const old = o.v; this.setPoint(o, clamp(o.work(this, t, STEP), 0, 1)); if (o.mode === 'hold') { this.tremor = 1; void old; } }
+    } else if (f.t === 'point') { const o = f.o; const t = clamp(c.turn, -0.5, 0.5); if (o.mode === 'turn') this.work += t; const old = o.v; const v = clamp(o.work(this, t, STEP), 0, 1); this.setPoint(o, v); if (o.mode === 'hold') { this.tremor = 1; void old; } }
   }
 
   // ------------------------------------------------------------------ housekeeping, first person or not
@@ -198,8 +205,9 @@ export class Hands {
   /** Hands go where the work is. */
   private arms() {
     const s = this.h.p, o = this.held; s.handL = s.handR = null; s.bend = this.crouch * 0.3; const y = this.cam.yaw, r = _x.set(Math.cos(y), 0, -Math.sin(y)); const f = this.busy;
-    if (o) { const h = halfOf(o, _h), e = spread(h, o.quat, _b), w = Math.abs(r.x) * e.x + Math.abs(r.z) * e.z; if (KINDS[o.kind].tool) { s.handR = [o.pos.x, o.pos.y - 0.01, o.pos.z]; if (f?.t === 'point' && f.o.mode === 'turn') { const g = _a.set(0, 0, -0.07).applyQuaternion(o.quat).add(o.pos); s.handR = [g.x, g.y, g.z]; const p = f.o.at(_c); s.handL = [p.x - r.x * 0.12, p.y, p.z - r.z * 0.12]; } }
+    if (o) { const h = halfOf(o, _h), e = spread(h, o.quat, _b), w = Math.abs(r.x) * e.x + Math.abs(r.z) * e.z; if (KINDS[o.kind].tool) { s.handR = [o.pos.x, o.pos.y - 0.01, o.pos.z]; const m = AGARRE[o.kind]; if (m) { const g = _a.set(...m).applyQuaternion(o.quat).add(o.pos); s.handR = [g.x, g.y, g.z]; } if (f?.t === 'point' && f.o.mode === 'turn') { const g = _a.set(0, 0, -0.07).applyQuaternion(o.quat).add(o.pos); s.handR = [g.x, g.y, g.z]; const p = f.o.at(_c); s.handL = [p.x - r.x * 0.12, p.y, p.z - r.z * 0.12]; } }
       else { s.handR = [o.pos.x + r.x * (w + 0.015), o.pos.y - e.y * 0.25, o.pos.z + r.z * (w + 0.015)]; if (w > 0.055 || o.body.mass() > 2) s.handL = [o.pos.x - r.x * (w + 0.015), o.pos.y - e.y * 0.25, o.pos.z - r.z * (w + 0.015)]; } }
+    if (f?.t === 'point' && !o && f.o.manos) { const dos = f.o.manos(_c, _a); s.handR = [_c.x, _c.y, _c.z]; if (dos) s.handL = [_a.x, _a.y, _a.z]; } else if (f?.t === 'point' && !o) { const p = f.o.at(_c); s.handR = [p.x, p.y, p.z]; }
     if (f?.t === 'handle') { const p = f.o.at(f.o.v, _c); s.handR = [p.x, p.y, p.z]; }
   }
   /** One label by the reticle, the two or three things the buttons do, and how far along the work is. */
@@ -207,7 +215,7 @@ export class Hands {
     if (this.mando) { hints.push(...this.pistas); if (ui.get().hand) ui.set({ hand: null }); return; }
     const to = this.taking; if (to) { hints.push({ key: 'click', text: 'Dárselo' }); if (this.lastGood !== 'give' + to.id || !ui.get().hand) { this.lastGood = 'give' + to.id; ui.set({ hand: { label: to.name, v: -1, band: null, kind: 'give', busy: false } }); } return; }
     const f = this.busy ?? this.focus, o = this.held; let label = '', v = -1, band: [number, number] | null = null; const text = (t: Thing) => (typeof t.label === 'function' ? t.label() : t.label);
-    if (f?.t === 'point') { label = text(f.o); v = f.o.v; band = f.o.band ?? null; hints.push({ key: f.o.mode === 'turn' ? (this.busy ? 'turn' : 'hold') : 'hold', text: f.o.prompt }); } else if (f?.t === 'handle') { label = text(f.o); hints.push({ key: 'hold', text: 'Mantén y mueve' }); } else if (f?.t === 'socket') { label = text(f.o); hints.push({ key: 'click', text: 'Encajar' }); } else if (f?.t === 'stick') { label = 'Pegar aquí'; hints.push({ key: 'click', text: 'Pegar' }); } else if (f?.t === 'prop') { label = o ? '' : this.nombre(f.o) ?? KINDS[f.o.kind].label; if (!o) hints.push({ key: 'click', text: 'Coger' }); }
+    if (f?.t === 'point') { label = text(f.o); v = f.o.mudo ? -1 : f.o.v; band = f.o.band ?? null; hints.push({ key: f.o.mode === 'turn' ? (this.busy ? 'turn' : 'hold') : f.o.mode === 'trazo' && this.busy ? 'trazo' : 'hold', text: f.o.prompt }); } else if (f?.t === 'handle') { label = text(f.o); hints.push({ key: 'hold', text: 'Mantén y mueve' }); } else if (f?.t === 'socket') { label = text(f.o); hints.push({ key: 'click', text: 'Encajar' }); } else if (f?.t === 'stick') { label = 'Pegar aquí'; hints.push({ key: 'click', text: 'Pegar' }); } else if (f?.t === 'prop') { label = o ? '' : this.nombre(f.o) ?? KINDS[f.o.kind].label; if (!o) hints.push({ key: 'click', text: 'Coger' }); }
     if (o && !this.busy) { if (!KINDS[o.kind].tool) { if (f?.t !== 'socket' && f?.t !== 'stick') hints.push({ key: 'click', text: 'Dejar' }); hints.push({ key: 'quarter', text: 'Girar' }); if (!o.kind.startsWith('pre_')) hints.push({ key: 'tip', text: this.nombre(o) ? 'A la bolsa' : 'Volcar' }); } else hints.push({ key: 'interact', text: 'Dejar' }); } if (!this.busy) { if (!o && !f) hints.push({ key: 'crouch', text: 'Agacharse' }, { key: 'view', text: 'Salir' }); }
     const q = Math.round(v * 50) / 50, old = ui.get().hand; const key = `${label}|${q}|${f?.t ?? ''}|${this.busy ? 1 : 0}`; if (key !== this.lastGood || !old) { this.lastGood = key; ui.set({ hand: { label, v: q, band, kind: f?.t ?? '', busy: !!this.busy } }); }
   }

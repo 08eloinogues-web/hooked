@@ -17,7 +17,7 @@ def gear():
     out = {}; rnd = random.Random(4)
     def new(n): k = out[n] = Kit(); k.seg = 9; return k
     import coches; k = new('rueda'); k.push((0,0,0),rz=math.pi); coches.rueda(k,'diez',.33,.21); k.pop()   # la misma rueda que llevan los coches, vista hacia fuera
-    import work; work.add(out, new, label); import organ; organ.add(out, new, label); import mundo; mundo.add(out, new, label); import plantas; plantas.add(out, new, label); import muebles; muebles.add(new, label); return out
+    import work; work.add(out, new, label); import organ; organ.add(out, new, label); import mundo; mundo.add(out, new, label); import plantas; plantas.add(out, new, label); import muebles; muebles.add(new, label); import oficios; oficios.add(out, new, label); return out
 
 if __name__ == '__main__':
     P = [(f'{n}__{m}', m, dict(POSITION=np.concatenate(b.v), NORMAL=np.concatenate(b.n), TEXCOORD_0=np.concatenate(b.uv)), b.f) for n, k in gear().items() for (g, m), b in k.bufs.items()]

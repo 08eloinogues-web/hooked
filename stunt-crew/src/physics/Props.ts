@@ -54,6 +54,8 @@ export const KINDS: Record<string, Kind> = {
   bruto_ambar: { shape: 'cyl', half: [0.056, 0.06, 0.056], density: 800, friction: 0.8, bounce: 0.05, damping: 2, hand: true, label: 'Ámbar en bruto', sound: 'clay' },
   bruto_glaciar: { shape: 'cyl', half: [0.056, 0.06, 0.056], density: 800, friction: 0.8, bounce: 0.05, damping: 2, hand: true, label: 'Glaciar en bruto', sound: 'clay' },
   regadera: { shape: 'box', half: [0.09, 0.09, 0.12], density: 220, friction: 0.8, bounce: 0.02, damping: 2, hand: true, tool: true, label: 'Regadera', sound: 'metal' },
+  tijeras: { shape: 'box', half: [0.03, 0.006, 0.09], density: 900, friction: 0.8, bounce: 0.02, damping: 2, hand: true, tool: true, label: 'Tijeras de podar', sound: 'metal' },
+  mazo: { shape: 'box', half: [0.022, 0.11, 0.038], off: [0, -0.1, 0], density: 900, friction: 0.8, bounce: 0.02, damping: 2, hand: true, tool: true, label: 'Mazo', sound: 'wood' },
   cepillo: { shape: 'box', half: [0.026, 0.02, 0.095], density: 400, friction: 0.8, bounce: 0.02, damping: 2, hand: true, tool: true, label: 'Cepillo', sound: 'wood' },
   // --- envases, sus cierres y los precintos
   bolsa: { shape: 'cyl', half: [0.09, 0.082, 0.09], density: 200, friction: 1, bounce: 0, damping: 3, hand: true, label: 'Bolsa abierta', sound: 'cloth' },

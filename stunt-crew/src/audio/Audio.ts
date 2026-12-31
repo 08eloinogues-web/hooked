@@ -1,7 +1,7 @@
 import { settings } from '../core/settings';
 
 type Mat = 'card' | 'wood' | 'metal' | 'rubber' | 'cloth' | 'clay';
-export type Loop = 'water' | 'engine' | 'skid' | 'chase' | 'sea' | 'lluvia' | 'drill' | 'saw' | 'phone' | 'ciudad' | 'gente' | 'grillos' | 'fluor' | 'paso';
+export type Loop = 'water' | 'engine' | 'skid' | 'chase' | 'sea' | 'lluvia' | 'drill' | 'saw' | 'phone' | 'ciudad' | 'gente' | 'grillos' | 'fluor' | 'paso' | 'vapor' | 'tambor';
 export type Musica = '' | 'llegada' | 'calma' | 'tension' | 'logro';
 /** Acordes de cada escena, en semitonos desde un la grave, y cuánto dura cada uno. */
 const PIEZAS: Record<Exclude<Musica, ''>, { A: number[][]; seg: number; brillo: number; pulso: number }> = { llegada: { A: [[0, 7, 12, 15, 19], [-4, 3, 8, 12, 19], [3, 10, 15, 19, 22], [-2, 5, 10, 14, 17]], seg: 5.2, brillo: 900, pulso: 0.65 }, calma: { A: [[0, 7, 14, 15], [-4, 3, 10, 12], [-7, 0, 8, 12], [-5, 2, 7, 14]], seg: 6.4, brillo: 620, pulso: 0 }, tension: { A: [[0, 1, 7, 12], [0, 3, 6, 12], [-1, 6, 8, 11], [0, 1, 6, 13]], seg: 4.8, brillo: 480, pulso: 1.2 }, logro: { A: [[3, 10, 15, 19, 22], [-2, 5, 14, 17, 22], [0, 7, 15, 19, 24]], seg: 2.6, brillo: 1300, pulso: 0.32 } };
@@ -63,6 +63,8 @@ export class Audio {
     if (!l) {
       if (level <= 0) return; const g = c.createGain(); g.gain.value = 0; g.connect(this.out); const noise = (type: BiquadFilterType, f: number, q: number, a: number) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const v = c.createGain(); v.gain.value = a; s.connect(fl).connect(v).connect(g); s.start(); return fl; };
       if (k === 'water') { const a = noise('bandpass', 1500, 0.7, 0.5), b = noise('lowpass', 420, 2, 0.5); l = { g, set: (q) => { a.frequency.setTargetAtTime(1100 + q * 1500, c.currentTime, 0.08); b.frequency.setTargetAtTime(300 + q * 420, c.currentTime, 0.08); } }; }
+      else if (k === 'vapor') { const a = noise('highpass', 3200, 0.5, 0.5), d = noise('bandpass', 1900, 1.2, 0.35); l = { g, set: (q) => { a.frequency.setTargetAtTime(2400 + q * 2600, c.currentTime, 0.06); d.frequency.setTargetAtTime(1500 + q * 900, c.currentTime, 0.06); } }; }
+      else if (k === 'tambor') { /* p: 0..1 el tono; el batido desaparece al acercarse a la figura */ const os = [1, 1, 2.01].map((m, i) => { const o = c.createOscillator(); o.type = i === 2 ? 'triangle' : 'sine'; const v = c.createGain(); v.gain.value = [0.5, 0.5, 0.12][i]; o.connect(v).connect(g); o.start(); return { o, m }; }); const gr = noise('bandpass', 2600, 0.8, 0.05); l = { g, set: (q) => { const f = 92 + (q % 1) * 190, bate = Math.floor(q) * 0.5; os.forEach(({ o, m }, i) => o.frequency.setTargetAtTime(f * m + (i === 1 ? bate : 0), c.currentTime, 0.03)); gr.frequency.setTargetAtTime(1500 + (q % 1) * 2600, c.currentTime, 0.05); } }; }
       else if (k === 'lluvia') { noise('highpass', 2600, 0.3, 0.32); noise('bandpass', 850, 0.4, 0.3); l = { g, set: () => {} }; }
       else if (k === 'sea') { noise('lowpass', 380, 0.4, 0.6); noise('bandpass', 900, 0.3, 0.08); l = { g, set: () => {} }; }
       else if (k === 'drill' || k === 'saw') { const lp = c.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = k === 'saw' ? 2400 : 1100; lp.Q.value = 0.7; lp.connect(g); const os = [1, 2.02, 3.97].map((m) => { const o = c.createOscillator(); o.type = 'sawtooth'; const a = c.createGain(); a.gain.value = 0.3 / m; o.connect(a).connect(lp); o.start(); return { o, m }; }); noise('bandpass', k === 'saw' ? 4200 : 2600, 0.8, 0.35); const base = k === 'saw' ? 210 : 96; l = { g, set: (q) => { for (const { o, m } of os) o.frequency.setTargetAtTime(base * (1.35 - q * 0.6) * m, c.currentTime, 0.03); } }; }
@@ -105,6 +107,16 @@ export class Audio {
   private hablando: (() => void) | null = null; callaVoz() { this.hablando?.(); this.hablando = null; if (settings.get().voces) globalThis.speechSynthesis?.cancel(); }
   silence() { for (const k of this.loops.keys()) this.loop(k, 0); }
   ratchet(p = 0) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.022, 'bandpass', 2600 + p * 900, 1700, 2.5, 0.16); this.mode(b, t, 330 + p * 120, 0.04, 0.03); }
+  /** Tierra que cae o se mueve con la mano. */
+  tierra(p = 1) { if (!this.ctx || this.voices > 60) return; const t = this.ctx.currentTime, b = this.bus(); for (let i = 0; i < 3; i++) this.burst(b, t + i * 0.018 + Math.random() * 0.02, 0.05 + Math.random() * 0.04, 'bandpass', 520 + Math.random() * 700, 260, 0.8, 0.09 * p); this.burst(b, t, 0.09, 'lowpass', 260, 90, 0.8, 0.12 * p); }
+  /** Tijeras: 0 se abren, 1 cierran y cortan. */
+  tijera(k: 0 | 1) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, k ? 0.045 : 0.09, 'bandpass', k ? 5200 : 3400, k ? 2600 : 4800, 2.4, k ? 0.2 : 0.06); if (k) { this.mode(b, t + 0.012, 3150, 0.07, 0.035, 'triangle'); this.mode(b, t + 0.02, 4720, 0.05, 0.02); this.burst(b, t + 0.02, 0.03, 'bandpass', 1500, 700, 1.2, 0.16); } }
+  /** Un tallo que cede, una hoja que se parte. */
+  crujido(p = 1) { if (!this.ctx || this.voices > 60) return; const t = this.ctx.currentTime, b = this.bus(); for (let i = 0; i < 2 + p * 3; i++) this.burst(b, t + i * 0.021 * (0.6 + Math.random()), 0.014 + Math.random() * 0.02, 'bandpass', 1300 + Math.random() * 2200, 800, 2.2, 0.16 * p); }
+  /** Un bicho que salta de hoja en hoja. */
+  salto(at: { x: number; y: number; z: number }) { if (!this.ctx || this.voices > 50) return; const t = this.ctx.currentTime, b = this.bus(at); this.burst(b, t, 0.02, 'bandpass', 3800, 2200, 3, 0.1); this.burst(b, t + 0.31, 0.016, 'bandpass', 2600, 1800, 3, 0.07); }
+  /** El mazo sobre la costra: flojo, en su punto o de más. */
+  talla(k: 'flojo' | 'bien' | 'pasa', f = 1) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.03, 'bandpass', 1900, 700, 1.2, k === 'flojo' ? 0.16 : 0.4); this.mode(b, t, 210, 0.07, k === 'flojo' ? 0.14 : 0.3, 'triangle'); if (k === 'bien') { for (const [m, d, g] of [[1, 1.3, 0.12], [2.76, 0.7, 0.05], [5.4, 0.35, 0.025]]) this.mode(b, t + 0.01, 620 * f * m, d, g); for (let i = 0; i < 5; i++) this.burst(b, t + 0.05 + Math.random() * 0.2, 0.018, 'bandpass', 3200 + Math.random() * 2400, 2400, 3, 0.09); } if (k === 'pasa') { this.burst(b, t, 0.16, 'highpass', 2600, 1400, 0.7, 0.3); this.mode(b, t, 1730, 0.12, 0.08, 'square'); } }
   clunk(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 0.05, 'lowpass', 900, 160, 1, 0.34 * p); this.mode(b, t, 148, 0.14, 0.14 * p); this.burst(b, t + 0.02, 0.03, 'highpass', 2500, 2000, 0.7, 0.07 * p); }
   /** Parcel tape: the least dignified sound in logistics. */
   rip(p = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.07, 'bandpass', 1500 + p * 1900, 1300, 1.2, 0.2); }

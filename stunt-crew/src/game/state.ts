@@ -2,7 +2,7 @@ import { Store } from '../core/store';
 import type { Entry } from '../org/org';
 
 export type Screen = 'loading' | 'cover' | 'menu' | 'play' | 'paused' | 'error';
-export type PromptKey = 'interact' | 'action' | 'jump' | 'sprint' | 'move' | 'look' | 'hold' | 'turn' | 'updown' | 'pull' | 'rotate' | 'leave' | 'aim' | 'phone' | 'bolsa' | 'recarga' | 'guardar' | 'drive' | 'handbrake' | 'yes' | 'no' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view';
+export type PromptKey = 'interact' | 'action' | 'jump' | 'sprint' | 'move' | 'look' | 'hold' | 'turn' | 'trazo' | 'updown' | 'pull' | 'rotate' | 'leave' | 'aim' | 'phone' | 'bolsa' | 'recarga' | 'guardar' | 'drive' | 'handbrake' | 'yes' | 'no' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view';
 export interface Prompt { key: PromptKey; text: string }
 /** Dónde está quien juega: en su local, en la calle o de paso. '' es sin empezar. */
 export type Phase = '' | 'base' | 'mundo' | 'travel' | 'night';

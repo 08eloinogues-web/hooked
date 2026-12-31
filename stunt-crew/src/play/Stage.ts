@@ -13,7 +13,7 @@ import type { Actor, Gesture, Who } from './Cast';
 import { Fx, Marker } from './Fx';
 import { Hands } from './hands/Hands';
 
-export type Key = 'interact' | 'action' | 'hold' | 'turn' | 'updown' | 'pull' | 'rotate' | 'leave' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view' | 'guardar' | 'bolsa';
+export type Key = 'interact' | 'action' | 'hold' | 'turn' | 'trazo' | 'updown' | 'pull' | 'rotate' | 'leave' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view' | 'guardar' | 'bolsa';
 export interface Hint { key: Key; text: string }
 export interface Meter { label: string; v: number; lo?: number; hi?: number }
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
