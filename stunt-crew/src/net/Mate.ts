@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { G, groups, Physics, RAPIER } from '../physics/Physics';
+import type { Vehiculo } from '../play/Vehiculo';
 import { Gesture, gesturing, blank } from '../play/Cast';
 import { Animator } from '../player/Animator';
 import { CrewModel } from '../player/CrewModel';
@@ -11,7 +12,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const MODES: Mode[] = ['ground', 'air', 'recover', 'seat'];
 export const GESTURES: Gesture[] = ['', 'wave', 'clap', 'shrug', 'facepalm', 'cheer', 'point'];
 const DYE: Record<string, [number, number, number]> = { look_bone: [0.42, 0.38, 0.31], look_red: [0.3, 0.032, 0.012], look_navy: [0.018, 0.034, 0.07] };
-export interface Body { x: number; y: number; z: number; vx: number; vz: number; yaw: number; speed: number; mode: number; lands: number; hit: number; carry: number; look: number; pitch: number; bend: number; L: P3 | null; R: P3 | null; gest: number; soft: boolean }
+export interface Body { x: number; y: number; z: number; vx: number; vz: number; yaw: number; speed: number; mode: number; lands: number; hit: number; carry: number; look: number; pitch: number; bend: number; L: P3 | null; R: P3 | null; gest: number; soft: boolean; /** el coche que lleva: número, sitio, giro, velocidad y volante */ auto: number[] | null }
 
 /** Otra persona en la partida: the same body and the same animator, led by what their own game says they are doing. */
 export class Mate {
@@ -29,5 +30,7 @@ export class Mate {
     const near = (o: P3 | null, n: P3 | null): P3 | null => (n ? (o ? [o[0] + (n[0] - o[0]) * 0.35, o[1] + (n[1] - o[1]) * 0.35, o[2] + (n[2] - o[2]) * 0.35] : n) : null); s.handL = near(s.handL, b.L); s.handR = near(s.handR, b.R); if (!b.L && !b.R && b.gest) gesturing(s, GESTURES[b.gest] ?? '', 1, this.t, null);
   }
   draw(dt: number, ambient: number, eye?: THREE.Vector3) { this.m.root.visible = this.visible && !(eye && Math.hypot(eye.x - this.s.x, eye.z - this.s.z) < 0.42 && Math.abs(eye.y - this.s.y - 1) < 1); if (!this.visible) return; this.anim.update(this.s, dt); this.m.root.position.set(this.s.x, this.s.y, this.s.z); this.m.root.rotation.y = this.s.yaw; this.fx.setAmbient(ambient * 0.85); }
+  /** Se sienta al volante de un coche de aquí. Devuelve cómo levantarle. */
+  sienta(v: Vehiculo) { return v.sienta(this.m); }
   gone() { this.scene.remove(this.m.root); }
 }

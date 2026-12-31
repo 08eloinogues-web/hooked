@@ -35,6 +35,11 @@ export class Car {
     // a car pressed onto the road by its own shape, so it stays planted at speed
     if (down > 2) b.applyImpulse({ x: 0, y: -a * a * 0.35 * STEP * (S.mass / 1150), z: 0 }, true);
   }
+  /** Lo lleva otra persona desde su partida: aquí sigue su sitio, sólido y sin motor propio. */
+  guia(a: number[] | null) {
+    const b = this.body; if (!a) { b.setBodyType(0, true); this.settle = 0.5; this.v0 = { x: 0, y: 0, z: 0 }; return; } this.prev.p.copy(this.now.p); this.prev.q.copy(this.now.q); if (!b.isKinematic()) b.setBodyType(2, true);
+    const p = _v.set(a[1] + a[8] * 0.08, a[2], a[3] + a[9] * 0.08), lejos = p.distanceTo(this.now.p) > 6, q = _q.set(a[4], a[5], a[6], a[7]).normalize(); if (!lejos) { p.lerpVectors(this.now.p, p, 0.22); q.slerpQuaternions(this.now.q, q.clone(), 0.22); } if (lejos) { b.setTranslation(p, true); b.setRotation(q, true); } b.setNextKinematicTranslation(p); b.setNextKinematicRotation(q); this.speed += (a[10] - this.speed) * 0.2; this.steer += (a[11] - this.steer) * 0.2; this.settle = 0.5; this.frena = false; this.vc.updateVehicle(STEP, undefined, groups(G.PLAYER, G.WORLD));
+  }
   after() {
     const t = this.body.translation(), r = this.body.rotation(), v = this.body.linvel(); this.now.p.set(t.x, t.y, t.z); this.now.q.set(r.x, r.y, r.z, r.w); const f = _v.set(1, 0, 0).applyQuaternion(this.now.q); this.yaw = Math.atan2(f.x, f.z); const lat = Math.abs(-f.z * v.x + f.x * v.z); this.slip += (Math.min(1, Math.max(0, lat - 1.6) / 5) * (this.airborne ? 0 : 1) - this.slip) * 0.2;
     if (this.settle > 0) this.settle -= STEP; else { const dv = Math.hypot(v.x - this.v0.x, (v.y - this.v0.y) * 0.45, v.z - this.v0.z); if (dv > 1.7) { this.hits++; this.health = Math.max(0, this.health - Math.min(0.34, (dv - 1.1) * 0.034) / this.spec.armour); this.onHit(dv); } } this.v0 = { x: v.x, y: v.y, z: v.z }; if (t.y < -0.9) this.wet = true;
