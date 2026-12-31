@@ -40,11 +40,11 @@ export const ITEMS: Item[] = [
 export type PlaceId = 'warehouse' | 'port';
 export const PLACES: Record<PlaceId, { name: string; slate: string }> = { warehouse: { name: 'Warehouse Studio', slate: 'Stage 01' }, port: { name: 'Pier 9', slate: 'Container terminal, 18:40' } };
 
-export type ProductionId = 'green_thumb' | 'last_second' | 'collapsing_set' | 'big_escape' | 'wrong_hero' | 'high_speed' | 'perfect_take' | 'fragile' | 'ran_yesterday';
+export type ProductionId = 'green_thumb' | 'last_second' | 'collapsing_set' | 'big_escape' | 'wrong_hero' | 'high_speed' | 'perfect_take' | 'fragile' | 'ran_yesterday' | 'send_derek';
 export interface Goal { id: string; text: string; pay: number; optional?: boolean }
 export interface Contract {
   /** 'work' is done by hand and tested once; everything else is shot */
-  kind?: 'work'; id: ProductionId; title: string; company: string; mark: 'leaf' | 'box' | 'arch' | 'wave' | 'mask' | 'chevron' | 'ring' | 'freight' | 'cog'; place: PlaceId; level: number;
+  kind?: 'work'; id: ProductionId; title: string; company: string; mark: 'leaf' | 'box' | 'arch' | 'wave' | 'mask' | 'chevron' | 'ring' | 'freight' | 'cog' | 'ramp'; place: PlaceId; level: number;
   base: number; rep: number; quality: number; par: number; timeBonus: number;
   pitch: string; brief: string; goals: Goal[];
 }
@@ -73,6 +73,9 @@ export const CONTRACTS: Contract[] = [
     goals: [{ id: 'main', text: 'Finish the shot', pay: 2000 }, { id: 'beats', text: 'Hit all six beats', pay: 1200, optional: true }, { id: 'clean', text: 'Do not break anything you were not asked to', pay: 600, optional: true }] },
 ];
 CONTRACTS.unshift(
+  { id: 'send_derek', kind: 'work', title: 'SEND DEREK', company: 'Meridian Stunts', mark: 'ramp', place: 'warehouse', level: 0, base: 460, rep: 30, quality: 360, par: 0, timeBonus: 0,
+    pitch: 'We insure the dummy, not the ramp.', brief: 'Cut it, screw it down, plug it in, and launch Derek.',
+    goals: [{ id: 'main', text: 'Derek lands on the mats', pay: 280 }, { id: 'far', text: 'He clears the distance on the board', pay: 160 }, { id: 'flush', text: 'Every screw flush', pay: 110, optional: true }, { id: 'waste', text: 'One cut for every board', pay: 90, optional: true }] },
   { id: 'ran_yesterday', kind: 'work', title: 'IT RAN YESTERDAY', company: 'Calder Motor Works', mark: 'cog', place: 'warehouse', level: 0, base: 430, rep: 28, quality: 340, par: 0, timeBonus: 0,
     pitch: 'One picture car, several opinions about what is wrong with it.', brief: 'Fix the engine, change the wheel, fit the smoke. Then Dov slides it.',
     goals: [{ id: 'main', text: 'It drives, slides and stops', pay: 280 }, { id: 'smoke', text: 'Smoke during the slide', pay: 140 }, { id: 'click', text: 'Every wheel nut to the click', pay: 120, optional: true }, { id: 'tidy', text: 'Leave nothing under the bonnet', pay: 80, optional: true }] },

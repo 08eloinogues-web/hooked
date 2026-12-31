@@ -15,7 +15,7 @@ export const KINDS: Record<string, Kind> = {
   drum: { shape: 'cyl', half: [0.29, 0.44, 0.29], density: 110, friction: 0.45, bounce: 0.12, damping: 0.15, label: 'Drum', sound: 'metal' },
   cone: { shape: 'cone', half: [0.2, 0.36, 0.2], density: 70, friction: 0.7, bounce: 0.15, damping: 0.4, carry: true, label: 'Cone', sound: 'rubber' },
   tyre: { shape: 'cyl', half: [0.33, 0.11, 0.33], density: 120, friction: 0.9, bounce: 0.35, damping: 0.3, carry: true, label: 'Tyre', sound: 'rubber' },
-  mat: { shape: 'box', half: [1.2, 0.17, 0.7], density: 30, friction: 0.9, bounce: 0, damping: 0.8, soft: true, label: 'Crash mat', sound: 'cloth' },
+  mat: { shape: 'box', half: [1.2, 0.17, 0.7], density: 30, friction: 0.9, bounce: 0, damping: 0.8, soft: true, hand: true, label: 'Crash mat', sound: 'cloth' },
   barricade: { shape: 'box', half: [0.85, 0.5, 0.26], density: 42, friction: 0.6, bounce: 0.08, damping: 0.2, label: 'Barricade', sound: 'metal' },
   case: { shape: 'box', half: [0.4, 0.42, 0.275], density: 120, friction: 0.18, bounce: 0.05, damping: 0.25, label: 'Flight case', sound: 'metal' },
   can: { shape: 'cyl', half: [0.14, 0.15, 0.14], density: 250, friction: 0.7, bounce: 0.05, damping: 0.6, carry: true, label: 'Watering can', sound: 'metal' },
