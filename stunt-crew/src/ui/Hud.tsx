@@ -1,16 +1,17 @@
+import { Purse } from './Escena';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import { useStore } from '../core/store';
 import type { Game } from '../game/Game';
 import { ui } from '../game/state';
-import { LEVELS, NAMES, PersonId, PRODUCTS } from '../org/catalog';
-import { euro, Kind, levelOf, org } from '../org/org';
+import { NAMES, PersonId, PRODUCTS } from '../org/catalog';
+import { euro, Kind, org } from '../org/org';
 import { Layer } from './App';
 import { Mochila } from './Bolsa';
 import { Minimapa } from './Mapa';
 import { cara, cosa, Cuenta, Glyph, I, Typed } from './marks';
 
-const quien = (name: string) => (Object.keys(NAMES) as PersonId[]).find((k) => NAMES[k].name === name) ?? 'mara';
+const quien = (name: string) => (Object.keys(NAMES) as PersonId[]).find((k) => NAMES[k].name === name) ?? 'rafa';
 function Speech() { const l = useStore(ui, (s) => (s.phone || s.bolsa || s.dialogo ? null : s.line)); return l && <div className="speech" key={l.id} style={{ ['--hold' as string]: l.hold + 's' }}><img src={cara(quien(l.who))} alt="" /><div><b>{l.who}<small>{l.role}</small></b><p><Typed text={l.text} /></p></div></div>; }
 function Tasks() { const t = useStore(ui, (s) => s.tasks), p = useStore(ui, (s) => s.phase), hide = useStore(ui, (s) => s.bolsa || !!s.dialogo || s.phone); if (p !== 'base' || hide || !t.length) return null; const now = t.findIndex((q) => !q.done), short = t.length > 5, all = t.map((q, i) => [q, i] as const), list = short ? all.filter(([q]) => !q.done).slice(0, 3) : all; return <div className="tasks"><b>Ahora{short && <small>{t.filter((q) => q.done).length} de {t.length}</small>}</b><ol>{list.map(([q, i]) => <li key={q.id + q.text} className={q.done ? 'done' : i === now ? 'now' : ''}><span>{q.text}</span>{q.count && <em>{q.count}</em>}</li>)}</ol></div>; }
 function MeterBar() { const m = useStore(ui, (s) => s.meter); if (!m) return null; const good = m.lo === undefined || (m.v >= m.lo && m.v <= (m.hi ?? 1)); return <div className={'meter' + (good && m.lo !== undefined ? ' good' : '')}><span>{m.label}</span><div>{m.lo !== undefined && <u style={{ left: m.lo * 100 + '%', width: ((m.hi ?? 1) - m.lo) * 100 + '%' }} />}<i style={{ width: Math.max(0, Math.min(1, m.v)) * 100 + '%' }} /></div></div>; }
@@ -41,8 +42,6 @@ function Tags({ game }: { game: Game }) {
   const m = useStore(ui, (s) => s.crew.mates), hide = useStore(ui, (s) => s.phone || s.phase === 'night'), ref = useRef<HTMLDivElement>(null); useEffect(() => { const v = new THREE.Vector3(); let id = 0; const f = () => { id = requestAnimationFrame(f); for (const e of ref.current?.children ?? []) { const o = e as HTMLElement, q = game.coop.friends.get(o.dataset.id!)?.mate; if (!q?.visible) { o.style.opacity = '0'; continue; } v.set(q.s.x, q.s.y + 1.98, q.s.z).project(game.view.camera); o.style.opacity = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? '0' : '1'; o.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - v.y * 0.5) * innerHeight}px) translate(-50%, -100%)`; } }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, [game]);
   return hide ? null : <div ref={ref}>{m.map((q) => <b className="tag" key={q.id} data-id={q.id}>{q.name}</b>)}</div>;
 }
-/** Dinero, rango y cuánto miran los vecinos. */
-function Purse() { const m = useStore(org, (s) => s.money), r = useStore(org, (s) => s.rep), h = useStore(org, (s) => s.heat), p = useStore(ui, (s) => s.phase), open = useStore(ui, (s) => s.phone || s.bolsa); const l = levelOf(r), n = LEVELS[l + 1]; if ((p !== 'base' && p !== 'mundo') || open) return null; return <div className="purse"><b>{euro(m)}</b><span>{LEVELS[l].name}</span><div><i style={{ width: n ? ((r - LEVELS[l].rep) / (n.rep - LEVELS[l].rep)) * 100 + '%' : '100%' }} /></div>{h > 22 && <em className={h > 55 ? 'hot' : ''}><Glyph>{I.ojo}</Glyph>{h > 75 ? 'Te están buscando' : h > 55 ? 'Ledesma sospecha' : 'La policía pregunta'}</em>}</div>; }
 /** Un mensaje que entra. Se lee de un vistazo; se contesta en el móvil. */
 function Aviso() {
   const orders = useStore(org, (s) => s.orders), notes = useStore(org, (s) => s.notes), phone = useStore(ui, (s) => s.phone), phase = useStore(ui, (s) => s.phase), pad = useStore(ui, (s) => s.device) === 'pad'; const [v, set] = useState<{ id: number; who: PersonId; text: string; ask: boolean } | null>(null), seen = useRef(new Set<number>()), first = useRef(true);
@@ -52,7 +51,7 @@ function Aviso() {
 }
 
 export function GameHud({ game }: { game: Game }) {
-  const phase = useStore(ui, (s) => s.phase), clock = useStore(ui, (s) => s.clock), b = useStore(ui, (s) => s.banner), t = useStore(ui, (s) => s.toast), card = useStore(ui, (s) => !!s.card), al = useStore(ui, (s) => s.alert), phone = useStore(ui, (s) => s.phone); if (!phase || card || phase === 'night') return null;
+  const phase = useStore(ui, (s) => s.phase), clock = useStore(ui, (s) => s.clock), b = useStore(ui, (s) => s.banner), t = useStore(ui, (s) => s.toast), card = useStore(ui, (s) => !!s.card), al = useStore(ui, (s) => s.alert), phone = useStore(ui, (s) => s.phone); const cine = useStore(ui, (s) => !!s.cine); if (!phase || card || phase === 'night' || cine) return null;
   return <><Purse /><Tasks /><Minimapa game={game} />{clock && !phone && <div className={'clock' + (phase === 'base' || phase === 'mundo' ? ' soft' : '')}>{clock}</div>}{al && !phone && <div className="alarm" key={al}><Glyph>{I.ojo}</Glyph>{al}</div>}{b && (phase === 'base' || phase === 'mundo') && <div className={'banner' + (b.hot ? ' hot' : '')} key={'b' + b.id}><span>{b.text}</span></div>}<Arma /><Volante /><MeterBar /><Reticle /><Pop />{phase !== 'travel' && <Speech />}<Aviso /><Pointer game={game} /><Tags game={game} />{t && <div className="toast" key={'t' + t.id}><small>{t.top}</small><b>{t.title}</b><span>{t.text}</span></div>}</>;
 }
 

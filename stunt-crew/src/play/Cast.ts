@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { G, Physics, RAPIER, groups } from '../physics/Physics';
 import { Animator } from '../player/Animator';
+import { Cara } from '../player/Cara';
 import { CrewModel } from '../player/CrewModel';
 import { dressCrew } from '../player/crewMaterials';
 import type { P3, PlayerState } from '../player/PlayerController';
@@ -9,12 +10,12 @@ import type { PersonId } from '../org/catalog';
 import { loadCast } from '../world/assets';
 
 /** Los papeles de un trabajo: quien lo encarga y dos que ayudan. */
-export type Who = 'teo' | 'dov';
+export type Who = 'teo' | 'julia';
 export const PEOPLE: Record<PersonId, { asset: string; hair: number }> = {
-  mara: { asset: 'mara', hair: 0.55 }, teo: { asset: 'teo', hair: 0.5 }, dov: { asset: 'dov', hair: 0.6 }, nela: { asset: 'nela', hair: 0.35 }, paco: { asset: 'paco', hair: 0.6 }, encarna: { asset: 'encarna', hair: 0.4 }, remedios: { asset: 'remedios', hair: 1.5 }, conde: { asset: 'conde', hair: 1.3 }, nuri: { asset: 'nuri', hair: 0.8 }, gaspar: { asset: 'gaspar', hair: 1.2 }, lumbreras: { asset: 'lumbreras', hair: 0.5 }, ledesma: { asset: 'ledesma', hair: 0.55 },
+  rafa: { asset: 'rafa', hair: 0.6 }, rueda: { asset: 'rueda', hair: 0.45 }, teo: { asset: 'teo', hair: 0.5 }, julia: { asset: 'julia', hair: 0.5 }, nela: { asset: 'nela', hair: 0.35 }, paco: { asset: 'paco', hair: 0.6 }, encarna: { asset: 'encarna', hair: 0.4 }, remedios: { asset: 'remedios', hair: 1.5 }, conde: { asset: 'conde', hair: 1.3 }, nuri: { asset: 'nuri', hair: 0.8 }, gaspar: { asset: 'gaspar', hair: 1.2 }, lumbreras: { asset: 'lumbreras', hair: 0.5 }, ledesma: { asset: 'ledesma', hair: 0.55 },
   tono: { asset: 'tono', hair: 0.6 }, amparo: { asset: 'amparo', hair: 0.9 }, iker: { asset: 'iker', hair: 0.5 }, yoli: { asset: 'yoli', hair: 0.6 }, bruno: { asset: 'bruno', hair: 0.5 }, salva: { asset: 'salva', hair: 1.1 }, marga: { asset: 'marga', hair: 0.6 }, samir: { asset: 'samir', hair: 0.7 },
 };
-export type Gesture = '' | 'point' | 'facepalm' | 'shrug' | 'hail' | 'cross' | 'clap' | 'wave' | 'cheer' | 'work';
+export type Gesture = '' | 'point' | 'facepalm' | 'shrug' | 'hail' | 'cross' | 'clap' | 'wave' | 'cheer' | 'work' | 'llama' | 'da';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const blank = (): PlayerState => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 9, landImpact: 0, landCount: 0, jumpCount: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0 });
 
@@ -30,14 +31,18 @@ export function gesturing(s: PlayerState, g: Gesture | 'talk', k: number, t: num
   else if (g === 'wave') s.handR = hand(-1, 0.32 + Math.sin(t * 9) * 0.12, 1.82, 0.14);
   else if (g === 'cheer') { s.handL = hand(1, 0.28, 1.88 + Math.sin(t * 10) * 0.06, 0.1); s.handR = hand(-1, 0.28, 1.88 + Math.sin(t * 10 + 1) * 0.06, 0.1); }
   else if (g === 'work') { s.handL = hand(1, 0.14, 0.78 + Math.sin(t * 7) * 0.07, 0.42); s.handR = hand(-1, 0.14, 0.78 - Math.sin(t * 7) * 0.07, 0.42); }
+  else if (g === 'llama') s.handR = hand(-1, 0.165, 1.43, 0.1);
+  else if (g === 'da') s.handR = hand(-1, 0.05, 1.16, 0.46);
   else if (g === 'talk') { s.handR = hand(-1, 0.24 + Math.sin(t * 2.3) * 0.06, 1.1 + Math.sin(t * 3.7) * 0.08, 0.32); }
 }
 
 /** Alguien del pueblo: el mismo esqueleto y el mismo andar que quien juega, con la cabeza más sencilla. */
+/** El móvil pegado a la oreja derecha, inclinado hacia la boca. */
+export function alOido(o: THREE.Object3D, m: CrewModel, s: { x: number; y: number; z: number; yaw: number }) { const h = m.joint.head, c = Math.cos(s.yaw), q = Math.sin(s.yaw), x = h.x - 0.096, y = h.y + 0.055, z = h.z + 0.022; o.position.set(s.x + x * c + z * q, s.y + y, s.z - x * q + z * c); o.rotation.set(0, s.yaw + Math.PI / 2, 0.42, 'YXZ'); }
 export class Actor {
-  s = blank(); model: CrewModel; anim: Animator; fx: ReturnType<typeof dressCrew>; prop: THREE.Object3D | null = null; private body: RAPIER.RigidBody; private path: { x: number; z: number; run: boolean; then?: () => void } | null = null; private look: { x: number; z: number } | null = null; private gest: Gesture = ''; private gestT = 0; private at: P3 | null = null; private t = Math.random() * 9; private talk = 0; private scale: number; visible = true; /** pisa lo que haya debajo, en vez de quedarse a una altura */ suelo = false; private pie = 0; private pieY = 0; /** tirado en el suelo, lo que quede */ caido = 0; paso = 1;
+  s = blank(); model: CrewModel; cara: Cara; anim: Animator; fx: ReturnType<typeof dressCrew>; prop: THREE.Object3D | null = null; private body: RAPIER.RigidBody; private path: { x: number; z: number; run: boolean; then?: () => void } | null = null; private look: { x: number; z: number } | null = null; private gest: Gesture = ''; private gestT = 0; private at: P3 | null = null; private t = Math.random() * 9; private talk = 0; private scale: number; visible = true; /** pisa lo que haya debajo, en vez de quedarse a una altura */ suelo = false; private pie = 0; private pieY = 0; /** tirado en el suelo, lo que quede */ caido = 0; paso = 1;
   constructor(public id: string, scene: THREE.Group, tex: Record<string, THREE.Texture>, private ph: Physics, hair = PEOPLE[id as PersonId]?.hair ?? 0.6) {
-    this.fx = dressCrew(scene, tex, hair); this.model = new CrewModel(scene); this.scale = this.model.rest.head.y / 1.54; this.anim = new Animator(this.model, () => this.s.y);
+    this.fx = dressCrew(scene, tex, hair); this.cara = new Cara(scene); this.model = new CrewModel(scene); this.scale = this.model.rest.head.y / 1.54; this.anim = new Animator(this.model, () => this.s.y);
     this.body = ph.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); ph.world.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.27).setCollisionGroups(groups(G.PROP, G.PLAYER | G.PROP | G.SOFT)), this.body);
   }
   put(x: number, y: number, z: number, yaw: number) { Object.assign(this.s, { x, y, z, yaw, speed: 0 }); this.path = null; this.cola = []; this.look = null; this.gest = ''; this.pieY = y; this.caido = 0; this.s.mode = 'ground'; this.s.handL = this.s.handR = null; this.anim.reset(); this.visible = true; }
@@ -53,7 +58,9 @@ export class Actor {
   get busy() { return !!this.path; }
   watch(p: { x: number; z: number } | null) { this.look = p; }
   gesture(g: Gesture, dur = 1.8, at: P3 | null = null) { this.gest = g; this.gestT = dur; this.at = at; }
-  speak(sec: number) { this.talk = sec; }
+  /** Habla: con el texto, los labios dicen lo que se lee. */
+  speak(sec: number, text = '') { this.talk = sec; this.cara.di(text || 'bla lo me do pa si', sec); }
+  calla() { this.talk = 0; this.cara.calla(); }
 
   tick(dt: number, player: { x: number; z: number }) {
     const s = this.s; this.t += dt; this.talk -= dt; let want = 0, face = s.yaw; s.modeTime += dt; if (this.suelo && ++this.pie % 5 === 0) { const h = this.ph.world.castRay(new RAPIER.Ray({ x: s.x, y: s.y + 0.6, z: s.z }, { x: 0, y: -1, z: 0 }), 2.4, true, undefined, groups(G.PLAYER, G.WORLD)); if (h) this.pieY = s.y + 0.6 - h.timeOfImpact; } if (this.suelo) s.y += (this.pieY - s.y) * Math.min(1, dt * 10); if (this.caido > 0) { this.caido -= dt; s.x += s.vx * dt; s.z += s.vz * dt; s.vx *= 0.93; s.vz *= 0.93; s.speed = 0; s.handL = s.handR = null; s.bend = 0; if (this.caido < 0.9 && s.modeTime > 1.1) s.mode = 'ground'; this.body.setNextKinematicTranslation({ x: s.x, y: this.visible ? s.y + 0.4 : -40, z: s.z }); return; }
@@ -68,8 +75,8 @@ export class Actor {
     gesturing(s, g, this.scale, t, this.at);
   }
   draw(dt: number, ambient: number, state: PlayerState = this.s) {
-    this.model.root.visible = this.visible; if (!this.visible) { if (this.prop) this.prop.visible = false; return; } this.anim.update(state, dt); this.model.root.position.set(state.x, state.y, state.z); this.model.root.rotation.y = state.yaw; this.fx.setAmbient(ambient * 0.85);
-    if (this.prop) { const on = this.gestT > 0 && this.gest === 'hail'; this.prop.visible = on; if (on) { const j = this.model.joint.handR, c = Math.cos(state.yaw), q = Math.sin(state.yaw); this.prop.position.set(state.x + j.x * c + j.z * q, state.y + j.y + 0.09, state.z - j.x * q + j.z * c); this.prop.rotation.set(0, state.yaw, 0); this.prop.translateX(0.05); this.prop.translateZ(0.1); } }
+    this.model.root.visible = this.visible; if (!this.visible) { if (this.prop) this.prop.visible = false; return; } { const L = this.look, f = L && Math.hypot(L.x - state.x, L.z - state.z) < 6 ? wrap(Math.atan2(L.x - state.x, L.z - state.z) - state.yaw) : 0; this.cara.mira.x = Math.max(-0.7, Math.min(0.7, f * 0.9)); this.cara.update(dt); } this.anim.update(state, dt); this.model.root.position.set(state.x, state.y, state.z); this.model.root.rotation.y = state.yaw; this.fx.setAmbient(ambient * 0.85);
+    if (this.prop) { const on = this.gestT > 0 && (this.gest === 'hail' || this.gest === 'llama'); this.prop.visible = on; if (on) { const j = this.model.joint.handR, c = Math.cos(state.yaw), q = Math.sin(state.yaw); if (this.gest === 'llama') alOido(this.prop, this.model, state); else { this.prop.position.set(state.x + j.x * c + j.z * q, state.y + j.y + 0.09, state.z - j.x * q + j.z * c); this.prop.rotation.set(0, state.yaw, 0); this.prop.translateX(0.05); this.prop.translateZ(0.1); } } }
   }
 }
 /** Cada persona se carga una sola vez, la primera vez que aparece. */

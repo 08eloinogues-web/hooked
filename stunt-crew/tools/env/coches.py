@@ -22,7 +22,7 @@ MODELOS = {
  'furgoneta': dict(L=5.15,W=.985,H=2.18,xn=2.50,xt=-2.60,xf=1.62,xr=-1.52,RW=.345,B=.42,cowl=1.72,head=1.02,C=-1.10,rr=-2.50,dk=-2.57,Wr=.87,Wrr=1.0,belt=[(-2.6,1.24),(1.0,1.19),(1.7,1.13)],hood=[(1.6,1.16),(2.0,1.07),(2.3,.97),(2.5,.84)],deck=[(-2.60,1.26),(-2.585,1.56),(-2.57,1.90)],fd=(.97,.68,.34,0),
    plan=[(-2.60,.93),(-2.45,.985),(-1.7,1),(1.2,1),(1.9,.965),(2.3,.86),(2.50,.75)],cara=(-.05,.0,.015,.0,-.03),cola=(.0,.0,.0,.0,.0),z=(.24,.42,.60,.70),puertas=2,llanta='chapa',caida=.02,frente=.09,perfil=(.955,.985,.996,1.0,.995,.985),bow=.10,cubre=.16,plastico=True)}
 
-# el que Dov tiene siempre a medias: berlina con el capó suelto y el vano a la vista
+# el que hay siempre a medias en el taller: berlina con el capó suelto y el vano a la vista
 TALLER = {**MODELOS['turismo'],'xt':-2.22,'xf':1.33,'xr':-1.33,'RW':.33,'L':4.40,'cowl':.90,'head':.16,'C':-1.04,'rr':-1.62,'dk':-2.05,'belt':[(-2.25,.985),(-1.2,.965),(.8,.925)],'hood':[(.80,.950),(1.3,.943),(1.75,.905),(2.0,.865),(2.16,.775)],'deck':[(-2.22,1.0),(-2.05,1.03)],'plan':[(-2.22,.80),(-2.05,.90),(-1.7,.965),(-.8,1),(.9,1),(1.6,.975),(1.95,.90),(2.16,.76)]}
 def capo(k, c):
     """El capó, aparte y con la bisagra en el origen (x .90, z .923): chapa, forro, canto y nervios."""

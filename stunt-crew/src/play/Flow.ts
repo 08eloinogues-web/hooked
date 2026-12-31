@@ -2,38 +2,42 @@ import * as THREE from 'three/webgpu';
 import type { Game } from '../game/Game';
 import { IDLE, Night, Opcion, Phase, Prompt, ui } from '../game/state';
 import { LEVELS, NAMES, OBJETOS, PersonId, PlaceId, PLACES, ProductId, Quality } from '../org/catalog';
-import { Act, act, cabe, clock, closeNight, crecen, dayBooks, DIA, has, isMirror, lleva, mete, org, OrgState, owns, pide, saca, setAsk, share, stockOf, tell, watchOther } from '../org/org';
+import { Act, act, cabe, clock, closeNight, crecen, dayBooks, DIA, has, isMirror, lleva, mete, org, OrgState, owns, pide, saca, setAsk, share, stockOf, hora, watchOther } from '../org/org';
 import { Marcha } from '../org/marcha';
 import { G, RAPIER, groups } from '../physics/Physics';
 import type { Command, P3 } from '../player/PlayerController';
 import { Base } from './base/Base';
 import { Actor, Gesture, invite, Who } from './Cast';
+import { Cine } from '../cine/Cine';
+import { Historia } from '../cine/Historia';
+import { puñado } from './Dinero';
+import { Ambiente } from '../audio/Ambiente';
 import { Fx } from './Fx';
 import { Arma } from './mundo/Arma';
 import { Calle } from './mundo/Calle';
 import { clamp, Stage } from './Stage';
 
-type V = [PersonId, string, Gesture?];
 /** Una opción de una conversación, con lo que hace. */
 export interface Op extends Opcion { f: () => void }
-const pick = <T,>(a: readonly T[], n: number) => a[Math.abs(Math.floor(n)) % a.length];
-const CHARLA: V[] = [['mara', 'Baja la voz. Las paredes son finas.', 'cross'], ['mara', 'La tapadera paga la luz. Lo demás lo pagas tú.', 'shrug'], ['mara', 'No dejes nada a la vista cuando salgas.', 'point'], ['mara', 'Hoy ha pasado un coche despacio. Dos veces.', 'cross'], ['mara', 'La calidad trae clientes. Las prisas traen policía.', 'shrug']];
 /** Cuánto corre quien acaba de tomarse un café. */
 const CAFE = 1.22;
 
 /** El juego entero: tu local, la calle, la noche y lo que llevas encima. */
 export class Flow {
   h!: Stage; fx = new Fx(); cast = {} as Partial<Record<Who | PersonId, Actor>>; base: Base | null = null; mundo: Calle | null = null; arma!: Arma; foco!: THREE.SpotLight; marcha = new Marcha(); phase: Phase = 'base'; place: PlaceId = 'trastienda'; ready = false;
-  private t = 0; private queue: { who: PersonId; text: string; g?: Gesture; at?: P3 | null }[] = []; private lineT = 0; private lineId = 0; private bannerId = 0; private toastId = 0; private idle = 40; private idleN = 0; private pointer = new THREE.Vector3(); private busy = false; private obra = ''; private agotado = false; private cama: 'base' | 'caseta' = 'base'; private guardado: { planta: string; cells: ReturnType<Stage['hands']['cells']['all']> } | null = null; private ops: Op[] = []; private dialogoId = 0; private vuelvoFP = false; private cafe = 0;
+  private t = 0; private queue: { who: PersonId; text: string; g?: Gesture; at?: P3 | null }[] = []; private lineT = 0; private lineId = 0; private bannerId = 0; private toastId = 0; private pointer = new THREE.Vector3(); private busy = false; private obra = ''; private agotado = false; private cama: 'base' | 'caseta' = 'base'; private guardado: { planta: string; cells: ReturnType<Stage['hands']['cells']['all']> } | null = null; private ops: Op[] = []; private dialogoId = 0; private vuelvoFP = false; private cafe = 0;
+  cine = new Cine(this); historia = new Historia(this);
+  private ambiente: Ambiente;
   constructor(public g: Game) {
-    setAsk((a) => this.pedir(a)); const m = this.marcha; m.alTurno = (id, r) => !!this.base && this.phase === 'base' && this.base.turnos(id, r); m.dormido = (id) => !!this.base?.duerme(id); m.averia = (id) => this.base?.averia(id); m.visita = () => !!this.base && (this.base.visita || !!this.base.alerta); m.suena = () => g.audio.sting('message'); m.alFin = () => (this.agotado = true);
+    this.ambiente = new Ambiente(g.audio); setAsk((a) => this.pedir(a)); const m = this.marcha; m.alTurno = (id, r) => !!this.base && this.phase === 'base' && this.base.turnos(id, r); m.dormido = (id) => !!this.base?.duerme(id); m.averia = (id) => this.base?.averia(id); m.visita = () => !!this.base && (this.base.visita || !!this.base.alerta); m.suena = () => g.audio.sting('message'); m.alFin = () => (this.agotado = true);
   }
   /** Todas las personas presentes, una sola vez cada una. */
   private get todos() { return [...new Set(Object.values(this.cast))] as Actor[]; }
+  /** A medio cambiar de sitio. */ get ocupado() { return this.busy; }
   private get manda() { return !isMirror() && (!this.g.coop.on || this.g.coop.host === this.g.coop.me); }
 
   async open() {
-    const g = this.g; if (!this.h) { await invite(g.ph, g.view.scene, this.cast, ['mara']); g.view.scene.add(this.fx.group); this.h = new Stage(g.ph, g.props, g.player, g.studio, g.audio, g.cam, this.fx, this.cast as Record<Who, Actor>, (w, t, o) => this.say(w, t, o?.g, o?.at, o?.now), (on) => (g.input.capture = on)); this.h.coop = g.coop; }
+    const g = this.g; if (!this.h) { g.view.scene.add(this.fx.group); this.h = new Stage(g.ph, g.props, g.player, g.studio, g.audio, g.cam, this.fx, this.cast as Record<Who, Actor>, (w, t, o) => this.say(w, t, o?.g, o?.at, o?.now), (on) => (g.input.capture = on)); this.h.coop = g.coop; }
     this.guardado = null; this.agotado = false; this.busy = true; try { if (g.coop.on) await this.espera(); await this.local('cama'); } finally { this.busy = false; } this.ready = true; this.equip();
   }
   /** Todo lo comprado que cambia a quien juega. */
@@ -48,16 +52,16 @@ export class Flow {
 
   // ------------------------------------------------------------------ hablar
   say(who: PersonId, text: string, g?: Gesture, at?: P3 | null, now = false) { if (!this.cast[who]) return; if (now) { this.queue = []; this.lineT = 0; } if (this.queue.length < 5) this.queue.push({ who, text, g, at }); }
-  private talk(dt: number) { this.lineT -= dt; if (this.lineT > 0) return; const q = this.queue.shift(); if (!q) { if (ui.get().line) ui.set({ line: null }); return; } const a = this.cast[q.who]; if (!a) return; const hold = 1.1 + q.text.length * 0.052, N = NAMES[q.who]; this.lineT = hold + 0.25; a.speak(hold * 0.8); if (q.g) a.gesture(q.g, hold, q.at); ui.set({ line: { id: ++this.lineId, who: N.name, role: N.nick, text: q.text, hold } }); }
+  private talk(dt: number) { this.lineT -= dt; if (this.lineT > 0) return; const q = this.queue.shift(); if (!q) { if (ui.get().line) ui.set({ line: null }); return; } const a = this.cast[q.who]; if (!a) return; const hold = 1.1 + q.text.length * 0.052, N = NAMES[q.who]; this.lineT = hold + 0.25; a.speak(hold * 0.8, q.text); if (q.g) a.gesture(q.g, hold, q.at); ui.set({ line: { id: ++this.lineId, who: N.name, role: N.nick, text: q.text, hold } }); }
   /** Algo que se oye al pasar. */
-  murmura(text: string, id?: PersonId) { const hold = 1.4 + text.length * 0.05, N = id && NAMES[id]; if (id) this.cast[id]?.speak(hold * 0.8); this.queue = []; this.lineT = hold + 0.2; ui.set({ line: { id: ++this.lineId, who: N ? N.name : 'Transeúnte', role: N ? N.nick : 'Alguien que pasaba', text, hold } }); }
+  murmura(text: string, id?: PersonId) { const hold = 1.4 + text.length * 0.05, N = id && NAMES[id]; if (id) this.cast[id]?.speak(hold * 0.8, text); this.queue = []; this.lineT = hold + 0.2; ui.set({ line: { id: ++this.lineId, who: N ? N.name : 'Transeúnte', role: N ? N.nick : 'Alguien que pasaba', text, hold } }); }
   banner(text: string, hot = false) { ui.set({ banner: { id: ++this.bannerId, text, hot } }); }
   toast(title: string, text: string, top = 'Nuevo rango') { ui.set({ toast: { id: ++this.toastId, top, title, text } }); this.g.audio.sting('good'); }
   private set(p: Phase) { this.phase = p; this.t = 0; ui.set({ phase: p, prompts: [], meter: null, alert: '', arma: null, coche: null, tasks: [] }); }
-  sube(n: number) { if (n < 1) return; this.toast(LEVELS[n].name, LEVELS[n].opens); if (this.phase === 'base') this.say('mara', pick(['Ya se fían de ti. No lo estropees.', 'Tienes contactos. Cuídalos más que al dinero.', 'Tu nombre abre puertas. También las cierra.', 'La ciudad es tuya. Ahora hay que mantenerla.'], n - 1), 'clap'); }
+  sube(n: number) { if (n < 1) return; this.toast(LEVELS[n].name, LEVELS[n].opens); this.historia.sube(n); }
 
   // ------------------------------------------------------------------ conversaciones cara a cara
-  charla(who: string, role: string, text: string, ops: Op[]) { if (this.busy) return; if (ui.get().phone) this.phone(false); if (this.h.hands.on) { this.h.hands.leave(true); this.vuelvoFP = true; } this.ops = ops; this.queue = []; this.lineT = 0; ui.set({ line: null, prompts: [], dialogo: { id: ++this.dialogoId, who, role, text, ops: ops.map(({ f: _f, ...o }) => o) } }); this.suave(true); }
+  charla(who: string, role: string, text: string, ops: Op[]) { if (this.busy || this.cine.on) return; if (ui.get().phone) this.phone(false); if (this.h.hands.on) { this.h.hands.leave(true); this.vuelvoFP = true; } this.ops = ops; this.queue = []; this.lineT = 0; ui.set({ line: null, prompts: [], dialogo: { id: ++this.dialogoId, who, role, text, ops: ops.map(({ f: _f, ...o }) => o) } }); this.suave(true); }
   elige(i: number) { const o = this.ops[i]; if (!o || !ui.get().dialogo) return; if (o.off) { this.g.audio.sting('bad'); return; } this.g.audio.ui('select'); o.f(); }
   /** Se acaba la conversación. Sin elegir nada, se queda como estaba. */
   cierra(seco = false) { if (!ui.get().dialogo) return; this.ops = []; ui.set({ dialogo: null }); this.g.player.face = null; if (!seco) { this.suave(false); if (this.vuelvoFP) this.h.hands.enter(); } this.vuelvoFP = false; }
@@ -66,20 +70,29 @@ export class Flow {
 
   // ------------------------------------------------------------------ el local
   private get donde(): 'trastienda' | 'warehouse' { return org.get().base === 'warehouse' && has('nave') ? 'warehouse' : 'trastienda'; }
-  private planta() { const s = org.get(); return `${this.donde}:${s.day}:${Object.keys(s.machines).join('')}:${s.places.filter((p) => p === 'luna' || p === 'estante').join('')}:${s.staff.some((w) => w.id === 'dov' || w.task === 'repartir') ? 1 : 0}`; }
+  private planta() { const s = org.get(); return `${this.donde}:${s.day}:${Object.keys(s.machines).join('')}:${s.places.filter((p) => p === 'luna' || p === 'estante').join('')}:${s.staff.some((w) => w.id === 'julia' || w.task === 'repartir') ? 1 : 0}`; }
   private epoca() { return `b:${this.planta()}`; }
   /** Monta la base y se queda en ella: junto a la cama, en la puerta, o donde se estaba si solo ha habido obras. */
   async local(donde: 'cama' | 'puerta' | 'quieto' = 'cama') {
-    const g = this.g, at = this.donde, s = org.get(), pose = { ...g.player.s }, antes = this.obra; await g.fetchPlace(at); await invite(g.ph, g.view.scene, this.cast, ['mara', ...s.staff.map((w) => w.id), ...(s.done > 0 ? (['ledesma'] as PersonId[]) : [])]); this.vacia(at); this.obra = this.planta(); const G = this.guardado, mismo = !!G && (donde === 'quieto' ? G.planta === antes : G.planta === this.obra) && G.planta.split(':')[1] === String(s.day);
+    const g = this.g, at = this.donde, s = org.get(), pose = { ...g.player.s }, antes = this.obra; await g.fetchPlace(at); await invite(g.ph, g.view.scene, this.cast, [...s.staff.map((w) => w.id), ...(s.done > 0 ? (['ledesma'] as PersonId[]) : [])]); this.vacia(at); this.obra = this.planta(); const G = this.guardado, mismo = !!G && (donde === 'quieto' ? G.planta === antes : G.planta === this.obra) && G.planta.split(':')[1] === String(s.day);
     if (mismo) { for (const [id, v, n, by] of G!.cells) if (!/^(own|at|x:|gone|w:)/.test(id)) this.h.hands.cells.hear(id, v, n, by); } else if (s.hold && this.manda && ![...g.coop.friends.values()].some((f) => f.e === this.epoca())) act({ t: 'soltar' }); this.guardado = null;
-    const b = this.base = new Base(this.h, at, (id) => this.cast[id] ?? null, () => this.manda); b.sube = (n) => this.sube(n); b.socios = () => g.coop.here.map((f) => f.mate.s); b.dormir = () => this.noche(); b.luz = (on) => { this.g.claridad = on ? 1 : 0.16; }; b.salir = () => this.sale(); const P = b.P; b.build(); b.muebles.abre = (app, id) => this.phone(true, { app, id }); b.muebles.deja = (i) => this.deja(i); b.muebles.pasa = (min) => this.cabezada(min); this.h.hands.cells.on('x:e', (v, r) => { if (!r || this.t < 2) return; const pay = Number(String(v).split('|')[0]); share(Math.round(pay * 0.4), 4); this.g.audio.sting('good'); this.h.hands.pop(`Tu parte: +${Math.round(pay * 0.4)} €`); });
+    const b = this.base = new Base(this.h, at, (id) => this.cast[id] ?? null, () => this.manda); b.sube = (n) => this.sube(n); b.socios = () => g.coop.here.map((f) => f.mate.s); b.dormir = () => this.noche(); b.luz = (on) => { this.g.claridad = on ? 1 : 0.16; }; b.salir = () => this.sale(); b.alInspector = (a) => this.historia.inspeccion(a); const P = b.P; b.build(); b.muebles.abre = (app, id) => this.phone(true, { app, id }); b.muebles.deja = (i) => this.deja(i); b.muebles.dinero = () => b.caudal.abre(true); b.caudal.charla = (w, r, t, ops) => this.charla(w, r, t, ops); b.caudal.cierra = () => this.cierra(); b.caudal.libro = () => this.phone(true, { app: 'finanzas' }); b.muebles.pasa = (min) => this.cabezada(min); this.h.hands.cells.on('x:e', (v, r) => { if (!r || this.t < 2) return; const pay = Number(String(v).split('|')[0]); share(Math.round(pay * 0.4), 4); this.g.audio.sting('good'); this.h.hands.pop(`Tu parte: +${Math.round(pay * 0.4)} €`); });
     for (const [k, x, z, y] of at === 'warehouse' ? ([['jaba', 6.2, -1.6, 0.2], ['jaba', 7.1, -1.2, 0.8]] as const) : ([['jaba', 6.4, 4.3, 0.3]] as const)) this.h.prop(k, x, z, y);
-    const E = P.entrada, you = donde === 'quieto' ? pose : donde === 'puerta' ? { x: E.x + Math.sin(E.yaw) * 0.6, z: E.z + Math.cos(E.yaw) * 0.6, yaw: E.yaw } : P.you; this.aqui(you.x, 0.02, you.z, you.yaw); this.cast.mara!.put(P.mara.x, 0, P.mara.z, P.mara.yaw); b.acomoda(true); this.set('base'); this.idle = 45; g.settle(); g.coop.start(this.epoca()); ui.set({ night: null, clock: '', zone: '' }); this.equip();
+    const E = P.entrada, you = donde === 'quieto' ? pose : donde === 'puerta' ? { x: E.x + Math.sin(E.yaw) * 0.6, z: E.z + Math.cos(E.yaw) * 0.6, yaw: E.yaw } : P.you; this.aqui(you.x, 0.02, you.z, you.yaw); b.acomoda(true); this.set('base'); g.settle(); g.coop.start(this.epoca()); ui.set({ night: null, clock: '', zone: '' }); this.equip();
   }
-  /** Las primeras palabras de Mara, o las de siempre. */
-  saluda() {
-    const s = org.get(), P = this.base?.P; if (!P) return; if (!s.met) { if (!isMirror()) { org.set({ met: true }); tell('mara', 'Este es mi número. El alquiler, cada noche. Lo demás, cuando quieras.'); } this.say('mara', 'Llegas tarde. El cuarto es pequeño, pero nadie pregunta.', 'hail'); this.say('mara', 'Eso es Rescoldo. Está a punto de cosecha. Es lo único que tienes, así que cuídalo.', 'point', [P.vi[0].x, 1.2, P.vi[0].z]); this.say('mara', 'Lo que hagas con ello es cosa tuya. Yo cobro el alquiler cada noche.', 'shrug'); } else this.say('mara', pick(['Todo tranquilo. Por ahora.', 'Has vuelto. Baja la voz.', 'Nadie ha preguntado por ti. Buena señal.'], s.day), 'hail');
+  /** Al entrar en la partida: la primera vez, la llegada a la ciudad. Después, a lo que se estaba. */
+  saluda() { if (!this.base) return; if (!org.get().met && !isMirror()) void this.historia.llegada(); }
+  /** Todo lo que haya abierto se cierra: va a empezar una escena. */
+  limpiaPantalla() { const g = this.g; this.cierra(true); this.vuelvoFP = false; if (ui.get().phone) ui.set({ phone: false, pagina: null }); if (ui.get().bolsa) ui.set({ bolsa: false }); this.saca = 0; if (this.handset) this.handset.visible = false; this.suave(false); this.h.leave(); this.h.hands.leave(true); this.arma?.guarda(); g.player.drop(0); this.queue = []; this.lineT = 0; ui.set({ line: null, prompts: [], hand: null, banner: null }); }
+  /** Monta un sitio a oscuras para una escena, y avisa cuando está. */
+  escena(punto: string | null, antes: () => Promise<void> | void, card: { top: string; title: string; note: string } | null = null, hold = 0.3) { this.busy = true; this.phone(false); this.bolsa(false); if (card) ui.set({ card }); this.set('travel'); this.g.grab(true); return new Promise<void>((ok) => this.g.blackout(async () => { try { if (punto) await this.calle(punto); else await this.local('puerta'); await antes(); } finally { this.busy = false; this.g.enter = 1; ui.set({ entering: false }); } ok(); }, hold)); }
+  /** Algo cambia de manos: de quien juega a otra persona (`ida`) o al revés. */
+  pasa(a: Actor | null, o: THREE.Object3D, ida: boolean, espera = 0) {
+    if (!a) return; this.h.fx.group.add(o); o.visible = false; const s = this.g.player.s; let t = -espera / 0.75, hecho = false; const fin = this.h.every((dt) => { t += dt / 0.75; if (t < 0) return; if (!hecho) { hecho = true; a.gesture('da', 1.5); o.visible = true; } const e = Math.min(1, Math.max(0, t)), q = e * e * (3 - 2 * e), k = ida ? q : 1 - q, l = Math.hypot(a.s.x - s.x, a.s.z - s.z) || 1, u = (0.3 + k * (l - 0.62)) / l; o.position.set(s.x + (a.s.x - s.x) * u, s.y + 1.1 + (a.s.y - s.y) * k + Math.sin(q * Math.PI) * 0.03, s.z + (a.s.z - s.z) * u); o.rotation.y = Math.atan2(a.s.x - s.x, a.s.z - s.z) + Math.PI / 2; s.handR = t < 1.7 && l < 3 ? [s.x + (a.s.x - s.x) * Math.min(u, 0.5 / l), o.position.y - 0.035, s.z + (a.s.z - s.z) * Math.min(u, 0.5 / l)] : null; if (t > 1.7) { this.h.fx.group.remove(o); s.handR = null; fin(); } });
+    this.g.audio.papel();
   }
+  /** Billetes de una mano a otra. */
+  paga(a: Actor | null, n: number, ida = true, espera = 0) { this.pasa(a, puñado(n), ida, espera); }
   /** De la cama a la calle. */
   sale() { if (this.busy || this.phase !== 'base') return; this.cruza('Villagrís', clock(org.get().min), async () => this.calle(this.donde === 'warehouse' ? 'nave' : 'casa')); }
   /** De la calle a casa. */
@@ -90,7 +103,7 @@ export class Flow {
     const g = this.g; await g.fetchPlace('pueblo'); if (!this.arma) { this.foco = g.pueblo!.foco; this.arma = new Arma(g, this.foco); this.arma.onTiro = (i) => this.mundo?.tiro(i); } this.vacia('pueblo'); ui.set({ night: null, clock: '' }); const m = this.mundo = new Calle(this); await m.monta(punto); this.set('mundo'); g.settle(); g.coop.start('m'); this.equip();
   }
   /** Una obra pequeña: la compra aparece en su sitio. */
-  private reforma(title: string, note: string) { if (this.busy) return; this.busy = true; this.phone(false); ui.set({ card: { top: 'Reforma', title, note } }); this.g.blackout(async () => { await this.local('quieto'); this.busy = false; this.g.grab(true); this.g.audio.clunk(1.6); this.say('mara', pick(['Montado y probado.', 'Ya está. Lo han traído de noche.', 'Instalado. No han preguntado nada.'], org.get().ledger.length), 'shrug'); }, 1.2); }
+  private reforma(title: string, note: string) { if (this.busy) return; this.busy = true; this.phone(false); ui.set({ card: { top: 'Reforma', title, note } }); this.g.blackout(async () => { await this.local('quieto'); this.busy = false; this.g.grab(true); this.g.audio.clunk(1.6); }, 1.2); }
   /** Dormir, donde sea. */
   duerme(cama: 'base' | 'caseta') { this.cama = cama; this.noche(); }
   private noche(rendido = false) {
@@ -98,12 +111,12 @@ export class Flow {
     g.blackout(async () => { let n: Night; if (guest) { for (let i = 0; i < 80 && !g.coop.flow.str('noche'); i++) await new Promise((r) => setTimeout(r, 60)); const v = g.coop.flow.str('noche'); n = v ? { ...(JSON.parse(v) as Night), books: [], guest: true } : { ...sinCuentas(), guest: true }; } else { n = closeNight(); if (g.coop.on) g.coop.flow.set('noche', JSON.stringify({ ...n, books: [] })); } this.set('night'); ui.set({ night: n }); g.grab(false); this.busy = false; this.g.audio.sting(n.in >= n.out ? 'good' : 'bad'); }, 0.5);
   }
   /** Otro día. */
-  siguiente() { if (this.phase !== 'night' || this.busy) return; const c = this.cama; this.cama = 'base'; this.busy = true; this.g.grab(true); ui.set({ night: null, card: { top: 'Villagrís', title: `Día ${org.get().day}`, note: clock(org.get().min) } }); this.g.blackout(async () => { if (c === 'caseta') await this.calle('mesa_caseta'); else await this.local('cama'); this.busy = false; if (this.phase === 'base') this.say('mara', pick(['Arriba. Hay trabajo.', 'Noche tranquila. Aprovéchala.', 'Día nuevo. Mira el móvil.'], org.get().day), 'hail'); }, 1.4); }
+  siguiente() { if (this.phase !== 'night' || this.busy) return; const c = this.cama; this.cama = 'base'; this.busy = true; this.g.grab(true); ui.set({ night: null, card: { top: 'Villagrís', title: `Día ${org.get().day}`, note: clock(org.get().min) } }); this.g.blackout(async () => { if (c === 'caseta') await this.calle('mesa_caseta'); else await this.local('cama'); this.busy = false; }, 1.4); }
   /** Cambiar de base. */
-  mudar(to: PlaceId) { if ((this.phase !== 'base' && this.phase !== 'mundo') || this.busy || org.get().base === to || (to === 'warehouse' && !has('nave')) || isMirror()) return; if (org.get().hold) act({ t: 'soltar' }); org.set({ base: to }); this.guardado = null; this.busy = true; this.phone(false); ui.set({ card: { top: 'Mudanza', title: PLACES[to].name, note: 'Un viaje, de noche' } }); this.set('travel'); this.g.grab(true); this.g.blackout(async () => { await this.local('puerta'); this.busy = false; this.say('mara', 'Está todo aquí. Aquí se puede crecer.', 'shrug'); }, 1.4); }
+  mudar(to: PlaceId) { if ((this.phase !== 'base' && this.phase !== 'mundo') || this.busy || org.get().base === to || (to === 'warehouse' && !has('nave')) || isMirror()) return; if (org.get().hold) act({ t: 'soltar' }); org.set({ base: to }); this.guardado = null; this.busy = true; this.phone(false); ui.set({ card: { top: 'Mudanza', title: PLACES[to].name, note: 'Un viaje, de noche' } }); this.set('travel'); this.g.grab(true); this.g.blackout(async () => { await this.local('puerta'); this.busy = false; this.historia.mudanza(to); }, 1.4); }
   /** Lo que se compra con el móvil. Devuelve si se pudo. */
   hacer(a: Act) { if (isMirror()) { this.pedir(a); return true; } const ok = act(a); if (ok) this.trasCompra(a); return ok; }
-  private trasCompra(a: Act) { if (['equipo', 'maquina', 'local', 'material', 'cajas', 'contratar'].includes(a.t)) this.g.audio.sting('coin'); if (a.t === 'equipo') this.equip(); if (a.t === 'contratar' && this.base) void this.traer([a.id]).then(() => { this.base?.acomoda(); this.say(a.id, ({ teo: 'Gracias por la oportunidad. ¿Por dónde empiezo?', dov: 'Furgoneta fuera y depósito lleno. Tú dirás.', paco: 'Vale. Pero a mi ritmo.', nela: 'Dame material y déjame trabajar.', encarna: 'Bien. Desde hoy, esto se lleva en serio.' } as Record<string, string>)[a.id] ?? 'Cuando quieras.', 'wave'); }); if (a.t === 'despedir') this.cast[a.id]?.hide(); if (a.t === 'tarea') this.base?.acomoda(); }
+  private trasCompra(a: Act) { if (['equipo', 'maquina', 'local', 'material', 'cajas', 'contratar'].includes(a.t)) this.g.audio.sting('coin'); if (a.t === 'local') this.historia.local(a.id); if (a.t === 'equipo') this.equip(); if (a.t === 'contratar' && this.base) void this.traer([a.id]).then(() => { this.base?.acomoda(); this.say(a.id, ({ teo: 'Gracias por la oportunidad. ¿Por dónde empiezo?', julia: 'Furgoneta fuera y depósito lleno. Tú dirás.', paco: 'Vale. Pero a mi ritmo.', nela: 'Dame material y déjame trabajar.', encarna: 'Bien. Desde hoy, esto se lleva en serio.' } as Record<string, string>)[a.id] ?? 'Cuando quieras.', 'wave'); }); if (a.t === 'despedir') this.cast[a.id]?.hide(); if (a.t === 'tarea') this.base?.acomoda(); }
 
   // ------------------------------------------------------------------ la bolsa
   bolsa(on: boolean) { if (on === ui.get().bolsa) return; if (on && (this.busy || !['base', 'mundo'].includes(this.phase) || ui.get().dialogo || this.g.player.s.mode !== 'ground')) return; if (on) { if (ui.get().phone) this.phone(false); this.h.leave(); } ui.set({ bolsa: on }); this.g.audio.cloth(1.4); this.suave(on); }
@@ -131,7 +144,7 @@ export class Flow {
   /** Quien se une espera a ver de quién es la organización. */
   private async espera() { const c = this.g.coop; for (let i = 0; i < 60 && !c.flow.str('host') && c.friends.size; i++) await new Promise((r) => setTimeout(r, 60)); if (!c.friends.size) await new Promise((r) => setTimeout(r, 900)); if (c.host !== c.me) { for (let i = 0; i < 120 && !c.flow.str('org:a'); i++) await new Promise((r) => setTimeout(r, 60)); watchOther(true); this.recibe(); } else c.flow.set('host', c.me); }
   /** Quien manda cuenta cómo va todo, a trozos, y solo lo que cambia. */
-  private publica() { const c = this.g.coop, s = org.get(); c.flow.set('host', c.me); const put = (k: string, v: unknown) => { const j = JSON.stringify(v); if (this.sent.get(k) !== j) { this.sent.set(k, j); c.flow.set('org:' + k, j); } }; put('a', { money: s.money, rep: s.rep, day: s.day, min: Math.floor(s.min / 4) * 4, heat: Math.round(s.heat), done: s.done, active: s.active, base: s.base, packing: s.packing, earned: s.earned, control: s.control, met: true }); put('m', { muebles: s.muebles, apunto: s.apunto }); put('b', { macetas: s.macetas.map((m) => ({ ...m, g: Math.round(m.g * 200) / 200, agua: Math.round(m.agua * 20) / 20, mimo: Math.round(m.mimo * 20) / 20, vida: Math.round(m.vida * 50) / 50 })), stock: s.stock, raws: s.raws, boxes: s.boxes, made: s.made, today: s.today }); put('c', { machines: s.machines, places: s.places, staff: s.staff, hold: s.hold, coches: s.coches }); put('r', { rel: s.rel }); put('v', { conocidos: s.conocidos, barrios: s.barrios, ganga: s.ganga, alijos: s.alijos, lotes: s.lotes }); put('n', { notes: s.notes.slice(0, 6), ledger: s.ledger.slice(0, 10), hist: s.hist.slice(-7) }); for (let i = 0; i < 6; i++) { const o = s.orders[i]; put('o' + i, o ? { ...o, talk: o.talk.slice(-4) } : null); }
+  private publica() { const c = this.g.coop, s = org.get(); c.flow.set('host', c.me); const put = (k: string, v: unknown) => { const j = JSON.stringify(v); if (this.sent.get(k) !== j) { this.sent.set(k, j); c.flow.set('org:' + k, j); } }; put('a', { money: s.money, rep: s.rep, guardado: s.guardado, hitos: s.hitos, day: s.day, min: Math.floor(s.min / 4) * 4, heat: Math.round(s.heat), done: s.done, active: s.active, base: s.base, packing: s.packing, earned: s.earned, control: s.control, met: true }); put('m', { muebles: s.muebles, apunto: s.apunto }); put('b', { macetas: s.macetas.map((m) => ({ ...m, g: Math.round(m.g * 200) / 200, agua: Math.round(m.agua * 20) / 20, mimo: Math.round(m.mimo * 20) / 20, vida: Math.round(m.vida * 50) / 50 })), stock: s.stock, raws: s.raws, boxes: s.boxes, made: s.made, today: s.today }); put('c', { machines: s.machines, places: s.places, staff: s.staff, hold: s.hold, coches: s.coches }); put('r', { rel: s.rel }); put('v', { conocidos: s.conocidos, barrios: s.barrios, ganga: s.ganga, alijos: s.alijos, lotes: s.lotes }); put('n', { notes: s.notes.slice(0, 6), ledger: s.ledger.slice(0, 10), hist: s.hist.slice(-7) }); for (let i = 0; i < 6; i++) { const o = s.orders[i]; put('o' + i, o ? { ...o, talk: o.talk.slice(-4) } : null); }
     for (const f of c.friends.keys()) { const v = c.flow.str('pide:' + f); if (!v) continue; try { for (const [k, a] of JSON.parse(v) as [number, Act][]) if (k > (this.pedidos.get(f) ?? 0)) { this.pedidos.set(f, k); if (act(a)) this.trasCompra(a); } } catch { /* a medias */ } } }
   private cola: [number, Act][] = [];
   private pedir(a: Act) { this.cola = [...this.cola, [++this.n + Date.now() % 1e9, a] as [number, Act]].slice(-8); this.g.coop.flow.set('pide:' + this.g.coop.me, JSON.stringify(this.cola)); }
@@ -144,8 +157,8 @@ export class Flow {
 
   // ------------------------------------------------------------------ teclas y móvil
   key(code: string) {
-    if (ui.get().screen !== 'play') return; const u = ui.get(), pad = this.g.input.device === 'pad'; if (this.g.coop.friends.size) { const g = ({ Digit7: 'wave', Digit8: 'clap', Digit9: 'shrug', Digit0: 'facepalm' } as Record<string, Gesture>)[code]; if (g) { this.g.coop.gesture(g); return; } }
-    if (u.dialogo) return; if (code === 'Tab' || code === 'KeyM') { this.phone(!u.phone); return; } if (code === 'KeyI') { this.bolsa(!u.bolsa); return; } if (u.phone || u.bolsa) return;
+    if (ui.get().screen !== 'play') return; if (this.cine.on) { if (code === 'Tab' || code === 'Enter') this.cine.salta(); return; } const u = ui.get(), pad = this.g.input.device === 'pad'; if (this.g.coop.friends.size) { const g = ({ Digit7: 'wave', Digit8: 'clap', Digit9: 'shrug', Digit0: 'facepalm' } as Record<string, Gesture>)[code]; if (g) { this.g.coop.gesture(g); return; } }
+    if (u.recibo) { ui.set({ recibo: false }); return; } if (u.dialogo) return; if (code === 'Tab' || code === 'KeyM') { this.phone(!u.phone); return; } if (code === 'KeyI') { this.bolsa(!u.bolsa); return; } if (u.phone || u.bolsa) return;
     if (code === 'KeyG') { if (this.phase === 'base') { this.base!.embolsa(); return; } if (pad && this.phase === 'mundo') this.otra(); return; } if (code === 'KeyH') { if (this.phase === 'mundo') this.otra(); return; } const n = /^Digit([1-6])$/.exec(code); if (n && (this.phase === 'mundo' || this.phase === 'base')) { const b = org.get().bolsa[+n[1] - 1]; if (b) this.usa(+n[1] - 1); }
   }
   /** Pasa a lo siguiente que se puede llevar en la mano, y luego a nada. */
@@ -168,36 +181,37 @@ export class Flow {
 
   // ------------------------------------------------------------------ simulación
   before(c: Command): Command {
-    if (!this.ready) return c; const u = ui.get(); if (this.phase === 'travel' || this.phase === 'night' || this.busy) return still(c); if (u.dialogo || u.bolsa) { this.arma?.antes(still(c), false); return still(c); } if (u.phone) { this.arma?.antes(still(c), false); return { ...still(c), x: c.x * 0.55, z: c.z * 0.55, walk: true }; }
+    if (!this.ready) return c; const u = ui.get(); if (this.cine.on && !this.busy) return this.cine.manda(c); if (this.phase === 'travel' || this.phase === 'night' || this.busy) return still(c); if (u.dialogo || u.bolsa || u.recibo) { this.arma?.antes(still(c), false); return still(c); } if (u.phone) { this.arma?.antes(still(c), false); return { ...still(c), x: c.x * 0.55, z: c.z * 0.55, walk: true }; }
     if (this.g.coop.here.length) { c = { ...c }; this.g.coop.aside(c); } if (this.mundo && this.phase === 'mundo') { c = this.mundo.antes(c); c = this.arma.antes(c, !this.mundo.conduce && !this.g.player.held && this.g.player.s.mode !== 'recover'); return this.h.before(c, true); }
     return this.h.before(c, this.phase === 'base');
   }
   after(vivo = true) {
     if (!this.ready) return; const dt = 1 / 60, p = this.g.player.s; if (!vivo && this.t > 1.5) { for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.g.coop.on) { this.company(dt); if (this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); } return; }
-    this.t += dt; this.mano(dt); this.company(dt); for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.phase !== 'night' && this.phase !== 'travel') this.h.update(dt); if (this.mundo && this.phase === 'mundo') { this.mundo.despues(); this.mundo.tick(dt); this.arma.despues(dt); }
-    if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
-    if (this.phase === 'base') this.enBase(dt);
+    this.suena(dt); this.t += dt; this.cine.tick(dt); if (vivo) this.historia.tick(dt); this.mano(dt); this.company(dt); for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.phase !== 'night' && this.phase !== 'travel') this.h.update(dt); if (this.mundo && this.phase === 'mundo') { this.mundo.despues(); this.mundo.tick(dt); this.arma.despues(dt); }
+    if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && !this.cine.on && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && !this.cine.on && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
+    if (this.phase === 'base') this.enBase();
   }
-  private enBase(dt: number) {
-    if (this.busy) return; const s = this.g.player.s, b = this.base!; if (!ui.get().phone && !ui.get().bolsa && this.planta() !== this.obra) { const dif = this.obra.split(':'), now = this.planta().split(':'); if (dif[1] !== now[1]) { if (isMirror()) this.noche(); return; } if (dif[0] !== now[0]) { this.busy = true; this.g.blackout(async () => { await this.local('puerta'); this.busy = false; }, 1); return; } this.reforma(now[3] !== dif[3] ? 'Sitio nuevo' : now[4] !== dif[4] ? 'Zona de reparto' : 'Máquina nueva', PLACES[this.place].name); return; }
-    if ((this.idle -= dt) <= 0 && !b.alerta) { this.idle = 60; const L = pick(CHARLA, this.idleN++); if (!this.queue.length) this.say(L[0], L[1], L[2]); } const a = this.cast.mara!; if (!a.busy) a.watch(Math.hypot(a.s.x - s.x, a.s.z - s.z) < 3.4 ? s : null);
+  /** Lo que se oye alrededor. */
+  private suena(dt: number) { const s = this.g.player.s, m = this.mundo; if (this.phase !== 'base' && !(m && this.phase === 'mundo')) { this.ambiente.tick(dt, null); return; } this.ambiente.tick(dt, { calle: !!m, nave: this.place === 'warehouse', hora: hora(), x: s.x, z: s.z, dentro: m?.dentro ?? '', gente: m ? m.peatones.filter((p) => p.a.visible && Math.hypot(p.a.s.x - s.x, p.a.s.z - s.z) < 22).length : 0, coches: m ? m.trafico.coches.map((q) => ({ d: Math.hypot(q.c.pos.x - s.x, q.c.pos.z - s.z), v: q.c.v })) : [], lluvia: this.g.pueblo?.lluvia ?? 0, luces: this.g.claridad > 0.5, conduce: !!m?.conduce }); }
+  private enBase() {
+    if (this.busy || this.cine.on) return; if (!ui.get().phone && !ui.get().bolsa && this.planta() !== this.obra) { const dif = this.obra.split(':'), now = this.planta().split(':'); if (dif[1] !== now[1]) { if (isMirror()) this.noche(); return; } if (dif[0] !== now[0]) { this.busy = true; this.g.blackout(async () => { await this.local('puerta'); this.busy = false; }, 1); return; } this.reforma(now[3] !== dif[3] ? 'Sitio nuevo' : now[4] !== dif[4] ? 'Zona de reparto' : 'Máquina nueva', PLACES[this.place].name); return; }
   }
 
   // ------------------------------------------------------------------ pantalla
   /** Coloca a todo el mundo. */
   frame(dt: number, k: number) {
-    if (!this.ready) return; if (!ui.get().card) this.talk(dt); const amb = (x: number, z: number) => clamp(this.g.studioNow.ambient(x, z) * (this.place === 'trastienda' ? 1.35 : 1), this.place === 'pueblo' ? 0.35 : 0.7, 1.7); for (const a of this.todos) a.draw(dt, amb(a.s.x, a.s.z)); this.mundo?.pinta(k, dt, amb); this.g.coop.draw(dt, amb, false); this.h.hands.frame(k); this.fx.update(dt); this.hud();
+    if (!this.ready) return; if (!ui.get().card) this.talk(dt); const amb = (x: number, z: number) => clamp(this.g.studioNow.ambient(x, z) * (this.place === 'trastienda' ? 1.35 : 1), this.place === 'pueblo' ? 0.35 : 0.7, 1.7) * (this.cine.on ? (this.place === 'pueblo' ? 1.4 : 2.1) : 1); for (const a of this.todos) a.draw(dt, amb(a.s.x, a.s.z)); this.mundo?.pinta(k, dt, amb); this.g.coop.draw(dt, amb, false); this.h.hands.frame(k); this.fx.update(dt); this.historia.pinta(k, dt); this.hud();
   }
-  camera(cam: THREE.PerspectiveCamera, dt: number) { if (!this.ready) return false; const st = this.h.at; if (st?.camera && this.g.player.docked) { st.camera(cam, dt); return true; } if (this.mundo?.camara(cam, dt)) return true; return false; }
+  camera(cam: THREE.PerspectiveCamera, dt: number) { if (!this.ready) return false; const st = this.h.at; if (st?.camera && this.g.player.docked) { st.camera(cam, dt); return true; } if (this.mundo?.camara(cam, dt) || this.base?.camara(cam, dt)) return true; return false; }
   /** El destino que quien juega se ha marcado en el mapa. */ meta: { p: P3; name: string; id?: PersonId } | null = null;
   marca(m: { p?: P3; name: string; id?: PersonId } | null) { this.meta = m ? { p: m.p ?? [0, 0, 0], name: m.name, id: m.id } : null; this.g.audio.ui('select'); ui.set({ meta: m?.name ?? '' }); }
   /** Una sola flecha: en casa, lo siguiente; en la calle, solo lo que tú hayas marcado. */
   target(): THREE.Vector3 | null {
-    if (this.phase === 'base') { const d = this.base?.destino(); return d ? this.pointer.set(...d) : null; } if (this.phase === 'mundo' && this.meta && this.mundo) { const m = this.meta, p = m.id ? this.mundo.busca(m.id) : m.p; if (!p) return null; const s = this.g.player.s; if (Math.hypot(p[0] - s.x, p[2] - s.z) < 2.6) { this.meta = null; ui.set({ meta: '' }); return null; } return this.pointer.set(...p); }
+    if (this.cine.on) return null; if (this.phase === 'base') { const d = this.base?.destino(); return d ? this.pointer.set(...d) : null; } if (this.phase === 'mundo' && this.meta && this.mundo) { const m = this.meta, p = m.id ? this.mundo.busca(m.id) : m.p; if (!p) return null; const s = this.g.player.s; if (Math.hypot(p[0] - s.x, p[2] - s.z) < 2.6) { this.meta = null; ui.set({ meta: '' }); return null; } return this.pointer.set(...p); }
     return null;
   }
   private hud() {
-    const u = ui.get(), out: Prompt[] = []; if (u.screen !== 'play') return; const L = this.h.hintsNow as Prompt[], tapado = u.phone || u.bolsa || !!u.dialogo, estreno = org.get().day === 1 && !org.get().done;
+    const u = ui.get(), out: Prompt[] = []; if (u.screen !== 'play') return; const L = this.h.hintsNow as Prompt[]; if (this.cine.on) { if (u.prompts.length) ui.set({ prompts: [] }); return; } const tapado = u.phone || u.recibo || u.bolsa || !!u.dialogo, estreno = org.get().day === 1 && !org.get().done;
     if (!tapado && this.phase === 'base') { const y = this.base!.P.you, p = this.g.player.s; if (estreno && Math.hypot(p.x - y.x, p.z - y.z) < 1.4) out.push({ key: 'move', text: 'Andar' }, { key: 'look', text: 'Mirar' }); if (this.base!.enMano) out.push({ key: 'guardar', text: 'A la bolsa' }); out.push(...(L.length ? L : this.g.common())); if (!this.h.hands.busy) out.push({ key: 'phone', text: 'Móvil' }, ...(estreno ? [{ key: 'bolsa', text: 'Bolsa' } as Prompt] : [])); }
     else if (!tapado && this.phase === 'mundo') { const m = this.mundo!; if (m.conduce) { if (this.t < 14 || Math.abs(m.conduce.car.speed) < 1) out.push({ key: 'drive', text: 'Conducir' }, { key: 'handbrake', text: 'Freno de mano' }); out.push({ key: 'interact', text: 'Bajarse' }); } else { if (m.cerca) out.push({ key: 'interact', text: m.cerca.label() }); else out.push(...(L.length ? L : this.g.common())); if (this.arma.armado) { out.push({ key: 'aim', text: 'Apuntar' }); if (org.get().balas < 6 && !this.arma.recarga && lleva('cargador')) out.push({ key: 'recarga', text: 'Recargar' }); } else if (this.t < 12) out.push({ key: 'sprint', text: 'Correr' }, { key: 'phone', text: 'Móvil' }, { key: 'bolsa', text: 'Bolsa' }); } }
     else if (this.h.at) out.push(...L);

@@ -5,6 +5,7 @@ import type { Game } from '../game/Game';
 import { Prompt, ui } from '../game/state';
 import { org, resetOrg } from '../org/org';
 import { BolsaLayer, Charla, GameHud, NightLayer, TravelCard } from './Hud';
+import { Cine, Recibos } from './Escena';
 import { Phone, phoneBack } from './Phone';
 
 export function Wordmark({ small }: { small?: boolean }) {
@@ -44,6 +45,7 @@ function SettingsSheet({ game, on }: { game: Game; on: boolean }) {
     <Choice k="quality" label="Gráficos" options={[['auto', 'Auto'], ['low', 'Bajo'], ['medium', 'Medio'], ['high', 'Alto'], ['ultra', 'Ultra']]} />
     <Range k="fov" label="Campo de visión" min={45} max={80} inc={1} show={(v) => v + '°'} /><Range k="cameraShake" label="Vibración de cámara" min={0} max={1} inc={0.05} show={pct} /><Range k="sensitivity" label="Sensibilidad" min={0.2} max={2.5} inc={0.05} show={(v) => v.toFixed(2)} />
     <Choice k="invertY" label="Mirada vertical" options={[[false, 'Normal'], [true, 'Invertida']]} /><Range k="volume" label="Volumen" min={0} max={1} inc={0.05} show={pct} />
+    <Choice k="voces" label="Voces" options={[[false, 'Murmullo'], [true, 'Del dispositivo']]} /><Choice k="indica" label="Indicaciones" options={[[true, 'Las justas'], [false, 'Ninguna']]} />
     <div className="row"><span>Motor gráfico</span><output>{backend}, {({ low: 'bajo', medium: 'medio', high: 'alto', ultra: 'ultra' } as Record<string, string>)[q] ?? q}</output></div>
     <div className="text-btns"><button data-first onClick={() => game.closeSettings()}>Volver</button><button onClick={resetSettings}>Valores de fábrica</button></div>
   </div></Layer>;
@@ -63,14 +65,14 @@ function Together({ game, on }: { game: Game; on: boolean }) {
 
 const KEYS: Record<Prompt['key'], [string[], string]> = { interact: [['E'], 'X'], action: [['Clic'], 'RT'], jump: [['Espacio'], 'A'], sprint: [['Mayús'], 'LT'], move: [['W', 'A', 'S', 'D'], 'L'], look: [['Ratón'], 'R'], hold: [['Mantén clic'], 'RT'], turn: [['Ratón en círculos', 'A', 'D'], 'R'], updown: [['W', 'S'], 'L'], pull: [['S'], 'L'], rotate: [['R'], 'B'], leave: [['E'], 'X'], aim: [['Clic derecho'], 'LT'], bolsa: [['I'], 'Y'], recarga: [['R'], 'B'], guardar: [['G'], '▲'], phone: [['Tab'], 'View'], drive: [['W', 'A', 'S', 'D'], 'L'], handbrake: [['Espacio'], 'A'], click: [['Clic'], 'RT'], quarter: [['R'], '▶'], tip: [['T'], '◀'], crouch: [['C'], 'L'], view: [['V'], 'Y'], yes: [['Y'], '▲'], no: [['N'], '▼'] };
 function Hud() {
-  const p = useStore(ui, (s) => s.prompts), pad = useStore(ui, (s) => s.device) === 'pad', zone = useStore(ui, (s) => s.zone), id = useStore(ui, (s) => s.zoneId);
-  return <>{zone && <div className="zone" key={id}>{zone}</div>}<div className="prompts" aria-live="polite">{p.map((i) => <div className="prompt" key={i.text}>{(pad ? [KEYS[i.key][1]] : KEYS[i.key][0]).map((k) => <kbd key={k}>{k}</kbd>)}{i.text}</div>)}</div></>;
+  const cine = useStore(ui, (s) => !!s.cine), p = useStore(ui, (s) => s.prompts), pad = useStore(ui, (s) => s.device) === 'pad', zone = useStore(ui, (s) => s.zone), id = useStore(ui, (s) => s.zoneId);
+  if (cine) return null; return <>{zone && <div className="zone" key={id}>{zone}</div>}<div className="prompts" aria-live="polite">{p.map((i) => <div className="prompt" key={i.text}>{(pad ? [KEYS[i.key][1]] : KEYS[i.key][0]).map((k) => <kbd key={k}>{k}</kbd>)}{i.text}</div>)}</div></>;
 }
 
 export function App({ game }: { game: Game }) {
   const s = useStore(ui, (v) => v.screen), set = useStore(ui, (v) => v.settings), prog = useStore(ui, (v) => v.progress), err = useStore(ui, (v) => v.error), coop = useStore(ui, (v) => v.coop); const hover = () => game.audio.ui('hover'), started = useStore(org, (v) => v.met), day = useStore(org, (v) => v.day), [sure, setSure] = useState(false); useEffect(() => { if (s !== 'menu') setSure(false); }, [s]);
   useEffect(() => {
-    const back = () => { const v = ui.get(); if (v.coop) ui.set({ coop: false }); else if (v.dialogo) game.shoot?.cierra(); else if (v.bolsa) game.shoot?.bolsa(false); else if (v.phone) { if (!phoneBack.current?.()) game.shoot?.phone(false); } else if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
+    const back = () => { const v = ui.get(); if (v.coop) ui.set({ coop: false }); else if (v.dialogo) game.shoot?.cierra(); else if (v.recibo) ui.set({ recibo: false }); else if (v.bolsa) game.shoot?.bolsa(false); else if (v.phone) { if (!phoneBack.current?.()) game.shoot?.phone(false); } else if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
     const key = (e: globalThis.KeyboardEvent) => { if (e.defaultPrevented) return; if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.dataset.keys = ''; const flecha = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as const)[e.code as 'ArrowUp']; if (flecha && (!game.input.enabled || game.input.soft) && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); game.input.onMenu(flecha); return; } if (e.code === 'Escape' && !e.repeat && (!game.input.enabled || game.input.soft)) back(); }; addEventListener('keydown', key);
     game.input.onMenu = (a) => { const root = [...document.querySelectorAll('.layer.on')].pop(); if (!root) return; if (a === 'ok') (document.activeElement as HTMLElement)?.click(); else if (a === 'back') back(); else { document.documentElement.dataset.keys = ''; mueve(root, a); } };
     const mouse = () => delete document.documentElement.dataset.keys; addEventListener('pointerdown', mouse);
@@ -78,8 +80,8 @@ export function App({ game }: { game: Game }) {
   }, [game]);
   return <>
     <Layer on={s === 'cover'} className="shade"><div className="column"><div className="rise"><Wordmark /><p className="tagline">TRES PRODUCTOS. UNA CIUDAD. NINGÚN TESTIGO.</p></div><button className="btn" data-first style={{ marginTop: 'var(--s6)' }} onClick={() => game.toMenu()}>JUGAR</button></div></Layer>
-    <Layer on={s === 'menu' && !set && !coop} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: started ? 'CONTINUAR' : 'JUGAR', note: started ? `Día ${day}` : '140 €, tres macetas y nadie que te conozca', run: () => game.career() }, { label: 'COOPERATIVO', note: 'Un pueblo, de dos a cuatro personas', run: () => ui.set({ coop: true }) }, ...(started ? [{ label: sure ? '¿BORRAR TODO?' : 'PARTIDA NUEVA', note: sure ? 'Pulsa otra vez para confirmar' : 'Desde cero', run: () => { if (sure) { resetOrg(); setSure(false); game.again(); } else setSure(true); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }]} /></div></Layer>
-    {s === 'play' && <Hud />}{s === 'play' && <GameHud game={game} />}
+    <Layer on={s === 'menu' && !set && !coop} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: started ? 'CONTINUAR' : 'JUGAR', note: started ? `Día ${day}` : 'Una ciudad nueva y nadie que te conozca', run: () => game.career() }, { label: 'COOPERATIVO', note: 'Un pueblo, de dos a cuatro personas', run: () => ui.set({ coop: true }) }, ...(started ? [{ label: sure ? '¿BORRAR TODO?' : 'PARTIDA NUEVA', note: sure ? 'Pulsa otra vez para confirmar' : 'Desde cero', run: () => { if (sure) { resetOrg(); setSure(false); game.again(); } else setSure(true); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }]} /></div></Layer>
+    {s === 'play' && <Hud />}{s === 'play' && <GameHud game={game} />}<Cine /><Recibos game={game} />
     <TravelCard /><Phone game={game} /><BolsaLayer game={game} /><Charla game={game} /><NightLayer game={game} />
     <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Pausa</h2><Nav onHover={hover} items={[{ label: 'SEGUIR', run: () => game.resume() }, { label: 'AJUSTES', run: () => game.openSettings() }, { label: 'MENÚ PRINCIPAL', run: () => game.quit() }]} /></div></Layer>
     <SettingsSheet game={game} on={set} /><Together game={game} on={coop} />

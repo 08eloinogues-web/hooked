@@ -46,5 +46,38 @@ def objetos(new, label):
         for i in range(nx): a = j*(nx+1)+i; F.append((a,a+1,a+nx+2,a+nx+1))
     k.emit('rug',V,nn.reshape(-1,3),U,F); k.box('fabric_white',(0,.70,.555),(.58,.36,.12),b=.055,seg=4); k.box('fabric_white',(0,.36,.548),(.84,.16,.022),b=.01)
 
+def caudal(new, label):
+    """Where the money lives: a wallet, a key ring, a cash box, a bedside cabinet with a drawer, receipts and a notebook. The notes themselves are made in the game."""
+    k = new('cartera')                                            # open like a book, lying flat: 0.20 x 0.095
+    for s in (-1,1):
+        k.box('leather',(s*.0505,0,.0030),(.0965,.094,.0050),b=.0022,seg=3); k.box('leather_black',(s*.0505,.004,.0060),(.088,.080,.0012),b=.0005)
+        for i in range(3): k.box('leather',(s*.0505,-.030+i*.013,.0072+i*.0006),(.086,.030,.0012),b=.0005); k.box(('plastic_black','steel_alu','paint_accent')[i] if s>0 else ('steel_alu','plastic_black','card')[i],(s*.0505,-.0135+i*.013,.0074+i*.0006),(.080,.006,.0008),b=.0003)
+        [k.box('cincha',(s*.0505,sy*.0435,.0058),(.088,.0006,.0004),b=.0001) for sy in (-1,1)]; [k.box('cincha',(s*.0505+sx*.0445,0,.0058),(.0006,.086,.0004),b=.0001) for sx in (-1,1)]
+    k.box('leather',(0,0,.0024),(.010,.094,.0034),b=.0014)
+    k = new('llavero'); k.sweep('steel_alu',[(math.cos(a)*.0145,math.sin(a)*.0145,.004) for a in np.linspace(0,2*PI,28)[:-1]],.0011,8,closed=True)
+    for i,(a,m,L) in enumerate(((-.42,'brass',.034),(.10,'steel_alu',.038),(.62,'steel_dark',.030))):
+        with k.at(math.sin(a)*.0145,-math.cos(a)*.0145,.0028+i*.0022,rz=a): k.lathe(m,[(.0036,0),(.0105,0),(.0105,.0022),(.0036,.0022)],22,(0,-.011,0)); k.box(m,(0,-.021-L/2,.0011),(.0052,L,.0020),b=.0004); [k.box(m,(.0034,-.024-L*.45-j*.005,.0011),(.0022+.0012*(j%2),.0026,.0018),b=.0002) for j in range(4)]
+    with k.at(-.010,.0145,.0030,rz=.5): k.box('leather',(0,.030,.0010),(.017,.052,.0034),b=.0014); k.cyl('brass',(0,.008,.0026),(0,.008,.0034),.0032,12)
+    k = new('caudales'); W,D,H = .25,.18,.085                      # the box: enamelled steel with a coin tray at the back
+    k.box('puerta_roja',(0,0,.004),(W,D,.008),b=.003); [k.box('puerta_roja',(s*(W/2-.004),0,H/2),(.008,D,H),b=.003) for s in (-1,1)]; [k.box('puerta_roja',(0,s*(D/2-.004),H/2),(W,.008,H),b=.003) for s in (-1,1)]; k.box('case_black',(0,.055,.052),(W-.02,.050,.004),b=.001); [k.box('case_black',(x,.055,.060),(.003,.050,.018),b=.001) for x in np.linspace(-W/2+.012,W/2-.012,6)]
+    rnd = random.Random(4); [k.cyl('brass' if i%2 else 'steel_alu',(-.092+(i%5)*.046+rnd.uniform(-.006,.006),.055+rnd.uniform(-.012,.012),.054+(i//5)*.0022),(-.092+(i%5)*.046,.055+rnd.uniform(-.012,.012),.0562+(i//5)*.0022),.0105,18) for i in range(20)]
+    k.cyl('steel_alu',(0,-D/2-.0008,.056),(0,-D/2-.004,.056),.009,20); k.box('hueco',(0,-D/2-.0042,.056),(.0018,.0006,.008),b=.0002)
+    k = new('caudales_t'); k.box('puerta_roja',(0,-D/2,.007),(W+.004,D+.004,.014),b=.005,seg=3); k.sweep('steel_alu',smooth([(-.042,-D/2,.014),(-.040,-D/2,.030),(0,-D/2,.034),(.040,-D/2,.030),(.042,-D/2,.014)],5),.0028,10); [k.cyl('steel_dark',(s*.08-.012,.001,.002),(s*.08+.012,.001,.002),.004,10) for s in (-1,1)]
+    k = new('mesilla'); W,D,H = .48,.42,.58                         # bedside cabinet, open where the drawer runs
+    k.box('wood_dark',(0,0,H-.012),(W,D,.024),b=.004); [k.box('wood_dark',(s*(W/2-.011),.004,H/2+.02),(.022,D-.012,H-.08),b=.003) for s in (-1,1)]; k.box('wood_dark',(0,D/2-.012,H/2+.02),(W-.04,.012,H-.08),b=.002); k.box('wood_dark',(0,.004,H-.215),(W-.04,D-.02,.016),b=.002); k.box('wood_dark',(0,.004,.075),(W-.04,D-.02,.018),b=.002)
+    for sx in (-1,1):
+        for sy in (-1,1): k.lathe('steel_black',[(0,0),(.012,0),(.016,.06),(.018,.07),(0,.07)],14,(sx*(W/2-.03),sy*(D/2-.035),0))
+    for i,(m,w) in enumerate((('paper',.16),('case_black',.17),('leather',.155))): k.box(m,(-.10,.02,.094+i*.022),(w,.22,.020),b=.002,R=rotz(.05*(i-1)))
+    k.lathe('glaze',[(0,0),(.030,0),(.036,.006),(.036,.075),(.033,.078),(.031,.072),(.030,.010),(0,.008)],24,(.12,.02,.084))
+    k = new('mesilla_c'); w,d,h = .43,.36,.145                       # its drawer, origin at the middle of the front
+    k.box('wood_dark',(0,.009,0),(w,.020,h),b=.003); k.box('wood_ply',(0,d/2+.01,-h/2+.018),(w-.03,d,.008),b=.001); [k.box('wood_ply',(s*(w/2-.020),d/2+.01,-.012),(.010,d,h-.045),b=.001) for s in (-1,1)]; k.box('wood_ply',(0,d+.004,-.012),(w-.03,.010,h-.045),b=.001); k.box('fabric_mat',(0,d/2+.01,-h/2+.0235),(w-.055,d-.02,.003),b=.001)
+    k.sweep('brass',smooth([(-.045,-.002,.012),(-.043,-.020,.010),(0,-.026,.008),(.043,-.020,.010),(.045,-.002,.012)],5),.0032,10)
+    k = new('recibos'); rnd = random.Random(12)                     # a spike with paid slips
+    k.lathe('steel_black',[(0,0),(.034,0),(.034,.004),(.006,.008),(0,.008)],26); k.cyl('steel_alu',(0,0,.006),(0,0,.125),.0014,8)
+    for i in range(16): k.box('paper',(rnd.uniform(-.006,.006),rnd.uniform(-.012,.012),.012+i*.0034),(.058,.105+rnd.uniform(-.018,.02),.0007),b=.0001,R=rotz(rnd.uniform(-.55,.55)))
+    with k.at(0,0,.0672,rz=.18): k.box('paper',(0,0,0),(.060,.118,.0007),b=.0001); [k.box('hueco',(-.004,.042-j*.0085,.0005),(.040-.010*(j%3),.0016,.0002),b=.00005) for j in range(8)]; k.box('steel_black',(.010,-.040,.0005),(.026,.0032,.0002),b=.00005)
+    k = new('libreta'); k.box('paper',(.001,0,.008),(.094,.142,.012),b=.0012); k.box('leather_black',(0,0,.0012),(.100,.148,.0024),b=.001); k.box('leather_black',(0,0,.0152),(.100,.148,.0024),b=.001); k.box('leather_black',(-.0485,0,.0082),(.0032,.148,.0150),b=.0014); k.box('paint_accent',(.034,0,.0168),(.0048,.1495,.0009),b=.0003); k.box('paint_accent',(.034,0,-.0002),(.0048,.1495,.0009),b=.0003)
+    with k.at(.056,.004,.0085): k.cyl('steel_dark',(0,-.062,0),(0,.050,0),.0042,14); k.cyl('steel_alu',(0,.050,0),(0,.068,0),.0040,14); k.lathe('steel_alu',[(.0040,0),(.0006,.012)],14,(0,-.062,0),1) if False else k.cyl('steel_alu',(0,-.062,0),(0,-.072,0),.0018,10); k.box('steel_alu',(.0046,.050,0),(.0012,.034,.0030),b=.0004)
+
 def add(out, new, label):
-    for f in (mano, objetos): f(new, label)
+    for f in (mano, objetos, caudal): f(new, label)

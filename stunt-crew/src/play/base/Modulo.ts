@@ -12,7 +12,7 @@ export interface Sitio { x: number; z: number; yaw: number }
 export interface Local {
   h: Stage; /** quien lleva las cuentas: siempre una sola persona */ manda: boolean; nivel: number; doble: number; visita: boolean; ocupado: (id: string) => boolean;
   /** A cuánto está de un puesto la persona más cercana. */ cerca(s: { x: number; z: number }): number;
-  produced(p: ProductId, q: Quality, n: number, at: P3): void; wear(m: MachineId, k?: number): void; heat(d: number): void; say(w: PersonId, t: string, g?: Gesture, now?: boolean): void;
+  produced(p: ProductId, q: Quality, n: number, at: P3): void; wear(m: MachineId, k?: number): void; heat(d: number): void; say(w: PersonId, t: string, g?: Gesture, now?: boolean): void; di(t: string, g?: Gesture, now?: boolean): void;
 }
 export interface Guia { text: string; spot: P3 | null; count?: string }
 

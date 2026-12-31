@@ -86,9 +86,9 @@ export const PROPERTIES: Record<PropertyId, Property> = {
 export const PROPERTY_IDS = Object.keys(PROPERTIES) as PropertyId[];
 
 // ------------------------------------------------------------------ gente
-export type PersonId = 'mara' | 'teo' | 'dov' | 'nela' | 'paco' | 'encarna' | 'remedios' | 'conde' | 'nuri' | 'gaspar' | 'lumbreras' | 'ledesma' | 'tono' | 'amparo' | 'iker' | 'yoli' | 'bruno' | 'salva' | 'marga' | 'samir';
+export type PersonId = 'rafa' | 'rueda' | 'teo' | 'julia' | 'nela' | 'paco' | 'encarna' | 'remedios' | 'conde' | 'nuri' | 'gaspar' | 'lumbreras' | 'ledesma' | 'tono' | 'amparo' | 'iker' | 'yoli' | 'bruno' | 'salva' | 'marga' | 'samir';
 export const NAMES: Record<PersonId, { name: string; nick: string }> = {
-  mara: { name: 'Mara', nick: 'La propietaria' }, teo: { name: 'Teo', nick: 'Peón' }, dov: { name: 'Dov', nick: 'Conductor' }, nela: { name: 'Nela', nick: 'Técnica' }, paco: { name: 'Paco', nick: 'Operario' }, encarna: { name: 'Encarna', nick: 'Encargada' },
+  rafa: { name: 'Rafa', nick: 'Amigo de siempre' }, rueda: { name: 'Damián Rueda', nick: 'Prestamista' }, teo: { name: 'Teo', nick: 'Peón' }, julia: { name: 'Julia', nick: 'Conductora' }, nela: { name: 'Nela', nick: 'Técnica' }, paco: { name: 'Paco', nick: 'Operario' }, encarna: { name: 'Encarna', nick: 'Encargada' },
   remedios: { name: 'Remedios Vidal', nick: 'Sala de juego' }, conde: { name: 'Anselmo Conde', nick: 'Marchante' }, nuri: { name: 'Nuri', nick: 'Promotora' }, gaspar: { name: 'Gaspar', nick: 'Patrón de barco' }, lumbreras: { name: 'Lumbreras', nick: 'Galerista' }, ledesma: { name: 'Ledesma', nick: 'Inspector' },
   tono: { name: 'Tono', nick: 'Taller Calderilla' }, amparo: { name: 'Amparo', nick: 'Ferretería Tornillo' }, iker: { name: 'Iker', nick: 'Transportes Norte' }, yoli: { name: 'Yoli', nick: 'Lavandería Burbuja' }, bruno: { name: 'Bruno', nick: 'Autos Bruno' }, salva: { name: 'Salva', nick: 'Ultramarinos' }, marga: { name: 'Marga', nick: 'Bar La Gamba' }, samir: { name: 'Samir', nick: 'Club de tiro' } };
 /** Dónde está alguien desde una hora: [hora, x, z, hacia dónde mira]. */
@@ -112,7 +112,7 @@ export interface Worker { id: PersonId; level: number; hire: number; wage: numbe
 const TALLER: TaskId[] = ['vivero', 'bruma', 'oxido', 'cobalto', 'noctis', 'ambar', 'glaciar', 'envasar', 'cuidar'];
 export const WORKERS: Worker[] = [
   { id: 'teo', level: 0, hire: 60, wage: 14, speed: 0.8, care: 0.45, tareas: [...TALLER, 'vender'], sitio: [-14.6, -21.4, 0.6], text: 'Necesita el dinero y no hace preguntas.', quirk: 'Le falta oficio: comete errores' }, { id: 'paco', level: 1, hire: 160, wage: 20, speed: 0.9, care: 0.62, tareas: TALLER, sitio: [2.6, -32.6, -0.5], text: 'Treinta años en una fábrica que ya no existe.', quirk: 'Trabaja bien, pero se duerme en el turno' },
-  { id: 'dov', level: 0, hire: 220, wage: 26, speed: 1, care: 0.86, tareas: ['repartir', 'vender', 'cuidar'], sitio: [-31.4, 0.4, -2.2], text: 'Conducía para otra gente. Ahora busca jefe.', quirk: 'Conoce cada calle y cada control' },
+  { id: 'julia', level: 0, hire: 220, wage: 26, speed: 1, care: 0.86, tareas: ['repartir', 'vender', 'cuidar'], sitio: [-31.4, 0.4, -2.2], text: 'Hizo reparto nocturno diez años. Lo dejó cuando dejaron de pagarle.', quirk: 'Conoce cada calle y cada control' },
   { id: 'nela', level: 2, hire: 380, wage: 38, speed: 1.5, care: 0.6, tareas: [...TALLER, 'repartir', 'vender'], sitio: [44.0, -7.0, 2.6], text: 'Dejó la ingeniería por algo mejor pagado.', quirk: 'La más rápida. A veces, demasiado' }, { id: 'encarna', level: 2, hire: 900, wage: 60, speed: 1, care: 0.95, boss: true, tareas: ['gestionar', 'cuidar', 'envasar'], sitio: [-52.4, -7.2, 2.9], text: 'Llevó el almacén del puerto durante quince años.', quirk: 'Con ella delante, el equipo falla mucho menos' },
 ];
 export const worker = (id: PersonId) => WORKERS.find((w) => w.id === id)!;

@@ -20,7 +20,7 @@ export async function loadAssets(onProgress: (p: number) => void): Promise<Asset
   const tex = (u: string, srgb = false, repeat = true, flip = true) => track(tl.loadAsync(BASE + u).then((t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flip; t.anisotropy = 8; return t; }));
   const glb = (u: string, w: number) => track(gl.loadAsync(BASE + u).then((g) => g.scene as unknown as THREE.Group), w);
   const sets: Record<string, TextureSet> = {}; const jobs = Object.entries(SETS).map(async ([k, c]) => { const [a, nr] = await Promise.all([tex(`tex/${k}_${c}.jpg`, c === 'c'), tex(`tex/${k}_nr.jpg`)]); sets[k] = c === 'c' ? { c: a, nr } : { d: a, nr }; });
-  const crewTex: Record<string, THREE.Texture> = {}; const CT: [string, string, boolean][] = [['outfit_c', 'jpg', true], ['outfit_n', 'jpg', false], ['shoes_c', 'jpg', true], ['shoes_n', 'jpg', false], ['skin_c', 'jpg', true], ['hair', 'webp', true], ['brows', 'webp', true], ['lashes', 'webp', true], ['eyes', 'webp', true]];
+  const crewTex: Record<string, THREE.Texture> = {}; const CT: [string, string, boolean][] = [['outfit_c', 'jpg', true], ['outfit_n', 'jpg', false], ['shoes_c', 'jpg', true], ['shoes_n', 'jpg', false], ['skin_c', 'jpg', true], ['hair', 'webp', true], ['brows', 'webp', true], ['lashes', 'webp', true], ['eyes', 'webp', true], ['teeth', 'jpg', true]];
   const cj = CT.map(async ([n, e, s]) => { crewTex[n] = await tex(`crew/${n}.${e}`, s, true, false); });
   const [world, studio, gear, coches, gearTex, crew, decals, floorMask, lightmap, probe] = await Promise.all([
     track(fetch(BASE + 'world.json').then((r) => r.json() as Promise<WorldData>)), glb('studio.glb', 6), glb('gear.glb', 1), glb('coches.glb', 2), tex('tex/gear.webp', true, false), glb('crew.glb', 2), tex('tex/decals.webp', true, false), tex('tex/floor_mask.jpg', false, false), tex('lightmap.webp', false, false, false), track(new HDRLoader().loadAsync(BASE + 'probe.hdr'), 2), ...jobs, ...cj,
@@ -40,7 +40,7 @@ export async function loadPlace(id: string, onProgress: (p: number) => void): Pr
 /** One supporting character. */
 export async function loadCast(id: string) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const at = `${BASE}cast/${id}/`, tex: Record<string, THREE.Texture> = {}; const T = new THREE.TextureLoader();
-  const [scene] = await Promise.all([gl.loadAsync(at + 'crew.glb').then((g) => g.scene as unknown as THREE.Group), ...['outfit_c.jpg', 'outfit_n.jpg', 'shoes_c.jpg', 'skin_c.jpg', 'hair.webp', 'brows.webp', 'lashes.webp', 'eyes.webp'].map(async (f) => { const t = await T.loadAsync(at + f); t.flipY = false; t.colorSpace = f === 'outfit_n.jpg' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[f.split('.')[0]] = t; })]); return { scene, tex };
+  const [scene] = await Promise.all([gl.loadAsync(at + 'crew.glb').then((g) => g.scene as unknown as THREE.Group), ...['outfit_c.jpg', 'outfit_n.jpg', 'shoes_c.jpg', 'skin_c.jpg', 'hair.webp', 'brows.webp', 'lashes.webp', 'eyes.webp', 'teeth.jpg'].map(async (f) => { const t = await T.loadAsync(at + f); t.flipY = false; t.colorSpace = f === 'outfit_n.jpg' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[f.split('.')[0]] = t; })]); return { scene, tex };
 }
 
 /** Villagrís: malla por celdas, dos horneados y los rótulos. */

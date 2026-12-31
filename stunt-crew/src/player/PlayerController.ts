@@ -128,7 +128,7 @@ export class PlayerController {
   private set(m: Mode) { const s = this.s; if (m === 'air' && s.mode !== 'air') { s.airTime = 0; s.softLanding = false; } s.mode = m; s.modeTime = 0; this.airGrace = 0; }
 
   private interact(c: Command) {
-    // lo que llevaba en brazos ha dejado de existir (Dov ya se lo ha llevado, por ejemplo): brazos libres
+    // lo que llevaba en brazos ha dejado de existir (ya se lo han llevado, por ejemplo): brazos libres
     if (this.held && !this.held.alive) { this.held = null; this.s.carrying = 0; }
     const s = this.s, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw); let best: Prop | null = null, score = 1e9;
     if (!this.held && s.mode === 'ground') this.ph.world.intersectionsWithShape({ x: s.x + fx * 0.62, y: s.y + 0.75, z: s.z + fz * 0.62 }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.45, 0.45), (h) => {

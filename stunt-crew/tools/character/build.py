@@ -20,6 +20,16 @@ SHAPE = os.environ.get('SHAPE','macrodetails/caucasian-male-young:.72,macrodetai
 for q in SHAPE.split(','): n, w = q.rsplit(':',1); target(n, float(w))
 CAST = 'SHAPE' in os.environ                         # supporting cast keep their own clothes, tinted, at half the texture size
 body = V.copy()
+# --- what the face can do: each entry is a set of expression targets, measured as a shift of the whole body mesh -----
+RAZA = {k: sum(float(q.rsplit(':',1)[1]) for q in SHAPE.split(',') if q.startswith('macrodetails/'+k)) for k in ('caucasian','african','asian')}; _s = sum(RAZA.values()) or 1; RAZA = {k: v/_s for k,v in RAZA.items()}
+GESTOS = dict(abre={'mouth-open':.8,'mouth-depression':.12}, ancha={'mouth-retraction':.75,'mouth-part-later':.35}, redonda={'mouth-pursing':.55,'mouth-protusion':.5,'mouth-part-later':.2}, cierra={'mouth-compression':.8}, sonrie={'mouth-corner-puller':.75,'eye-left-slit':.22,'eye-right-slit':.22}, parpadea={'eye-left-closure':1,'eye-right-closure':1}, cejas={'eyebrows-left-up':.7,'eyebrows-right-up':.7,'eye-left-opened-up':.15,'eye-right-opened-up':.15}, ceno={'eyebrows-left-down':.8,'eyebrows-right-down':.8,'eye-left-slit':.3,'eye-right-slit':.3})
+def gesto(q):
+    global V; keep, V = V, np.zeros_like(V)
+    for n,w in q.items():
+        for k,z in RAZA.items():
+            if z > .01: target(f'expression/units/{k}/{n}', w*z)
+    d, V = V, keep; return d
+CARA = {n: gesto(q) for n,q in GESTOS.items()}
 
 # --- rig reduction --------------------------------------------------------
 bones = {b['name']: b for b in meta['bones']}; names = [b['name'] for b in meta['bones']]
@@ -57,24 +67,31 @@ def bake_mesh(P, W, T, TU, uvs, push=0):
     """Weld-aware smooth normals, then split by uv."""
     fn = np.cross(P[T[:,1]]-P[T[:,0]], P[T[:,2]]-P[T[:,0]]); N = np.zeros_like(P); [np.add.at(N, T[:,i], fn) for i in range(3)]; N /= np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-12)
     P = P+N*push; key = T.reshape(-1).astype('u8')*1000000+TU.reshape(-1); u, inv = np.unique(key, return_inverse=True); v = (u//1000000).astype(int); t = (u%1000000).astype(int)
-    uv = uvs[t].copy(); uv[:,1] = 1-uv[:,1]; return dict(P=P[v], N=N[v], W=W[v], uv=uv, T=inv.reshape(-1,3))
+    uv = uvs[t].copy(); uv[:,1] = 1-uv[:,1]; return dict(v=v, P=P[v], N=N[v], W=W[v], uv=uv, T=inv.reshape(-1,3))
 def proxy(path, push=0):
     m, a = pack(path); R = a['refs'].reshape(-1,3); w = a['weights'].reshape(-1,3); o = a['offsets'].reshape(-1,3).astype(float)
     sc = [abs(body[t[0]][i]-body[t[1]][i])/t[2] if t else 1 for i,t in enumerate(m['scale'])] if m.get('scale') else [1,1,1]
     P = (body[R]*w[...,None]).sum(1)+o*np.array(sc); W = (Wd[R]*w[...,None]).sum(1); W = np.maximum(W,0); W /= np.maximum(W.sum(1,keepdims=True),1e-9)
     fs = a['faceSizes']; fv, fu = a['faceVerts'], a['faceUVs']
     if len(fv) == 4*len(fs) and fs.min() < 4: pad = np.arange(len(fv)).reshape(-1,4); keep = np.concatenate([pad[i,:s] for i,s in enumerate(fs)]); fv, fu = fv[keep], fu[keep]
-    T, TU = quads_to_tris(fs, fv, fu); return bake_mesh(P, W, T, TU, a['uvs'].reshape(-1,2), push), a.get('deleteVerts', np.array([],int))
+    T, TU = quads_to_tris(fs, fv, fu); m = bake_mesh(P, W, T, TU, a['uvs'].reshape(-1,2), push); m['de'] = (R, w); return m, a.get('deleteVerts', np.array([],int))
 def pick(kind, i): return next(x for x in cat[kind] if x['id'] == i)
 OUTFIT = os.environ.get('OUTFIT','male_casualsuit02'); SHOES = os.environ.get('SHOES','shoes04'); HAIR = os.environ.get('HAIR','short02')
 hidden = np.zeros(len(V), bool); parts = {}
 for n, kind, i, push in (('outfit','outfits',OUTFIT,.03),('shoes','shoes',SHOES,0),*(() if HAIR == 'none' else (('hair','hair',HAIR,0),)),('brows','eyebrows',os.environ.get('BROW','eyebrow001'),0),('lashes','eyelashes','eyelashes01',0)):
     parts[n], dv = proxy(pick(kind,i)['file'], push); hidden[dv.astype(int)] = True
-parts['eyes'], _ = proxy(cat['eyeMesh'])
+parts['eyes'], _ = proxy(cat['eyeMesh']); parts['teeth'], _ = proxy(cat['teeth'][0]['file'])
 FV = base['faceVerts'].reshape(-1,4); FU = base['faceUVs'].reshape(-1,4)
 used = set(np.unique(FV)); reg = base['regions']; print('regions', np.unique(reg, return_counts=True))
 ok = (FV < 13380).all(1) & ~hidden[FV].all(1)          # 0..13379 is the skin; the rest are helper volumes
 T, TU = quads_to_tris([4]*ok.sum(), FV[ok].ravel(), FU[ok].ravel()); parts['skin'] = bake_mesh(body, Wd, T, TU, base['uvs'].reshape(-1,2))
+for n in ('skin','brows','lashes','teeth'):       # the face carries its gestures; garments and hair do not need them
+    p = parts[n]; p['M'] = {}
+    for g,d in CARA.items(): q = d if 'de' not in p else (d[p['de'][0]]*p['de'][1][...,None]).sum(1); p['M'][g] = q[p['v']]*.1
+q = parts['eyes']; q['M'] = {g: np.zeros_like(q['P']) for g in CARA}      # eyeballs turn instead: across, and up and down
+for lado in (q['P'][:,0] > 0, q['P'][:,0] <= 0):
+    c = (q['P'][lado].min(0)+q['P'][lado].max(0))/2; r = q['P'][lado]-c; a = .35
+    for g,e in (('ancha',(r[:,2]*np.sin(a)+r[:,0]*(np.cos(a)-1), 0*r[:,0], -r[:,0]*np.sin(a)+r[:,2]*(np.cos(a)-1))), ('redonda',(0*r[:,0], r[:,2]*np.sin(a)+r[:,1]*(np.cos(a)-1), -r[:,1]*np.sin(a)+r[:,2]*(np.cos(a)-1)))): q['M'][g][lado] = np.stack(e,1)*.1
 low = min(p['P'][:,1].min() for p in parts.values()); S = .1
 for p in parts.values(): p['P'] = (p['P']-[0,low,0])*S
 heads = (heads-[0,low,0])*S; tails = (tails-[0,low,0])*S; print('height', max(p['P'][:,1].max() for p in parts.values()), {n: len(p['T']) for n,p in parts.items()})
@@ -95,7 +112,9 @@ meshes, mats, sk = [], [], []
 for n,p in parts.items():
     W = p['W']; o = np.argsort(-W,1)[:,:4]; w = np.take_along_axis(W,o,1); w /= w.sum(1,keepdims=True)
     at = dict(POSITION=add(p['P'].astype('<f4'),'VEC3',5126,34962,True), NORMAL=add(p['N'].astype('<f4'),'VEC3',5126,34962), TEXCOORD_0=add(p['uv'].astype('<f4'),'VEC2',5126,34962), JOINTS_0=add(o.astype('u1'),'VEC4',5121,34962), WEIGHTS_0=add(w.astype('<f4'),'VEC4',5126,34962))
-    mats.append(dict(name=n)); meshes.append(dict(name=n, primitives=[dict(attributes=at, indices=add(p['T'].astype('<u4').ravel(),'SCALAR',5125,34963), material=len(mats)-1)])); nodes.append(dict(name='m_'+n, mesh=len(meshes)-1, skin=0)); sk.append(len(nodes)-1)
+    mats.append(dict(name=n)); pr = dict(attributes=at, indices=add(p['T'].astype('<u4').ravel(),'SCALAR',5125,34963), material=len(mats)-1); me = dict(name=n, primitives=[pr])
+    if 'M' in p: pr['targets'] = [dict(POSITION=add(d.astype('<f4'),'VEC3',5126,34962,True)) for d in p['M'].values()]; me['weights'] = [0]*len(p['M']); me['extras'] = dict(targetNames=list(p['M']))
+    meshes.append(me); nodes.append(dict(name='m_'+n, mesh=len(meshes)-1, skin=0)); sk.append(len(nodes)-1)
 j = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=[0]+sk)], nodes=nodes, meshes=meshes, materials=mats, skins=[dict(joints=list(range(len(order))), inverseBindMatrices=ib, skeleton=0)], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])
 J = json.dumps(j,separators=(',',':')).encode(); J += b' '*(-len(J)%4)
 open(OUT+'/crew.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(J)+len(blob))+struct.pack('<II',len(J),0x4E4F534A)+J+struct.pack('<II',len(blob),0x004E4942)+blob)
@@ -153,4 +172,4 @@ def rgba(name, dst, size, dil=8):
 (Image.new('RGBA',(4,4),(20,18,16,255)).save(OUT+'/hair.webp') if HAIR == 'none' else rgba(pick('hair',HAIR)['material']['diffuse'],'hair.webp',512 if CAST else 1024));
 if 'PELO' in os.environ and HAIR != 'none':       # one hair colour, keeping the strands
     im = np.asarray(Image.open(OUT+'/hair.webp').convert('RGBA'),float)/255; g = im[...,:3].mean(-1); k = im[...,3] > .3; q = np.clip(g/max(np.median(g[k]),.03),0,1.7)**.7; im[...,:3] = np.clip(np.array(E('PELO','.1,.08,.07'))*(.5+.5*q[...,None]),0,1); Image.fromarray((im*255).astype('u1')).save(OUT+'/hair.webp',quality=90,exact=True)
-rgba(pick('eyebrows',BROW)['material']['diffuse'],'brows.webp',256,4); rgba(pick('eyelashes','eyelashes01')['material']['diffuse'],'lashes.webp',256,4); rgba(EYES,'eyes.webp',256 if CAST else 512,2)
+rgba(pick('eyebrows',BROW)['material']['diffuse'],'brows.webp',256,4); rgba(pick('eyelashes','eyelashes01')['material']['diffuse'],'lashes.webp',256,4); rgba(EYES,'eyes.webp',256 if CAST else 512,2); out(Image.open(TX+cat['teeth'][0]['material']['diffuse']).convert('RGB'),'teeth.jpg',85,256)

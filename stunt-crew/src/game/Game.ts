@@ -8,6 +8,7 @@ import { Quality, settings, TIERS } from '../core/settings';
 import { Physics, RAPIER, STEP, G, groups } from '../physics/Physics';
 import { KINDS, Props } from '../physics/Props';
 import { Animator } from '../player/Animator';
+import { Cara } from '../player/Cara';
 import { CrewModel } from '../player/CrewModel';
 import { dressCrew } from '../player/crewMaterials';
 import { PlayerCamera } from '../player/PlayerCamera';
@@ -33,7 +34,8 @@ export class Game {
   view: View; input: Input; audio = new Audio(); ph!: Physics; props!: Props; player!: PlayerController; crew!: CrewModel; anim!: Animator; cam!: PlayerCamera; studio!: Studio; shots = new ShotCamera();
   /** dónde está quien juega; `studio` stays the warehouse, which also owns the shared prop models */
   studioNow!: Place; /** la calle, una vez cargada */ pueblo: Pueblo | null = null; coop = new Coop(this); private spare!: THREE.Object3D; shoot: Flow | null = null; private places = new Map<PlaceId, { studio: Place; colliders: PlaceAssets['world']['colliders'] }>(); private assets!: Assets; at: PlaceId = 'warehouse'; private light = 1;
-  crewFx!: ReturnType<typeof dressCrew>; private last = 0; private acc = 0; private enter = 1; private enterFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 46, focus: 8, shift: 0 }; yaw = 0; private ambient = 1; private fadeV = 0; private fadeTo = 1; private autoTier: Quality = 'high'; private manual = false; private shift = -1; 
+  /** la cara de quien juega */ cara!: Cara; /** velo negro de las escenas: 1 se ve, 0 no */ velo = 1;
+  crewFx!: ReturnType<typeof dressCrew>; private last = 0; private acc = 0; enter = 1; private enterFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 46, focus: 8, shift: 0 }; yaw = 0; private ambient = 1; private fadeV = 0; private fadeTo = 1; private autoTier: Quality = 'high'; private manual = false; private shift = -1; 
   /** test hook: replaces device input when set */
   script: ((s: PlayerController['s']) => Partial<Command>) | null = null;
 
@@ -45,7 +47,7 @@ export class Game {
     const forced = q.get('quality'); if (forced && forced in TIERS) this.autoTier = forced as Quality;
     const a = await loadAssets((p) => ui.set({ progress: p * 0.86 })); const scene = this.view.scene;
     this.assets = a; this.ph = await Physics.create(a.world.colliders); this.studio = this.studioNow = new Studio(a, scene); this.places.set('warehouse', { studio: this.studio, colliders: a.world.colliders }); this.props = new Props(this.ph, this.studio.propParts); scene.add(this.props.group);
-    this.player = new PlayerController(this.ph, this.props); this.spare = clone(a.crew); this.crewFx = dressCrew(a.crew, a.crewTex); this.crew = new CrewModel(a.crew); scene.add(this.crew.root); this.cam = new PlayerCamera(this.ph);
+    this.player = new PlayerController(this.ph, this.props); this.spare = clone(a.crew); this.crewFx = dressCrew(a.crew, a.crewTex); this.cara = new Cara(a.crew); this.crew = new CrewModel(a.crew); scene.add(this.crew.root); this.cam = new PlayerCamera(this.ph);
     this.anim = new Animator(this.crew, (x, y, z) => { const h = this.ph.world.castRay(new RAPIER.Ray({ x, y: y + 0.55, z }, { x: 0, y: -1, z: 0 }), 1.1, true, undefined, groups(G.PLAYER, G.WORLD | G.SOFT)); return h ? y + 0.55 - h.timeOfImpact : null; });
     this.wire(); this.applyQuality(); this.shoot = new Flow(this); await this.shoot.open(); ui.set({ progress: 0.9 });
     settings.subscribe(() => this.applyQuality()); this.shots.at = this.at; this.shots.cut('cover'); this.view.exposure.value = 0; this.fadeTo = 1; this.frame(1 / 60); await this.view.compile(); ui.set({ progress: 0.97 }); for (let i = 0; i < 3; i++) { this.frame(1 / 60); if (i === 0) this.view.blur.value = 0; this.view.render(); await new Promise((r) => setTimeout(r)); }
@@ -98,7 +100,7 @@ export class Game {
   get table() { return (this.table_ ??= (this.view.other = new Showroom(this.studio, this.assets.probe))); } private table_: Showroom | null = null;
   hideTable() { this.table_?.hide(); }
   /** cuánta luz hay encendida dentro, de 0 a 1 */ claridad = 1; private tenue = 1;
-  goTo(id: PlaceId) { this.claridad = this.tenue = 1; if (id === this.at) return; const p = this.places.get(id)!; this.studioNow.leave(); this.studioNow = p.studio; this.at = id; p.studio.enter(); this.ph.setStatic(p.colliders); const look = id === 'warehouse' ? null : id === 'pueblo' ? { light: 0.8, far: 700, sea: 0.03 } : LOOKS[id]; this.light = look?.light ?? 1; this.view.camera.far = look?.far ?? 120; this.view.camera.updateProjectionMatrix(); this.audio.loop('sea', look?.sea ?? 0); }
+  goTo(id: PlaceId) { this.claridad = this.tenue = 1; if (id === this.at) return; const p = this.places.get(id)!; this.studioNow.leave(); this.studioNow = p.studio; this.at = id; p.studio.enter(); this.ph.setStatic(p.colliders); const look = id === 'warehouse' ? null : id === 'pueblo' ? { light: 0.8, far: 700, sea: 0.03 } : LOOKS[id]; this.light = look?.light ?? 1; this.view.camera.far = look?.far ?? 120; this.view.camera.updateProjectionMatrix(); }
 
   // ------------------------------------------------------------------ loop
   private loop() { const n = performance.now(), ms = n - this.last; this.last = n; if (document.hidden) return; this.frame(Math.min(ms / 1000, 0.1)); this.view.render(); this.view.govern(ms, ms / 1000); }
@@ -107,16 +109,17 @@ export class Game {
 
   /** Advance and pose everything for one displayed frame, without drawing it. */
   frame(dt: number) {
-    const st = ui.get(), playing = st.screen === 'play', live = st.screen !== 'paused'; this.input.poll(dt); this.tenue += (this.claridad - this.tenue) * Math.min(1, dt * 9); this.coop.frame(dt); this.fadeV += (this.fadeTo - this.fadeV) * (1 - Math.exp(-dt * (this.fadeTo ? 2.6 : 9))); if (this.pending && this.fadeV < 0.02) { const f = this.pending; this.pending = null; f(); if (!this.black_) this.fadeTo = 1; } else if (!this.pending && !this.fadeTo) { this.hold -= dt; if (!this.black_ && this.hold <= 0) { this.fadeTo = 1; if (ui.get().card) ui.set({ card: null }); } } this.view.exposure.value = this.fadeV * (this.table_?.open ? 1 : this.light * this.tenue); this.table_?.frame(dt);
+    const st = ui.get(), playing = st.screen === 'play', live = st.screen !== 'paused'; this.input.poll(dt); this.tenue += (this.claridad - this.tenue) * Math.min(1, dt * 9); this.coop.frame(dt); this.fadeV += (this.fadeTo - this.fadeV) * (1 - Math.exp(-dt * (this.fadeTo ? 2.6 : 9))); if (this.pending && this.fadeV < 0.02) { const f = this.pending; this.pending = null; f(); if (!this.black_) this.fadeTo = 1; } else if (!this.pending && !this.fadeTo) { this.hold -= dt; if (!this.black_ && this.hold <= 0) { this.fadeTo = 1; if (ui.get().card) ui.set({ card: null }); } } this.view.exposure.value = this.fadeV * this.velo * (st.cine ? 1.28 : 1) * (this.table_?.open ? 1 : this.light * this.tenue); this.table_?.frame(dt);
     const sh = this.shoot?.ready ? this.shoot : null;
     if (live) {
       this.acc = Math.min(this.acc + dt, 0.1); while (this.acc >= STEP) { this.acc -= STEP; let c = playing && this.enter > 0.55 ? this.input.command(this.cam.yaw, this.cam.pitch) : idleCommand(); if (!playing || this.enter <= 0.55) c.lookYaw = this.player.s.yaw; if (this.script) c = { ...c, ...this.script(this.player.s) }; this.tick(c); }
-      const s = this.player.s, p = this.player.prev, a = this.acc / STEP; const x = p.x + (s.x - p.x) * a, y = p.y + (s.y - p.y) * a, z = p.z + (s.z - p.z) * a; this.yaw = p.yaw + wrap(s.yaw - p.yaw) * a; sh?.frame(dt, a); { this.props.render(a); const fp = sh?.h.hands.on ? sh.h.hands : null, dy = fp ? y - fp.drop : y, lean = fp ? 0.06 + Math.max(0, this.cam.pitch - 0.2) * 0.34 : 0, bx = x + Math.sin(this.cam.yaw) * lean, bz = z + Math.cos(this.cam.yaw) * lean; this.reach(!!fp, s, bx, dy, bz); this.anim.update({ ...s, x: bx, y: dy, z: bz, yaw: this.yaw }, dt); this.crew.root.position.set(bx, dy, bz); this.crew.root.rotation.y = this.yaw; } this.contacts(x, y, z);
-      this.ambient += (THREE.MathUtils.clamp(this.studioNow.ambient(x, z), 0.55, 1.5) - this.ambient) * Math.min(1, dt * 5); this.crewFx.setAmbient(this.ambient * 0.85);
-      if (playing && this.enter >= 1 && sh?.h.hands.on) { sh.h.hands.view(this.view.camera, x, y, z, dt); this.offset(0); this.crewFx.fade.value = 1; this.crew.root.visible = true; this.away = true; }
+      const s = this.player.s, p = this.player.prev, a = this.acc / STEP; const x = p.x + (s.x - p.x) * a, y = p.y + (s.y - p.y) * a, z = p.z + (s.z - p.z) * a; this.yaw = p.yaw + wrap(s.yaw - p.yaw) * a; sh?.frame(dt, a); { this.props.render(a); const fp = sh?.h.hands.on ? sh.h.hands : null, dy = fp ? y - fp.drop : y, lean = fp ? 0.06 + Math.max(0, this.cam.pitch - 0.2) * 0.34 : 0, bx = x + Math.sin(this.cam.yaw) * lean, bz = z + Math.cos(this.cam.yaw) * lean; this.reach(!!fp, s, bx, dy, bz); this.anim.update({ ...s, x: bx, y: dy, z: bz, yaw: this.yaw }, dt); this.crew.root.position.set(bx, dy, bz); this.crew.root.rotation.set(0, this.yaw, 0); } this.contacts(x, y, z);
+      this.cara.update(dt); this.ambient += (THREE.MathUtils.clamp(this.studioNow.ambient(x, z), 0.55, 1.5) - this.ambient) * Math.min(1, dt * 5); this.crewFx.setAmbient(this.ambient * 0.85 * (st.cine ? (this.at === 'pueblo' ? 1.4 : 2.1) : 1));
+      if (playing && this.enter >= 1 && sh?.cine.on && sh.cine.camara(this.view.camera, dt)) { this.offset(0); this.crewFx.fade.value = 1; this.crew.root.visible = s.mode !== 'seat'; this.away = true; }
+      else if (playing && this.enter >= 1 && sh?.h.hands.on) { sh.h.hands.view(this.view.camera, x, y, z, dt); this.offset(0); this.crewFx.fade.value = 1; this.crew.root.visible = true; this.away = true; }
       else if (playing && this.enter >= 1 && sh?.camera(this.view.camera, dt)) { this.offset(0); this.crewFx.fade.value = 1; this.crew.root.visible = s.mode !== 'seat' && (!sh.h.at || sh.h.hands.on); this.away = true; }
       else if (playing) { if (this.away) { this.away = false; this.cam.snap(this.cam.yaw); } this.playCamera(x, y, z, dt); } else { this.shots.update(dt, this.view.camera); this.offset(this.shots.shift); }
-      this.view.focus.value = playing ? 6 : this.shots.focus; this.view.blur.value = playing ? Math.max(0, this.view.blur.value - dt * 0.9) : 0.9; const movers: Mover[] = [{ x, y, z }]; for (const o of this.props.list) if (o.moving && movers.length < 40) movers.push(o.pos); if (sh?.mundo) movers.push(...sh.mundo.sombras); if (sh) for (const o of Object.values(sh.cast)) if (o?.visible) movers.push(o.s); if (sh) for (const o of this.coop.friends.values()) if (o.mate.visible) movers.push(o.mate.s); this.studioNow.refreshShadows(movers);
+      const cine = playing && sh?.cine.on ? sh.cine : null; this.view.focus.value = cine ? cine.foco : playing ? 6 : this.shots.focus; this.view.blur.value = cine ? cine.blur : playing ? Math.max(0, this.view.blur.value - dt * 0.9) : 0.9; const movers: Mover[] = [{ x, y, z }]; for (const o of this.props.list) if (o.moving && movers.length < 40) movers.push(o.pos); if (sh?.mundo) movers.push(...sh.mundo.sombras); if (sh) for (const o of Object.values(sh.cast)) if (o?.visible) movers.push(o.s); if (sh) for (const o of this.coop.friends.values()) if (o.mate.visible) movers.push(o.mate.s); this.studioNow.refreshShadows(movers);
       const c = this.view.camera.position; this.audio.listener(c.x, c.y, c.z, this.cam.yaw);
     }
   }
