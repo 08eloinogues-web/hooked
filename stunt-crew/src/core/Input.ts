@@ -14,13 +14,15 @@ export class Input {
     el.addEventListener('mousedown', (e) => { if (!this.enabled) return; if (this.locked) { if (e.button === 0) { this.edges.add('Action'); this.held = true; } } else { this.drag = this.held = true; this.lock(); } });
     addEventListener('mouseup', () => (this.drag = this.held = false)); addEventListener('mousemove', (e) => { if (this.enabled && (this.locked || this.drag) && Math.abs(e.movementX) < 400) { if (this.capture) this.crank(e.movementX, e.movementY); else this.onLook(e.movementX, e.movementY); } });
     el.addEventListener('wheel', (e) => { if (this.enabled) { e.preventDefault(); this.wheelAcc += Math.sign(e.deltaY); if (this.capture) this.turnAcc += Math.sign(e.deltaY) * 0.5; else this.onZoom(e.deltaY); } }, { passive: false }); el.addEventListener('contextmenu', (e) => e.preventDefault());
-    document.addEventListener('pointerlockchange', () => { if (!this.locked && this.wanted && this.enabled) { this.wanted = false; this.onPause(); } else if (this.locked) this.wanted = true; });
+    document.addEventListener('pointerlockchange', () => { if (!this.locked && this.wanted && this.enabled) { this.wanted = false; this.onPause(); } else if (this.locked) { if (this.asked) this.wanted = true; else document.exitPointerLock(); } });
   }
   /** Drawing circles turns a wheel: the direction of travel is fed to a virtual crank pin. */
   private crank(dx: number, dy: number) { this.aim.x += dx; this.aim.y += dy; const w = this.wheel; w.x += dx; w.y += dy; const l = Math.hypot(w.x, w.y); if (l > 46) { w.x *= 46 / l; w.y *= 46 / l; } if (l > 14) { const a = Math.atan2(w.y, w.x), d = Math.atan2(Math.sin(a - w.a), Math.cos(a - w.a)); w.a = a; if (Math.abs(d) < 1.6) this.turnAcc += d; } }
   get locked() { return document.pointerLockElement === this.el; }
-  lock() { try { const p = this.el.requestPointerLock?.() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* embedded viewers may refuse: drag to look still works */ } }
-  release() { this.wanted = false; if (this.locked) document.exitPointerLock(); this.keys.clear(); this.edges.clear(); this.held = false; }
+  /** The browser may take a moment to hand over the mouse; by then somebody may have opened the phone. */
+  private asked = false;
+  lock() { this.asked = true; try { const p = this.el.requestPointerLock?.() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* embedded viewers may refuse: drag to look still works */ } }
+  release() { this.asked = this.wanted = false; if (this.locked) document.exitPointerLock(); this.keys.clear(); this.edges.clear(); this.held = false; }
   private use(d: 'keys' | 'pad') { if (d !== this.device) { this.device = d; this.onDevice(d); } }
 
   /** Polled every frame: pad look, pad buttons, and menu navigation while the game is not in control. */

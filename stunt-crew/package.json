@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/run.mjs",
     "test:play": "node test/play.mjs",
-    "test:career": "node test/career.mjs"
+    "test:career": "node test/career.mjs",
+    "test:coop": "node test/coop.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
