@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, normalWorld, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, pmremTexture, reflectVector, roughness, smoothstep,
+  Fn, normalView, normalWorld, abs, attribute, clamp, dot, float, length, max, mix, normalMap, normalWorldGeometry, positionWorld, pmremTexture, reflectVector, roughness, smoothstep,
   texture, uniformArray, uv, vec2, vec3, min, normalize, time, uniform, sin, fract, step, mx_noise_float,
 } from 'three/tsl';
 
@@ -104,7 +104,7 @@ const S: Record<string, Surface> = {
 const EMISSIVE: Record<string, [number, number, number, number]> = {
   emis_hibay: [1, 0.8, 0.56, 6], emis_warm: [1, 0.74, 0.46, 8], emis_soft: [1, 0.86, 0.7, 3.4], emis_panel: [1, 0.9, 0.76, 4], emis_tally: [1, 0.09, 0.03, 5], emis_led: [0.35, 1, 0.55, 2],
   emis_head: [1, 0.93, 0.8, 5], emis_tail: [1, 0.05, 0.02, 1.6], emis_amber: [1, 0.36, 0.04, 0.7],
-  bell_a: [1, 0.55, 0.16, 1.15], bell_b: [0.18, 1, 0.55, 1.05], bell_c: [0.66, 0.34, 1, 1.35], emis_fog: [0.5, 0.88, 1, 1.05], emis_moon: [0.84, 0.88, 1, 4.6], emis_star: [0.8, 0.86, 1, 2.2], glass_night: [0.3, 0.42, 0.85, 0.35],
+  bell_a: [1, 0.3, 0.025, 1.5], bell_b: [0.02, 0.85, 0.3, 1.15], bell_c: [0.3, 0.07, 1, 1.9], emis_fog: [0.5, 0.88, 1, 1.05], emis_moon: [0.84, 0.88, 1, 4.6], emis_star: [0.8, 0.86, 1, 2.2], glass_night: [0.3, 0.42, 0.85, 0.35],
   glass_win: [0.7, 0.82, 1, 0.85], glass_win_warm: [1, 0.68, 0.36, 0.9], glass_sky: [0.74, 0.85, 1, 2.6], sky_out: [1, 0.95, 0.88, 3.2],
 };
 
@@ -170,7 +170,7 @@ export class MaterialLibrary {
     if (n in EMISSIVE) {
       const [r, gr, b, i] = EMISSIVE[n]; const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); let c: N = vec3(r, gr, b).mul(i);
       if (n === 'glass_win') { const v: N = (mx_noise_float as N)(positionWorld.mul(vec3(0.35, 0.8, 0.35))).mul(0.5).add(0.5); c = c.mul(mix(0.62, 1.12, v)).mul(mix(0.72, 1, smoothstep(5.4, 7.7, positionWorld.y))); }
-      if (n.startsWith('bell_')) c = c.mul(mix(0.55, 1.35, smoothstep(-0.05, 0.6, abs((normalWorld as N).y)))).mul(sin(time.mul(1.4).add((positionWorld as N).x.mul(5))).mul(0.1).add(0.95));
+      if (n.startsWith('bell_')) c = c.mul(mix(0.5, 1.5, smoothstep(0.95, 0.25, abs((normalView as N).z)))).mul(mix(0.7, 1.2, smoothstep(-0.3, 0.6, (normalWorld as N).y))).mul(sin(time.mul(1.4).add((positionWorld as N).x.mul(5))).mul(0.1).add(0.95));
       if (n === 'emis_tally') c = c.mul(step(0.35, fract(time.mul(0.8))).mul(0.85).add(0.15));
       m.colorNode = c; return m;
     }

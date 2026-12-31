@@ -3,7 +3,7 @@ import { euro } from '../org/org';
 
 export const URL_ = import.meta.env.BASE_URL + 'assets/ui/';
 export const cara = (id: string) => `${URL_}${id}.webp`, foto = (p: string) => `${URL_}place_${p}.webp`, cosa = (id: string) => `${URL_}kit/${id}.webp`;
-export const Glyph = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" aria-hidden>{children}</svg>;
+export const Glyph = ({ children }: { children: ReactNode }) => <svg className="mk" viewBox="0 0 24 24" aria-hidden>{children}</svg>;
 /** Trazos sueltos sobre la misma cuadrícula de 24. */
 export const I = {
   negocio: <><path d="M4 10l1-5h14l1 5M5 10v9h14v-9M4 10a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0A2.700 2.700 0 0 0 20 10" /><path d="M10 19v-5h4v5" /></>,

@@ -1,4 +1,4 @@
-/* STUNT CREW design tokens. Every screen is built from these and nothing else. */
+/* BAJO MANO: medidas y colores. Every screen is built from these and nothing else. */
 :root {
   --ink: #0b0b0c; --ink-2: #131314; --paper: #efece6; --mute: rgba(239, 236, 230, .62); --faint: rgba(239, 236, 230, .38); --line: rgba(239, 236, 230, .14); --wash: rgba(239, 236, 230, .06);
   --tally: #f0502a; --on-tally: #14100e; --glass: rgba(11, 11, 12, .72);

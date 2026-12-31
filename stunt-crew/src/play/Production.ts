@@ -9,6 +9,9 @@ import { clamp, Stage, Station, Task, wrap } from './Stage';
 export interface Spot { x: number; z: number; yaw: number }
 export interface Frame { x: number; y: number; z: number; yaw: number; pitch: number; fov: number }
 
+/** Una cámara de vigilancia: caja, visera, lente y un piloto rojo. */
+function eye() { const g = new THREE.Group(), m = (c: number, r = 0.5, k = 0.2) => new THREE.MeshStandardNodeMaterial({ color: c, roughness: r, metalness: k }), add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; }; const cream = m(0xb9b4a8), dark = m(0x0d0d0f, 0.3); add(new THREE.CylinderGeometry(0.035, 0.045, 0.12, 16), dark, 0, 0.05, 0); add(new THREE.BoxGeometry(0.13, 0.12, 0.34), cream, 0, 0.17, 0); add(new THREE.BoxGeometry(0.16, 0.012, 0.42), cream, 0, 0.238, 0.05); add(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 24).rotateX(Math.PI / 2), dark, 0, 0.17, 0.19); add(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 24).rotateX(Math.PI / 2), m(0x101c30, 0.05, 0.6), 0, 0.17, 0.216); add(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicNodeMaterial({ color: 0xff2a12 }), 0.045, 0.21, 0.172); return g; }
+
 /** One contract, playable. Subclasses build the set, reset it for each take, and judge what happens. */
 export abstract class Production {
   c: Contract; ease: number; t = 0; ok = false; over = false; why = ''; goals: Record<string, boolean> = {}; performance = 1; damage = 0; accidents = 0; clock = ''; hud: Prompt[] = []; meter: { label: string; v: number; lo?: number; hi?: number } | null = null; take = 0;
@@ -38,7 +41,7 @@ export abstract class Production {
   /** how far playback may pan off the frame, in radians */
   slack = 0.22;
   clip(): [number, number] { return [Math.max(0, this.t - 13), this.t + 1.2]; }
-  /** where the camera operator should look during playback */
+  /** what the view follows */
   subject(s: PlayerState): P3 { return [s.x, s.y + 1.1, s.z]; }
   /** Clears the picture camera's own body out of the picture. */
   hideRig: (on: boolean) => void = () => {};
@@ -65,7 +68,7 @@ export abstract class Production {
   /** `desk` puts the controls somewhere other than the camera itself. */
   protected finderStation: Station | null = null;
   protected cameraJob(desk?: Spot): Task {
-    const h = this.h, c = this.camera, H = c.h ?? 1.35; const legs = h.fixture('hero', c.x, 0, c.z, c.yaw); legs.scale.y = H / 1.35; const head = h.fixture('head', c.x, H, c.z, c.yaw); h.solid(c.x, 0.6, c.z, 0.22, 0.6, 0.22); const f: Frame = this.frame = { x: c.x, y: H + 0.16, z: c.z, yaw: c.yaw + 0.42, pitch: 0.12, fov: c.fov ?? 40 }; let slide = 0, locked = false; const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+    const h = this.h, c = this.camera, H = c.h ?? 1.35; const legs = h.fixture('hero', c.x, 0, c.z, c.yaw); legs.scale.y = H / 1.35; const head = eye(); head.position.set(c.x, H, c.z); h.fx.group.add(head); h.movers.push(head); h.solid(c.x, 0.6, c.z, 0.22, 0.6, 0.22); const f: Frame = this.frame = { x: c.x, y: H + 0.16, z: c.z, yaw: c.yaw + 0.42, pitch: 0.12, fov: c.fov ?? 40 }; let slide = 0, locked = false; const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
     const place = () => { f.x = c.x - rx * slide; f.z = c.z - rz * slide; head.position.set(f.x, H, f.z); legs.position.set(f.x, 0, f.z); head.rotation.set(-f.pitch, f.yaw, 0, 'YXZ'); }; place(); this.framing = 0.2; this.hideRig = (on) => { head.scale.setScalar(on ? 1e-4 : 1); legs.scale.set(on ? 1e-4 : 1, on ? 1e-4 : H / 1.35, on ? 1e-4 : 1); };
     const st: Station & { view: boolean } = { view: true, get x() { return desk ? desk.x : f.x - Math.sin(c.yaw) * 0.8; }, get z() { return desk ? desk.z : f.z - Math.cos(c.yaw) * 0.8; }, yaw: desk ? desk.yaw : c.yaw, label: desk ? 'Abrir la cámara' : 'Mirar por la cámara', reach: 1.3, enabled: () => true, step: (k) => { this.used += 1 / 60; f.yaw = c.yaw + clamp(wrap(f.yaw - c.yaw) - k.aimX * 0.0011 * (f.fov / 45), -1.3, 1.3); f.pitch = clamp(f.pitch - k.aimY * 0.0011 * (f.fov / 45), -0.6, 0.7); f.fov = clamp(f.fov - k.lift * 0.35, 18, 62); slide = clamp(slide + clamp(k.turn, -0.13, 0.13) * 0.14, -2.4, 2.4); place(); const s = this.score(f); this.framing = s.score; this.finder = s; if (desk) return false; const g = h.p, sn = Math.sin(f.yaw), cs = Math.cos(f.yaw); g.handR = [f.x - sn * 0.28 - cs * 0.12, H + 0.02, f.z - cs * 0.28 + sn * 0.12]; g.handL = [f.x - sn * 0.1 + cs * 0.16, H + 0.12, f.z - cs * 0.1 - sn * 0.16]; g.bend = 0.12; return false; }, end: () => { this.finder = null; if (this.used > 0.6) { locked = true; h.audio.clunk(0.6); } }, hints: () => [], camera: (cam) => { cam.position.set(f.x, f.y, f.z); cam.rotation.set(f.pitch, f.yaw + Math.PI, 0, 'YXZ'); cam.fov = f.fov; cam.updateProjectionMatrix(); head.visible = false; } };
     h.every(() => { if (h.at !== st) head.visible = true; }); h.stations.push(st); this.finderStation = st;

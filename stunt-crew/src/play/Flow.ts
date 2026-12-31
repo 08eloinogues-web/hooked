@@ -33,6 +33,8 @@ export class Flow {
   }
   /** Todo lo comprado que cambia a quien juega. */
   equip() { const m = this.g.player.mods; m.carry = owns('gloves') ? 4.05 : 3.1; m.throwing = owns('gloves') ? 1.15 : 1; m.sprint = owns('boots') ? 7.3 : 6.6; m.hard = owns('pads') ? 11.5 : 9; m.rise = owns('pads') ? 2 : 1; const l = org.get().look, d = this.g.crewFx; if (l === 'look_bone') d.dye(0.42, 0.38, 0.31, true); else if (l === 'look_red') d.dye(0.3, 0.032, 0.012, true); else if (l === 'look_navy') d.dye(0.018, 0.034, 0.07, true); else d.dye(1, 1, 1, false); }
+  /** Hace venir a alguien (la primera vez hay que cargarlo). */
+  traer(ids: PersonId[]) { return invite(this.g.ph, this.g.view.scene, this.cast, ids); }
   close() { this.joined = 0; this.abandon(); for (const a of Object.values(this.cast)) a!.hide(); this.mark.group.visible = false; this.ready = false; watchOther(false); this.g.player.mods = { carry: 3.1, throwing: 1, sprint: 6.6, hard: 9, rise: 1 }; this.g.crewFx.dye(1, 1, 1, false); ui.set({ ...IDLE }); }
   private abandon() { this.h.strike(); this.job?.dispose(); this.job = null; this.base = null; this.cita = null; this.set('base'); this.g.audio.silence(); this.queue = []; this.lineT = 0; this.g.input.capture = false; if (this.g.player.s.mode === 'seat') this.g.player.seat(false); }
 
