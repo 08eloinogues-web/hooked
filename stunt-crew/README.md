@@ -1,76 +1,45 @@
-# STUNT CREW
+# BAJO MANO
 
-**Make the scene. Survive the take.** A stunt game, alone or with friends. Take contracts, do the work with your own hands in first person, perform the stunt in third, get paid for what actually happened, and buy kit that changes how you play.
+**Monta el negocio. Que nadie se entere.** En Villagrís la Ordenanza 47 prohíbe todo lo que brille de noche. Tú lo cultivas, lo embotellas y lo vendes. Todo es inventado: plantas que cantan, niebla en frasco y trocitos de noche.
 
 ```
 npm install
 npm run dev        # http://localhost:5173
-npm run build      # type-checks, then writes dist/
-npm test           # studio and interface checks on dist/, in WebGPU and WebGL 2 (needs Playwright + Chromium)
-npm run test:play  # a bot plays all fifteen jobs from offer to pay slip (SEED=, DIFF=0..2, GPU=1)
-npm run test:career # pay rules, saves, retakes, and the measured effect of every upgrade
-npm run test:coop  # two games on one set: hand-overs, a shared job, a shared stunt
+npm run build      # comprueba los tipos y escribe dist/
+npm test           # motor, menús y controles, en WebGPU y WebGL 2 (necesita Playwright y Chromium)
+npm run test:org   # economía, cadenas de producción, máquinas, averías, inspecciones, equipo, citas, móvil
+npm run test:play  # un robot juega los diez encargos (SEED=, DIFF=0..1, GPU=1)
+npm run test:coop  # dos partidas en el mismo local
 ```
 
-Add `?webgl` to force the fallback renderer, `?quality=low|medium|high|ultra` to pick the starting tier for Auto.
+`?webgl` fuerza el dibujado de reserva; `?quality=low|medium|high|ultra` elige la calidad inicial.
 
-## Controls
+## Controles
 
-| | Keyboard and mouse | Gamepad |
+| | Teclado y ratón | Mando |
 |---|---|---|
-| Move, look | WASD, mouse (drag if the pointer cannot be locked) | Sticks |
-| Sprint, walk | Shift, Ctrl or C | LT or left stick click, light stick |
-| Jump | Space | A |
-| Pick up, put down | E | X |
-| Throw, shove, break | Click or F | RT |
-| Swap shoulder, zoom | Q, wheel | Right stick click |
-| Pause | Esc or P | Start |
-| Phone (career) | Tab | Back |
-| Turn a wheel or crank | Circle the mouse, or A / D | Left stick |
-| Pump, pull a lever | W / S | Left stick |
-| Pour | Hold click | Hold RT |
-| Rotate what you carry | R | B |
-| Drive | WASD, Space for the handbrake | Left stick, A |
-| Step in to work with your hands, step back | V | Y |
-| Take, place, use a tool | Click, or hold | RT |
-| Turn a quarter, tip over | R, T | D-pad right / left |
-| Crouch while working | C | Left stick click |
-| Wave, clap, shrug, facepalm (co-op) | 1, 2, 3, 4 | |
-| Accept, print / decline, go again | Y / N | D-pad up / down |
+| Andar, mirar | WASD, ratón | Palancas |
+| Correr, saltar | Mayús, Espacio | LT, A |
+| Coger y soltar, lanzar | E, clic | X, RT |
+| Trabajar con las manos, salir | V | Y |
+| Coger, colocar, usar | Clic, o mantener y mover | RT |
+| Girar, volcar, agacharse | R, T, C | Cruceta, palanca izquierda |
+| Móvil | Tab | Back |
+| Aceptar, rechazar | Y, N | Cruceta arriba, abajo |
+| Conducir | WASD, Espacio para el freno de mano | Palanca izquierda, A |
+| Gestos en compañía | 1, 2, 3, 4 | |
+| Pausa | Esc o P | Start |
 
-## What is in this build
+## Qué hay
 
-**Career.** Five levels, reached by reputation, and companies that remember you: work for one often enough and it pays more and offers jobs nobody else gets. Seven stunts, each with its own preparation:
+**Tres cadenas de producción**, en primera persona y cada una con su propio juego. *Virelia*: sembrar, afinar el Resonador, cosechar la que brilla y clasificar de oído y vista. *Bruma*: montar válvulas, cazar valles de presión, embotellar y agitar lo justo. *Noctis*: guiar la luna con un espejo, recordar símbolos, la palanca a tiempo y pulir.
 
-| | Level | Prepare | Perform |
-|---|---|---|---|
-| Green Thumb | Beginner | Fill a can at the tap, water the plants | Catch the ones Theo knocks over |
-| Last Second | Beginner | Rebuild the box rig, wire up the clock | Climb, wait, jump on zero |
-| The Collapsing Set | Professional | Winch up a house front, weigh it down, tape your mark | Stand where the window lands, then run |
-| The Big Escape | Professional | Pump, bolt and fuel the car | Lose the chase, jump the slip, stop in the box |
-| The Wrong Hero | Professional | Dress the stage, aim the lamp | Obey the director, not her assistant |
-| High Speed | Specialist | Pump the tyre, balance the crane | Hold formation with the camera car |
-| The Perfect Take | Elite Crew | Everything | Six beats, no cuts |
+**Pedidos.** Envase, género, tapa, etiqueta, caja, solapas y precinto; después, al reparto o en mano, con contraseña y Ledesma paseando por medio.
 
-Every job also has you frame the film camera. That framing counts towards pay, and the finished take is played back through it. Failed takes can be redone, at a cost.
+**Organización.** Ocho contactos con su carácter, regateo, plazos, reputación, almacén, seis máquinas con tres niveles, desgaste y averías que se arreglan a mano, personal que trabaja (y se equivoca) a la vista, inspecciones, tres propiedades, una nave a la que mudarse y un balance al cerrar cada noche.
 
-**Hands-on work.** Eight jobs done in first person, then put to the test. Faults, orders, lengths and marks change every time.
+**Diez encargos** en la calle: cajas frágiles, taller, rampas, luces y dos persecuciones en coche.
 
-| | You | Then |
-|---|---|---|
-| Fragile, The Big Order, Handle With Dread | Find the items, pack them so they fit, fold, tape and label the box, load it and ratchet it down | Dov drives |
-| It Ran Yesterday, The Other Car | Find the faults, change the wheel, torque the nuts, wire a smoke pot | Dov slides it |
-| Send Derek, Night Flight | Measure, saw and screw a ramp, patch the power, place the mats, wind the bungee | Derek flies |
-| Light the Street | Patch the lamps without blowing the fuse, aim them, move what blocks them, frame the shot | You fall off a building, lit |
+**Móvil** con diez aplicaciones. **Cooperativo** de dos a cuatro en el mismo local. **Paseo libre** por la nave.
 
-**The phone** (Tab between jobs). Productions, Wallet, Equipment, Garage, Locations, Crew, Schedule and Messages. Equipment is shown on a turntable you can spin.
-
-**Kit.** Eighteen upgrades that change play and three jerseys marked "Look only". Three difficulty levels. Progress is saved in the browser.
-
-**Places.** The warehouse, Pier 9 and Alder Street at night. The crew can set up in any of them. **Free Studio** is the original sandbox.
-
-**Co-op.** Two to four people. Choose CO-OP, enter the same word. You see each other work, hand things over, split a job however you like, and are all paid for the same result plus 10%. It connects through the shared page when the game runs as a Claude artifact, over the home network when everyone opens the same `npm run dev -- --host` address, and otherwise between tabs of one browser.
-
-**Not built:** voice or text chat, and a public server for strangers.
-
-See [docs/DECISIONS.md](docs/DECISIONS.md) for how it works and why, and [docs/CREDITS.md](docs/CREDITS.md) for asset licences.
+Cómo funciona y por qué: [docs/DECISIONS.md](docs/DECISIONS.md). Licencias: [docs/CREDITS.md](docs/CREDITS.md).

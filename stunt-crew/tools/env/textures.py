@@ -56,7 +56,7 @@ def decals():
     x,y,w,h = PX['hotel']; text(x+w/2,y+h/2,'PENSIÓN LA LUNA',F('cond',150),(*YEL,255),'mm',mw=w-40)
     x,y,w,h = rect('exit',(24,96,64,255)); text(x+30,y+h/2+4,'SALIDA',F('exp',84),PAPER); d.polygon([(x+420,y+50),(x+490,y+95),(x+420,y+140)],fill=PAPER)
     x,y,w,h = PX['warn_volt']; d.polygon([(x+w/2,y+8),(x+w-6,y+h-14),(x+6,y+h-14)],fill=(*YEL,255),outline=INK); d.polygon([(x+w/2,y+26),(x+w-24,y+h-26),(x+24,y+h-26)],fill=YEL,outline=INK,width=6); d.polygon([(x+104,y+62),(x+76,y+116),(x+98,y+116),(x+86,y+154),(x+118,y+100),(x+96,y+100)],fill=INK)
-    x,y,w,h = PX['height']; text(x+w/2,y+h/2,'4.2 M',F('exp',76),INK,'mm'); x,y,w,h = PX['bay2']; text(x+w/2,y+h/2,'PLAZA 02',F('exp',72),PAPER,'mm')
+    x,y,w,h = PX['height']; text(x+w/2,y+h/2,'4.2 M',F('exp',76),INK,'mm'); x,y,w,h = PX['bay2']; text(x+w/2,y+h/2,'PLAZA 02',F('exp',72),PAPER,'mm',mw=w-30)
     x,y,w,h = PX['chevrons']; T = Image.new('RGBA',(w,h),(*PAPER,255)); t = ImageDraw.Draw(T)
     for i in range(-2,14): t.polygon([(i*110,0),(i*110+55,0),(i*110+55+h*.6,h),(i*110+h*.6,h)],fill=ACC)
     A.paste(T,(x,y))

@@ -1,9 +1,9 @@
 {
-  "name": "stunt-crew",
+  "name": "bajo-mano",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "STUNT CREW — Make the scene. Survive the take.",
+  "description": "BAJO MANO. Monta el negocio. Que nadie se entere.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/run.mjs",
     "test:play": "node test/play.mjs",
-    "test:career": "node test/career.mjs",
+    "test:org": "node test/org.mjs",
     "test:coop": "node test/coop.mjs"
   },
   "dependencies": {

@@ -1,9 +1,9 @@
-# Assets and licences
+# Recursos y licencias
 
-| What | Source | Licence |
+| Qué | Origen | Licencia |
 |---|---|---|
-| Bodies, faces, clothing meshes, hair and skin of the performer, crew and first-person hands | MakeHuman, via the `ara3d-data` npm package; reshaped, re-rigged and recoloured by `tools/character/build.py` | CC0 |
-| Surface photographs (concrete, brick, wood, fabric, metal, card) | Poly Haven and ambientCG, via the `fitout-assets` and `aframe-enviropacks` npm packages; processed by `tools/env/textures.py` | CC0 |
-| Archivo typeface | Omnibus-Type, via Fontsource | SIL OFL 1.1 |
-| Warehouse, props, signs, lighting bake, sound | Made for this project by the scripts in `tools/` and `src/audio` | Project |
+| Cuerpos, caras, ropa, pelo y piel de los personajes y de las manos | MakeHuman, del paquete npm `ara3d-data`; remodelado, con esqueleto y color nuevos por `tools/character/build.py` | CC0 |
+| Fotografías de superficies (hormigón, ladrillo, madera, tela, metal, cartón) | Poly Haven y ambientCG, de los paquetes npm `fitout-assets` y `aframe-enviropacks`; tratadas por `tools/env/textures.py` | CC0 |
+| Tipografía Archivo | Omnibus-Type, de Fontsource | SIL OFL 1.1 |
+| Locales, objetos, máquinas, rótulos, retratos, luz y sonido | Hechos para este proyecto por `tools/`, el propio motor y `src/audio` | Proyecto |
 | three.js, Rapier, React | npm | MIT, Apache 2.0, MIT |
