@@ -5,6 +5,7 @@ import { owns } from '../career/career';
 import { ui } from '../game/state';
 import { Physics, RAPIER } from '../physics/Physics';
 import { KINDS, Prop, Props } from '../physics/Props';
+import type { Coop } from '../net/Coop';
 import type { Command, P3, PlayerController } from '../player/PlayerController';
 import type { PlayerCamera } from '../player/PlayerCamera';
 import type { Studio } from '../world/Studio';
@@ -18,7 +19,7 @@ export interface Hint { key: Key; text: string }
 export interface Meter { label: string; v: number; lo?: number; hi?: number }
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const DT = 1 / 60, _v = new THREE.Vector3();
+const DT = 1 / 60, _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 /** One job on the preparation list. */
 export interface Task { id: string; text: string; done: () => boolean; count?: () => string; /** where to go next */ spot: () => P3 | null; /** what a hired hand does to finish it */ finish: () => void; optional?: boolean }
@@ -35,7 +36,7 @@ export interface Station {
 export class Stage {
   stations: Station[] = []; at: Station | null = null; near: Station | null = null; tasks: Task[] = []; solids: RAPIER.RigidBody[] = []; movers: THREE.Object3D[] = []; markers: Marker[] = []; cables: { c: Cable; a: () => THREE.Vector3; b: () => THREE.Vector3 }[] = []; vessels: Carry[] = []; slots: Slot[] = []; private tick: ((dt: number) => void)[] = []; meterNow: Meter | null = null; hintsNow: Hint[] = []; spilled = 0; private timers: { t: number; f: () => void }[] = [];
   constructor(public ph: Physics, public props: Props, public player: PlayerController, public studio: Studio, public audio: Audio, public cam: PlayerCamera, public fx: Fx, public cast: Record<Who, Actor>, public rushes: Rushes, public say: (who: Who, text: string, o?: { g?: Gesture; at?: P3 | null; now?: boolean }) => void, public capture: (on: boolean) => void) { this.hands = new Hands(this); }
-  hands: Hands; /** the location everyone is standing in */ place: Studio | null = null;
+  hands: Hands; /** the other performers, when there are any */ coop: Coop | null = null; /** the location everyone is standing in */ place: Studio | null = null;
   get p() { return this.player.s; }
   has(i: ItemId) { return owns(i); }
   dist(x: number, z: number) { return Math.hypot(this.p.x - x, this.p.z - z); }
@@ -64,7 +65,7 @@ export class Stage {
   private back = false;
   before(c: Command, work: boolean) {
     const p = this.player, s = p.s; this.near = null; let hints: Hint[] = []; this.meterNow = null; for (let i = this.timers.length - 1; i >= 0; i--) { const t = this.timers[i]; if ((t.t -= DT) <= 0) { this.timers.splice(i, 1); t.f(); } }
-    if (!work) { this.leave(); this.hands.leave(true); this.hintsNow = []; return c; }
+    if (!work) { this.leave(); this.hands.leave(true); this.hintsNow = []; return this.pass(c); }
     if (this.at) {
       const st = this.at; if (c.interact || !st.enabled()) { this.leave(); if (this.back) { this.back = false; this.hands.enter(); } return { ...c, interact: false }; }
       if (p.docked) { if (st.step(c, this)) { this.leave(); } else { hints = st.hints(); this.meterNow = st.meter?.() ?? null; } } this.hintsNow = hints; return { ...c, x: 0, z: 0, interact: false, action: false, jump: false };
@@ -76,8 +77,10 @@ export class Stage {
     if (this.near && !(p.target && (best > 0.7 || this.near.yields?.()))) { hints.push({ key: 'interact', text: this.near.label }); if (c.interact) { this.at = this.near; p.dock = { x: this.near.x, z: this.near.z, yaw: this.near.yaw }; p.docked = false; this.near.begin?.(); this.capture(true); this.audio.cloth(1); c = { ...c, interact: false }; this.near = null; } } else this.near = null;
     for (const v of this.vessels) { const h = v.step(c, this); if (h) { hints = h; c = { ...c, action: false }; if (v.meter) this.meterNow = v.meter; } }
     if (p.held) { const r = this.offerSlot(p.held); if (r) { hints = r.hints; if (c.interact) { c = { ...c, interact: false }; this.fill(r.slot); } } else if (this.slots.some((q) => q.kind === p.held!.kind && !q.by)) hints.push({ key: 'rotate', text: 'Rotate' }); }
-    if (!held || !hints.length) hints.push(...fp.hints); this.hintsNow = hints; return c;
+    if (!held || !hints.length) hints.push(...fp.hints); this.hintsNow = hints; return p.held && !this.slots.some((q) => q.kind === p.held!.kind && !q.by && this.miss(p.held!, q) < 1) ? this.pass(c) : c;
   }
+  /** Carrying something and facing somebody close by: it can go straight into their arms. */
+  private pass(c: Command) { const p = this.player, s = p.s, to = p.held && this.coop?.taker(_v.set(s.x, s.y + 1.3, s.z), _w.set(Math.sin(s.yaw), -0.08, Math.cos(s.yaw)).normalize(), 0.7); if (!to) return c; this.hintsNow = [{ key: 'interact', text: 'Hand it to ' + to.name }]; if (!c.interact) return c; const o = p.give()!; this.coop!.give(o, to.id); this.audio.cloth(1); return { ...c, interact: false }; }
   update(dt: number) { for (const f of [...this.tick]) f(dt); this.pulse += dt; for (const s of this.slots) { if (s.by && (s.by === this.player.held || !s.by.alive)) s.by = null; this.drawSlot(s); } for (const v of this.vessels) v.draw(this); for (const { c, a, b } of this.cables) c.update(a(), b(), dt); }
   private pulse = 0;
 

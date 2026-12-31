@@ -31,7 +31,7 @@ export const available = (lvl: number) => CONTRACTS.filter((c) => c.level <= lvl
 /** What a company thinks of you, and what that adds to the money. */
 export const STANDING = [{ name: 'New to them', jobs: 0, pay: 0 }, { name: 'Known', jobs: 1, pay: 0 }, { name: 'Regular', jobs: 3, pay: 0.1 }, { name: 'First call', jobs: 6, pay: 0.2 }] as const;
 export const standingOf = (company: string, s = career.get()) => { const n = s.standing[company] ?? 0; let k = 0; STANDING.forEach((q, i) => { if (n >= q.jobs) k = i; }); return { ...STANDING[k], n, next: STANDING[k + 1] as (typeof STANDING)[number] | undefined }; };
-export const ONTIME = 0.15; export const HOLD = 3;
+export const CREW = 0.1, ONTIME = 0.15; export const HOLD = 3;
 
 /** What happened in the printed take. Everything the pay slip needs, nothing it does not. */
 export interface Outcome { ok: boolean; goals: Record<string, boolean>; /** 0..1 */ performance: number; /** 0..1 */ framing: number; time: number; takes: number; damage: number; accidents: number }
@@ -64,9 +64,9 @@ export function read(n?: number) { career.set({ inbox: career.get().inbox.map((m
 export const unread = (s = career.get()) => s.inbox.filter((m) => !m.read).length;
 const THANKS = ['Money sent. Please do it exactly like that again.', 'That went better than the meeting about it.', 'We watched it twice. The second time on purpose.', 'Accounts asked if it was really that good. We said yes.'], SORRY = ['We have paid you some of the money. You know why.', 'It was memorable. Legal is remembering it now.', 'We are not angry. We are writing a report.'];
 
-export function bank(id: ProductionId, difficulty: Difficulty, o: Outcome) {
+export function bank(id: ProductionId, difficulty: Difficulty, o: Outcome, mates = 0) {
   const s = career.get(), c = contract(id), before = levelOf(s.rep), old = s.best[id]; const slip = settle(c, difficulty, o, s.owned, old?.score ?? 0); const st = standingOf(c.company, s), b = s.book.find((q) => q.id === id && difficulty >= q.difficulty);
-  if (o.ok) { const base = c.base * DIFFICULTY[difficulty].pay, add = (label: string, v: number) => { const a = r10(v); if (a) { slip.lines.push({ label, amount: a, kind: 'bonus' }); slip.total += a; } }; if (st.pay) add(`${st.name} at ${c.company}`, base * st.pay); if (b) add('On time', base * ONTIME); }
+  if (o.ok) { const base = c.base * DIFFICULTY[difficulty].pay, add = (label: string, v: number) => { const a = r10(v); if (a) { slip.lines.push({ label, amount: a, kind: 'bonus' }); slip.total += a; } }; if (st.pay) add(`${st.name} at ${c.company}`, base * st.pay); if (b) add('On time', base * ONTIME); if (mates) add(`Crew of ${['two', 'three', 'four'][Math.min(2, mates - 1)]}`, base * CREW); }
   const best: Best = { score: Math.max(old?.score ?? 0, slip.score), pay: Math.max(old?.pay ?? 0, slip.total), time: o.ok ? Math.min(old?.time || Infinity, o.time) : old?.time ?? 0 }; const day = s.day + 1, book = s.book.filter((q) => q !== b), late = book.filter((q) => q.due < day), mail: Note[] = [], first = c.level <= before && !(s.standing[c.company] ?? 0);
   const n = (s.standing[c.company] ?? 0) + (o.ok ? 1 : 0), standing = { ...s.standing, [c.company]: n }, rep = Math.max(0, s.rep + slip.rep - late.length * 5), after = levelOf(rep); void first;
   mail.push(note(c.company, c.mark, c.title, o.ok ? THANKS[(s.day + n) % THANKS.length] : SORRY[s.day % SORRY.length])); for (const q of late) { const k = contract(q.id); mail.push(note(k.company, k.mark, 'You missed the date', `${k.title} went to somebody else.`)); }

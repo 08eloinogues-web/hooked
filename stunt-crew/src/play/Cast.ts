@@ -12,7 +12,22 @@ export const PEOPLE: Record<Who, { name: string; role: string; asset: string; ha
 };
 export type Gesture = '' | 'point' | 'facepalm' | 'shrug' | 'hail' | 'cross' | 'clap' | 'wave' | 'cheer' | 'work';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const blank = (): PlayerState => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 9, landImpact: 0, landCount: 0, jumpCount: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0 });
+export const blank = (): PlayerState => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 9, landImpact: 0, landCount: 0, jumpCount: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0 });
+
+/** Where the hands go for each gesture. Anybody can do them. */
+export function gesturing(s: PlayerState, g: Gesture | 'talk', k: number, t: number, at: P3 | null) {
+  const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), hand = (side: 1 | -1, x: number, y: number, z: number): P3 => { const lx = x * side; return [s.x + lx * cy + z * sy, s.y + y * k, s.z - lx * sy + z * cy]; };
+  if (g === 'point' && at) { const dx = at[0] - s.x, dy = at[1] - s.y - 1.35, dz = at[2] - s.z, l = Math.hypot(dx, dy, dz) || 1; s.handR = [s.x + (dx / l) * 0.62, s.y + 1.35 * k + (dy / l) * 0.6, s.z + (dz / l) * 0.62]; }
+  else if (g === 'facepalm') { s.handR = hand(-1, 0.03, 1.6, 0.15); s.handL = hand(1, 0.02, 1.12, 0.26); }
+  else if (g === 'shrug') { s.handL = hand(1, 0.42, 1.18, 0.24); s.handR = hand(-1, 0.42, 1.18, 0.24); }
+  else if (g === 'hail') s.handR = hand(-1, 0.06, 1.44, 0.27);
+  else if (g === 'cross') { s.handL = hand(1, -0.1, 1.17, 0.25); s.handR = hand(-1, -0.1, 1.2, 0.28); }
+  else if (g === 'clap') { const c = 0.05 + Math.abs(Math.sin(t * 9)) * 0.13; s.handL = hand(1, c, 1.25, 0.34); s.handR = hand(-1, c, 1.25, 0.34); }
+  else if (g === 'wave') s.handR = hand(-1, 0.32 + Math.sin(t * 9) * 0.12, 1.82, 0.14);
+  else if (g === 'cheer') { s.handL = hand(1, 0.28, 1.88 + Math.sin(t * 10) * 0.06, 0.1); s.handR = hand(-1, 0.28, 1.88 + Math.sin(t * 10 + 1) * 0.06, 0.1); }
+  else if (g === 'work') { s.handL = hand(1, 0.14, 0.78 + Math.sin(t * 7) * 0.07, 0.42); s.handR = hand(-1, 0.14, 0.78 - Math.sin(t * 7) * 0.07, 0.42); }
+  else if (g === 'talk') { s.handR = hand(-1, 0.24 + Math.sin(t * 2.3) * 0.06, 1.1 + Math.sin(t * 3.7) * 0.08, 0.32); }
+}
 
 /** A crew member: same skeleton, same animator and same state shape as the performer, with a much simpler mind. */
 export class Actor {
@@ -28,7 +43,6 @@ export class Actor {
   watch(p: { x: number; z: number } | null) { this.look = p; }
   gesture(g: Gesture, dur = 1.8, at: P3 | null = null) { this.gest = g; this.gestT = dur; this.at = at; }
   speak(sec: number) { this.talk = sec; }
-  private hand(side: 1 | -1, x: number, y: number, z: number): P3 { const s = this.s, k = this.scale, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), lx = x * side; return [s.x + lx * cy + z * sy, s.y + y * k, s.z - lx * sy + z * cy]; }
 
   tick(dt: number, player: { x: number; z: number }) {
     const s = this.s; this.t += dt; this.talk -= dt; let want = 0, face = s.yaw;
@@ -40,16 +54,7 @@ export class Actor {
     const L = this.look ?? player; s.lookYaw = Math.atan2(L.x - s.x, L.z - s.z); s.lookPitch = this.talk > 0 ? 0.05 + Math.sin(this.t * 7.3) * 0.07 + Math.sin(this.t * 3.1) * 0.05 : this.gest === 'facepalm' ? -0.4 : 0;
     this.gestT -= dt; const g = this.gestT > 0 ? this.gest : this.talk > 0 ? 'talk' : ''; const t = this.t; s.bend = g === 'work' ? 0.8 : 0;
     s.handL = s.handR = null;
-    if (g === 'point' && this.at) { const dx = this.at[0] - s.x, dy = this.at[1] - s.y - 1.35, dz = this.at[2] - s.z, l = Math.hypot(dx, dy, dz) || 1; s.handR = [s.x + (dx / l) * 0.62, s.y + 1.35 * this.scale + (dy / l) * 0.6, s.z + (dz / l) * 0.62]; }
-    else if (g === 'facepalm') { s.handR = this.hand(-1, 0.03, 1.6, 0.15); s.handL = this.hand(1, 0.02, 1.12, 0.26); }
-    else if (g === 'shrug') { s.handL = this.hand(1, 0.42, 1.18, 0.24); s.handR = this.hand(-1, 0.42, 1.18, 0.24); }
-    else if (g === 'hail') s.handR = this.hand(-1, 0.06, 1.44, 0.27);
-    else if (g === 'cross') { s.handL = this.hand(1, -0.1, 1.17, 0.25); s.handR = this.hand(-1, -0.1, 1.2, 0.28); }
-    else if (g === 'clap') { const k = 0.05 + Math.abs(Math.sin(t * 9)) * 0.13; s.handL = this.hand(1, k, 1.25, 0.34); s.handR = this.hand(-1, k, 1.25, 0.34); }
-    else if (g === 'wave') s.handR = this.hand(-1, 0.32 + Math.sin(t * 9) * 0.12, 1.82, 0.14);
-    else if (g === 'cheer') { s.handL = this.hand(1, 0.28, 1.88 + Math.sin(t * 10) * 0.06, 0.1); s.handR = this.hand(-1, 0.28, 1.88 + Math.sin(t * 10 + 1) * 0.06, 0.1); }
-    else if (g === 'work') { s.handL = this.hand(1, 0.14, 0.78 + Math.sin(t * 7) * 0.07, 0.42); s.handR = this.hand(-1, 0.14, 0.78 - Math.sin(t * 7) * 0.07, 0.42); }
-    else if (g === 'talk') { s.handR = this.hand(-1, 0.24 + Math.sin(t * 2.3) * 0.06, 1.1 + Math.sin(t * 3.7) * 0.08, 0.32); }
+    gesturing(s, g, this.scale, t, this.at);
   }
   draw(dt: number, ambient: number, state: PlayerState = this.s) {
     this.model.root.visible = this.visible; if (!this.visible) { if (this.prop) this.prop.visible = false; return; } this.anim.update(state, dt); this.model.root.position.set(state.x, state.y, state.z); this.model.root.rotation.y = state.yaw; this.fx.setAmbient(ambient * 0.85);

@@ -97,8 +97,10 @@ export class Hands {
   }
   private along(o: Point, a: V3) { const b = o.to!(_d); const ab = _x.subVectors(b, a), w = _b.subVectors(this.eye, a); const d = this.dir, A = ab.lengthSq(), B = ab.dot(d), C = ab.dot(w), D = d.dot(w), k = A - B * B; const u = k < 1e-6 ? 0 : clamp((B * D - C) * -1 / k, 0, 1); return a.addScaledVector(ab, u); }
 
+  private taking: { id: string; name: string } | null = null;
   private press(c: Command) {
-    const f = this.focus, click = c.action, e = c.interact; if (this.busy) return;
+    const f = this.focus, click = c.action, e = c.interact; this.taking = null; if (this.busy) return;
+    if (this.held && f?.t !== 'socket' && f?.t !== 'stick' && (this.taking = this.h.coop?.taker(this.eye, this.dir) ?? null) && (click || e)) { const o = this.held, to = this.taking.id; this.letGo(); this.h.coop!.give(o, to); this.h.audio.cloth(1); this.taking = null; return; }
     if (click && f?.t === 'point' && f.o.tool && f.o.tool !== this.held?.kind) { this.draw(f.o.tool); this.begin(f); return; }
     if (this.held) {
       if (c.quarter) { this.user = Math.round(this.user / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 2; this.h.audio.cloth(0.6); } if (c.tip) { const r = _x.set(Math.cos(this.cam.yaw), 0, -Math.sin(this.cam.yaw)); const local = _q.setFromAxisAngle(UP, this.cam.yaw - this.yaw0 + this.user).invert(); const ax = r.applyQuaternion(local); ax.set(Math.abs(ax.x) >= Math.abs(ax.z) ? Math.sign(ax.x) : 0, 0, Math.abs(ax.x) >= Math.abs(ax.z) ? 0 : Math.sign(ax.z)); this.spin.premultiply(_r.setFromAxisAngle(ax, Math.PI / 2)).normalize(); this.h.audio.cloth(0.6); } this.user += c.wheel * 0.13;
@@ -196,6 +198,7 @@ export class Hands {
   }
   /** One label by the reticle, the two or three things the buttons do, and how far along the work is. */
   private show(hints: Hint[]) {
+    const to = this.taking; if (to) { hints.push({ key: 'click', text: 'Hand it over' }); if (this.lastGood !== 'give' + to.id || !ui.get().hand) { this.lastGood = 'give' + to.id; ui.set({ hand: { label: to.name, v: -1, band: null, kind: 'give', busy: false } }); } return; }
     const f = this.busy ?? this.focus, o = this.held; let label = '', v = -1, band: [number, number] | null = null; const text = (t: Thing) => (typeof t.label === 'function' ? t.label() : t.label);
     if (f?.t === 'point') { label = text(f.o); v = f.o.v; band = f.o.band ?? null; hints.push({ key: f.o.mode === 'turn' ? (this.busy ? 'turn' : 'hold') : 'hold', text: f.o.prompt }); } else if (f?.t === 'handle') { label = text(f.o); hints.push({ key: 'hold', text: 'Hold and move' }); } else if (f?.t === 'socket') { label = text(f.o); hints.push({ key: 'click', text: 'Fit' }); } else if (f?.t === 'stick') { label = 'Stick it here'; hints.push({ key: 'click', text: 'Stick' }); } else if (f?.t === 'prop') { label = KINDS[f.o.kind].label; hints.push({ key: 'click', text: 'Pick up' }); }
     if (o && !this.busy) { if (!KINDS[o.kind].tool) { if (f?.t !== 'socket' && f?.t !== 'stick') hints.push({ key: 'click', text: 'Put down' }); hints.push({ key: 'quarter', text: 'Turn' }); if (!o.kind.startsWith('label')) hints.push({ key: 'tip', text: 'Tip' }); } else hints.push({ key: 'interact', text: 'Put down' }); } if (!this.busy) { if (!o && !f) hints.push({ key: 'crouch', text: 'Crouch' }, { key: 'view', text: 'Step back' }); }
