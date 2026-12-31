@@ -1,3 +1,4 @@
+import { Showroom } from '../render/Showroom';
 import { LOOKS } from '../world/places';
 import * as THREE from 'three/webgpu';
 import { Audio } from '../audio/Audio';
@@ -89,6 +90,9 @@ export class Game {
   toMark() { this.placeOnMark(); this.cam.snap(MARK.yaw + Math.PI); this.settle(); }
   async fetchPlace(id: PlaceId) { if (this.places.has(id)) return; const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
   /** Move the whole production somewhere else. */
+  /** The turntable, made the first time something is looked at. */
+  get table() { return (this.table_ ??= (this.view.other = new Showroom(this.studio, this.assets.probe))); } private table_: Showroom | null = null;
+  hideTable() { this.table_?.hide(); }
   goTo(id: PlaceId) { if (id === this.at) return; const p = this.places.get(id)!; this.studioNow.leave(); this.studioNow = p.studio; this.at = id; p.studio.enter(); this.ph.setStatic(p.colliders); const look = id === 'warehouse' ? null : LOOKS[id]; this.light = look?.light ?? 1; this.view.camera.far = look?.far ?? 120; this.view.camera.updateProjectionMatrix(); this.audio.loop('sea', look?.sea ?? 0); this.zone = ''; }
 
   // ------------------------------------------------------------------ loop
@@ -98,7 +102,7 @@ export class Game {
 
   /** Advance and pose everything for one displayed frame, without drawing it. */
   frame(dt: number) {
-    const st = ui.get(), playing = st.screen === 'play', live = st.screen !== 'paused'; this.input.poll(dt); this.fadeV += (this.fadeTo - this.fadeV) * (1 - Math.exp(-dt * (this.fadeTo ? 2.6 : 9))); if (this.pending && this.fadeV < 0.02) { const f = this.pending; this.pending = null; f(); if (!this.black_) this.fadeTo = 1; } else if (!this.pending && !this.fadeTo) { this.hold -= dt; if (!this.black_ && this.hold <= 0) { this.fadeTo = 1; if (ui.get().card) ui.set({ card: null }); } } this.view.exposure.value = this.fadeV * this.light;
+    const st = ui.get(), playing = st.screen === 'play', live = st.screen !== 'paused'; this.input.poll(dt); this.fadeV += (this.fadeTo - this.fadeV) * (1 - Math.exp(-dt * (this.fadeTo ? 2.6 : 9))); if (this.pending && this.fadeV < 0.02) { const f = this.pending; this.pending = null; f(); if (!this.black_) this.fadeTo = 1; } else if (!this.pending && !this.fadeTo) { this.hold -= dt; if (!this.black_ && this.hold <= 0) { this.fadeTo = 1; if (ui.get().card) ui.set({ card: null }); } } this.view.exposure.value = this.fadeV * (this.table_?.open ? 1 : this.light); this.table_?.frame(dt);
     const sh = this.shoot?.ready ? this.shoot : null, replay = sh?.phase === 'rushes';
     if (live) {
       this.acc = Math.min(this.acc + dt, 0.1); while (this.acc >= STEP) { this.acc -= STEP; let c = playing && this.enter > 0.55 ? this.input.command(this.cam.yaw, this.cam.pitch) : idleCommand(); if (!playing || this.enter <= 0.55) c.lookYaw = this.player.s.yaw; if (this.script) c = { ...c, ...this.script(this.player.s) }; if (replay) { sh!.before(c); this.props.capture(); } else this.tick(c); }

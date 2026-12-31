@@ -3,7 +3,8 @@ import { useStore } from '../core/store';
 import { resetSettings, Settings, settings } from '../core/settings';
 import type { Game } from '../game/Game';
 import { Prompt, ui } from '../game/state';
-import { CareerHud, Phone, SlipLayer, TravelCard } from './Career';
+import { CareerHud, SlipLayer, TravelCard } from './Career';
+import { Phone, phoneBack } from './Phone';
 
 export function Wordmark({ small }: { small?: boolean }) {
   return <h1 className={'mark' + (small ? ' small' : '')} aria-label="STUNT CREW">{['STUNT', 'CREW'].map((w) => <span key={w} aria-hidden><i>{w}</i><i>{w}</i></span>)}</h1>;
@@ -48,8 +49,8 @@ function Hud() {
 export function App({ game }: { game: Game }) {
   const s = useStore(ui, (v) => v.screen), phase = useStore(ui, (v) => v.phase), set = useStore(ui, (v) => v.settings), prog = useStore(ui, (v) => v.progress), err = useStore(ui, (v) => v.error); const hover = () => game.audio.ui('hover');
   useEffect(() => {
-    const back = () => { const v = ui.get(); if (v.phone) game.shoot?.phone(false); else if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
-    const key = (e: globalThis.KeyboardEvent) => { if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.dataset.keys = ''; if (e.code === 'Escape' && !e.repeat && !e.defaultPrevented && !game.input.enabled) back(); }; addEventListener('keydown', key);
+    const back = () => { const v = ui.get(); if (v.phone) { if (!phoneBack.current?.()) game.shoot?.phone(false); } else if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
+    const key = (e: globalThis.KeyboardEvent) => { if (e.code === 'Tab' && ui.get().phone) { e.preventDefault(); if (!e.repeat) game.shoot?.phone(false); return; } if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.dataset.keys = ''; if (e.code === 'Escape' && !e.repeat && !e.defaultPrevented && !game.input.enabled) back(); }; addEventListener('keydown', key);
     game.input.onMenu = (a) => { const root = [...document.querySelectorAll('.layer.on')].pop(); if (!root) return; if (a === 'ok') (document.activeElement as HTMLElement)?.click(); else if (a === 'back') back(); else step(root, a === 'down' ? 1 : -1); };
     const mouse = () => delete document.documentElement.dataset.keys; addEventListener('pointerdown', mouse);
     return () => { removeEventListener('keydown', key); removeEventListener('pointerdown', mouse); };

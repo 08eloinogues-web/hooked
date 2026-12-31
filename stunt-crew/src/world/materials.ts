@@ -11,7 +11,7 @@ type N = any;
 export interface TextureSet { d?: THREE.Texture; c?: THREE.Texture; nr: THREE.Texture }
 export interface MaterialAssets {
   sets: Record<string, TextureSet>; decals: THREE.Texture; floorMask: THREE.Texture; lightmap: THREE.Texture;
-  gear?: THREE.Texture; env: THREE.Texture; lightScale: number; vertexScale: number;
+  gear?: THREE.Texture; /** size of the print sheet when this place was baked, against its size now */ print?: number; env: THREE.Texture; lightScale: number; vertexScale: number;
   /** open air: reflections come from infinitely far away, not from the walls of a room */
   outdoor?: boolean;
 }
@@ -57,7 +57,7 @@ const S: Record<string, Surface> = {
   set_brick: { set: 'brickset', tint: [0.36, 0.30, 0.27], m: 1.05, r: [0.6, 0.95], n: 1.3 },
   set_render: { set: 'plaster', tint: [0.3, 0.265, 0.215], m: 2, r: [0.8, 1], n: 1.6, k: 1.6 },
   set_trim: { set: 'plaster', tint: [0.13, 0.13, 0.128], m: 1, r: [0.6, 0.9] },
-  set_asphalt: { set: 'asphalt', tint: [0.05, 0.05, 0.053], m: 1.4, r: [0.18, 0.95], n: 1.4 },
+  set_asphalt: { set: 'asphalt', tint: [0.05, 0.05, 0.053], m: 0.8, r: [0.18, 0.95], n: 0.75 },
   apron: { set: 'plaster', tint: [0.4, 0.39, 0.37], m: 3, r: [0.8, 1] },
   carpet: { set: 'linen', tint: [0.045, 0.047, 0.052], m: 0.5, r: [0.9, 1] },
   panel_int: { set: 'paint', tint: [0.17, 0.175, 0.18], m: 1.6, r: [0.5, 0.8] },
@@ -175,7 +175,7 @@ export class MaterialLibrary {
     else if (n === 'decal') {
       const t: N = texture(this.a.decals, uv()); m.colorNode = t.rgb; m.opacityNode = t.a; m.transparent = true; m.roughness = 0.75; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2;
     } else if (n === 'decal2') {
-      const t: N = texture(this.a.gear!, uv()); m.colorNode = t.rgb; m.opacityNode = t.a; m.transparent = true; m.roughness = 0.6; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2;
+      const t: N = texture(this.a.gear!, uv().mul(this.a.print ?? 1).add(vec2(0, 1 - (this.a.print ?? 1)))); m.colorNode = t.rgb; m.opacityNode = t.a; m.transparent = true; m.roughness = 0.6; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2;
     } else if (n === 'quay') this.quay(m);
     else if (n === 'screen') {
       const q: N = uv(); const t: N = texture(this.a.decals, q); m.color.set(0x050506); m.roughness = 0.22;

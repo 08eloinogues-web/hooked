@@ -26,11 +26,13 @@ export class View {
   resize() { const w = innerWidth, h = innerHeight; if (!this.tier || !w || !h) return; this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.tier.pixelRatio) * this.scale); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
 
   /** Two finishes: a clean one for play, and one with depth of field for the screens where the room is a backdrop. */
-  private build() { this.pipe?.dispose(); this.lens?.dispose(); this.pipe = this.finish(false); this.lens = this.tier.dof ? this.finish(true) : null; }
-  private finish(lens: boolean) {
+  private build() { this.pipe?.dispose(); this.lens?.dispose(); this.pipe = this.finish(false); this.lens = this.tier.dof ? this.finish(true) : null; this.table?.dispose(); this.table = null; }
+  /** Another scene to draw instead of the set, while there is one. */
+  other: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; open: boolean } | null = null; private table: THREE.RenderPipeline | null = null;
+  private finish(lens: boolean, S: THREE.Scene = this.scene, C: THREE.PerspectiveCamera = this.camera) {
     const t = this.tier, p = new THREE.RenderPipeline(this.renderer); p.outputColorTransform = false;
-    const scene: N = pass(this.scene, this.camera); let c: N = scene.getTextureNode('output'); const depth: N = scene.getTextureNode('depth');
-    if (t.ao) { const g: N = (ao as N)(depth, null, this.camera); g.resolutionScale = t.ao.scale; g.samples.value = t.ao.samples; g.radius.value = 0.42; g.thickness.value = 0.6; g.distanceExponent.value = 1.4; const a: N = g.getTextureNode(), px: N = vec2(1).div((screenSize as N)).mul(1 / t.ao.scale);
+    const scene: N = pass(S, C); let c: N = scene.getTextureNode('output'); const depth: N = scene.getTextureNode('depth');
+    if (t.ao) { const g: N = (ao as N)(depth, null, C); g.resolutionScale = t.ao.scale; g.samples.value = t.ao.samples; g.radius.value = 0.42; g.thickness.value = 0.6; g.distanceExponent.value = 1.4; const a: N = g.getTextureNode(), px: N = vec2(1).div((screenSize as N)).mul(1 / t.ao.scale);
       // 3 x 3 box over the noise tile, otherwise it prints a fine grid into smooth surfaces
       let sum: N = float(0); for (const x of [-1.5, 0, 1.5]) for (const y of [-1.5, 0, 1.5]) sum = sum.add(a.sample((screenUV as N).add(px.mul(vec2(x, y)))).r); c = vec4(c.rgb.mul(mix(float(0.35), float(1), sum.div(9))), 1); }
     if (lens) c = (dof as N)(c, scene.getViewZNode(), this.focus, float(7), this.blur);
@@ -45,7 +47,7 @@ export class View {
    
   }
   async compile() { await this.renderer.compileAsync(this.scene, this.camera); }
-  render() { (this.lens && this.blur.value > 0.04 ? this.lens : this.pipe!).render(); }
+  render() { if (this.other?.open) { (this.table ??= this.finish(false, this.other.scene, this.other.camera)).render(); return; } (this.lens && this.blur.value > 0.04 ? this.lens : this.pipe!).render(); }
 
   /** Keeps the frame rate steady by trading resolution first; asks for a lower tier only when that is not enough. */
   govern(ms: number, dt: number) {

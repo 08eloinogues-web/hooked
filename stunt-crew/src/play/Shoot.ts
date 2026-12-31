@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { bank, career, level, nextOffer, owns } from '../career/career';
+import { bank, career, hold, level, nextOffer, owns, trusted } from '../career/career';
 import { contract, Difficulty, DIFFICULTY, LEVELS, PlaceId, PLACES, ProductionId } from '../career/catalog';
 import type { Game } from '../game/Game';
 import { IDLE, Phase, Prompt, ui } from '../game/state';
@@ -23,7 +23,9 @@ const CUT: V[] = [
 const YES: V[] = [['mara', 'Cut! That is the one. Nobody touch anything.', 'cheer'], ['mara', 'Cut! I believed that. I hate that I believed that.', 'clap'], ['mara', 'Cut! Print it before somebody ruins it.', 'clap']];
 const LATE: V[] = [['mara', 'Cut! Finally. I aged four years on this.', 'facepalm'], ['mara', 'Cut! We got it. I am never speaking of the others.', 'clap']];
 const IDLE_LINES: V[] = [['theo', 'I alphabetised the tape. All of it is under T.', 'shrug'], ['dov', 'That lamp is fine. It only looks like it wants to fall.', 'point'], ['theo', 'Mara says I can hold the good clipboard next month.', 'wave'], ['dov', 'If you hear a crack, that is the floor settling. Probably.', 'shrug'], ['mara', 'I am not angry. This is my face.', 'cross']];
-const OFFICE: Record<Who, [number, number, number]> = { mara: [-5.3, 0.4, -0.4], theo: [-8.3, -0.2, 0.3], dov: [-4.0, -1.4, -0.6] };
+type Base = Record<Who | 'you', [number, number, number]>;
+/** Where everybody stands between jobs, wherever the crew has set up. */
+const OFFICE: Record<PlaceId, Base> = { warehouse: { mara: [-5.3, 0.4, -0.4], theo: [-8.3, -0.2, 0.3], dov: [-4.0, -1.4, -0.6], you: [0, 0, 0] }, alder: { mara: [-2.6, 7.2, 0.3], theo: [-5.0, 7.8, 0.6], dov: [1.4, 6.4, -0.3], you: [-1.2, 11.8, Math.PI] }, port: { mara: [2.4, 10.2, 0.3], theo: [0.4, 10.9, 0.5], dov: [6.4, 9.4, -0.3], you: [4, 15, Math.PI] } };
 
 /** Runs a career: offers, travel, preparation, takes, playback, pay. The whole flow is this one machine. */
 export class Shoot {
@@ -33,7 +35,7 @@ export class Shoot {
 
   async open() {
     const g = this.g; if (!this.cast) { this.cast = await gatherCast(g.ph, g.view.scene); g.view.scene.add(this.fx.group); this.h = new Stage(g.ph, g.props, g.player, g.studio, g.audio, g.cam, this.fx, this.cast, this.rushes, (w, t, o) => this.say(w, t, o?.g, o?.at, o?.now), (on) => (g.input.capture = on)); this.mark = this.fx.tee(); this.slate = g.studio.make('slate'); this.clap = g.studio.make('clap'); this.clap.position.set(-0.15, 0.112, 0); this.slate.add(this.clap); g.view.scene.add(this.slate); this.slate.visible = false; this.cast.theo.prop = this.slate; }
-    this.ready = true; this.equip(); this.office(true);
+    await g.fetchPlace(career.get().base); this.ready = true; this.equip(); this.office(true);
   }
   /** Everything owned that changes the performer. */
   equip() { const m = this.g.player.mods; m.carry = owns('gloves') ? 4.05 : 3.1; m.throwing = owns('gloves') ? 1.15 : 1; m.sprint = owns('boots') ? 7.3 : 6.6; m.hard = owns('pads') ? 11.5 : 9; m.rise = owns('pads') ? 2 : 1; const l = career.get().look, d = this.g.crewFx; if (l === 'look_bone') d.dye(0.42, 0.38, 0.31, true); else if (l === 'look_red') d.dye(0.3, 0.032, 0.012, true); else if (l === 'look_navy') d.dye(0.018, 0.034, 0.07, true); else d.dye(1, 1, 1, false); }
@@ -49,13 +51,18 @@ export class Shoot {
 
   // ------------------------------------------------------------------ between jobs
   office(first = false) {
-    const g = this.g; g.goTo('warehouse'); this.place = 'warehouse'; g.props.layout = () => g.props.dress(); g.props.reset(); g.toMark(); this.job = null; this.mark.group.visible = false; for (const [k, [x, z, y]] of Object.entries(OFFICE)) this.cast[k as Who].put(x, 0, z, y); this.set('office'); this.offerIn = first ? 2.5 : 4; this.idle = 26; ui.set({ job: '', offer: null, verdict: null, slip: null, clock: '', card: null, take: 0 });
+    const g = this.g; const base = career.get().base, spots = OFFICE[base]; g.goTo(base); this.place = base; g.props.layout = () => (base === 'warehouse' ? g.props.dress() : g.props.camp(spots.you[0], spots.you[1])); g.props.reset(); g.toMark(); if (base !== 'warehouse') { const [x, z, y] = spots.you; g.player.teleport(x, 0.02, z, y); g.cam.snap(y + Math.PI); g.anim.reset(); } this.job = null; this.mark.group.visible = false; for (const k of Object.keys(this.cast) as Who[]) { const [x, z, y] = spots[k]; this.cast[k].put(x, 0, z, y); } this.set('office'); this.offerIn = first ? 2.5 : 4; this.idle = 26; ui.set({ job: '', offer: null, verdict: null, slip: null, clock: '', card: null, take: 0 });
     if (first && !career.get().met) { career.set({ met: true }); this.say('mara', 'You are the new stunt person. You look breakable. Good.', 'cross'); this.say('mara', 'Work comes in on your phone. Take the job, do not die, get paid.', 'point', [g.player.s.x, 1, g.player.s.z]); this.say('theo', 'I am Theo! I do the clipboard!', 'wave'); this.offerIn = 13; } else if (first) this.say('mara', pick(['You came back. Brave.', 'There you are. We have work.'], career.get().history.length % 2), 'hail');
   }
   accept(id = ui.get().offer?.id, difficulty: Difficulty = ui.get().offer?.difficulty ?? 0) {
-    if (!id || this.phase !== 'office' || this.busy) return false; if (contract(id).level > level() || DIFFICULTY[difficulty].level > level()) return false; this.busy = true; this.declined = []; this.queue = []; this.lineT = 0; const c = contract(id), place = PLACES[c.place]; ui.set({ offer: null, phone: false, job: id, difficulty, card: { top: place.name, title: c.title, note: place.slate } }); this.g.audio.sting('good'); this.set('travel'); this.g.grab(true);
+    if (!id || this.phase !== 'office' || this.busy) return false; if (contract(id).level > level() || !trusted(contract(id)) || DIFFICULTY[difficulty].level > level()) return false; this.busy = true; this.declined = []; this.queue = []; this.lineT = 0; const c = contract(id), place = PLACES[c.place]; if (ui.get().phone) this.phone(false); ui.set({ offer: null, phone: false, job: id, difficulty, card: { top: place.name, title: c.title, note: place.slate } }); this.g.audio.sting('good'); this.set('travel'); this.g.grab(true);
     this.g.blackout(async () => { await this.g.fetchPlace(c.place); this.g.goTo(c.place); this.place = c.place; await this.set_up(id, difficulty); }, 1.6); return true;
   }
+  /** Pack up and wait for the phone somewhere else. */
+  move(base: PlaceId) { if (this.phase !== 'office' || this.busy || PLACES[base].level > level() || career.get().base === base) return; this.busy = true; const p = PLACES[base]; ui.set({ phone: false, offer: null, card: { top: 'Moving the crew', title: p.name, note: p.slate } }); this.queue = []; this.lineT = 0; this.set('travel'); this.g.grab(true); this.g.blackout(async () => { await this.g.fetchPlace(base); career.set({ base }); this.office(); this.g.settle(); this.busy = false; this.say('dov', pick(['I brought everything. Except the box of important things.', 'New place, same tape.'], career.get().day % 2), 'shrug'); }, 1.4); }
+  /** Promise it for another day. */
+  later() { const o = ui.get().offer; if (!o || !hold(o.id, o.difficulty)) return; this.declined.push(o.id); ui.set({ offer: null }); this.g.audio.sting('coin'); this.offerIn = 9; this.say('theo', 'I wrote it in the schedule! In pen!', 'wave'); }
+  private offerN = 0;
   decline() { const o = ui.get().offer; if (!o) return; this.declined.push(o.id); if (this.declined.length >= 3) this.declined = []; ui.set({ offer: null }); this.g.audio.ui('back'); this.offerIn = 7; if (Math.random() < 0.5) this.say('mara', 'Picky. I like it. I do not like it.', 'shrug'); }
   private async set_up(id: ProductionId, difficulty: Difficulty) {
     const g = this.g; g.props.layout = () => {}; g.props.clear(); this.h.place = g.studioNow; this.h.hands.belt = owns('belt'); const j = this.job = produce(id, this.h, difficulty, this.seed ?? (Math.random() * 1e6) | 0); this.take = 0; this.falseStarts = 0; this.runner = -1; j.build(); const s = j.start, c = j.camera, e = j.entry ?? { x: c.x - Math.sin(c.yaw) * 2.6, z: c.z - Math.cos(c.yaw) * 2.6, yaw: c.yaw }; g.player.teleport(e.x, 0.02, e.z, e.yaw); g.cam.snap(e.yaw + Math.PI); g.anim.reset(); for (const k of Object.keys(this.cast) as Who[]) { const q = j.crew[k]; this.cast[k].put(q.x, 0, q.z, q.yaw); } this.mark.at(s.x, 0, s.z); this.mark.group.rotation.y = s.yaw; this.mark.group.visible = !j.work; this.mark.tint('paper', 0.7);
@@ -86,14 +93,17 @@ export class Shoot {
   done() { if (this.phase !== 'slip' || this.busy) return; this.busy = true; const up = ui.get().slip?.levelUp ?? -1; this.g.grab(true); this.g.blackout(async () => { this.abandon(); this.office(); this.busy = false; if (up > 0) { this.toast(LEVELS[up].name, LEVELS[up].opens); this.say('mara', pick(['You have been promoted. Nobody asked me.', 'Specialist. That means you fall down on purpose.', 'Elite. Theo cried. Do not mention it.', 'Legend. I still have notes.'], up - 1), 'clap'); } }); }
   walkOff() { if (this.busy || !this.job) return; this.busy = true; this.g.blackout(async () => { this.abandon(); this.office(); this.busy = false; this.say('mara', 'You left. In the middle. I respect it, but no money.', 'cross'); }); }
   key(code: string) {
-    if (ui.get().screen !== 'play') return; const u = ui.get(); if (code === 'Tab' && this.phase === 'office') { this.phone(!u.phone); return; } if (u.offer && !u.phone) { if (code === 'KeyY') this.accept(); else if (code === 'KeyN') this.decline(); return; }
+    if (ui.get().screen !== 'play') return; const u = ui.get(); if (code === 'Tab' && this.phase === 'office') { this.phone(!u.phone); return; } if (u.offer && !u.phone) { if (code === 'KeyY') this.accept(); else if (code === 'KeyN') this.decline(); else if (code === 'KeyB') this.later(); return; }
     if (this.phase === 'cut' && u.verdict) { if (code === 'KeyY') this.print(); else if (code === 'KeyN') this.retake(); }
   }
-  phone(on: boolean) { if (this.phase !== 'office') return; ui.set({ phone: on }); this.g.audio.ui(on ? 'select' : 'back'); this.g.grab(!on); }
+  private handset: THREE.Object3D | null = null;
+  /** The performer really is holding it. */
+  private hold_() { const s = this.g.player.s, on = ui.get().phone, o = (this.handset ??= (() => { const m = this.g.studio.make('phone'); this.g.view.scene.add(m); return m; })()); o.visible = on; if (!on) return; const f = [Math.sin(s.yaw), Math.cos(s.yaw)], r = [-f[1], f[0]]; const x = s.x + f[0] * 0.33 + r[0] * 0.05, y = s.y + 1.3, z = s.z + f[1] * 0.33 + r[1] * 0.05; o.position.set(x, y, z); o.rotation.set(0.95, s.yaw + Math.PI, 0, 'YXZ'); s.handR = [x + r[0] * 0.03, y - 0.05, z + r[1] * 0.03]; s.handL = [x - r[0] * 0.03, y - 0.06, z - r[1] * 0.03]; }
+  phone(on: boolean) { if (this.phase !== 'office') return; if (!on) { this.g.player.s.handL = this.g.player.s.handR = null; if (this.handset) this.handset.visible = false; } ui.set({ phone: on }); this.g.audio.ui(on ? 'select' : 'back'); this.g.grab(!on); }
 
   // ------------------------------------------------------------------ simulation hooks
   before(c: Command): Command {
-    if (!this.ready) return c; const g = this.g, p = g.player, j = this.job; if (this.phase === 'rushes') { if (c.interact || c.jump) this.skip(); return c; } if (this.phase === 'travel' || this.phase === 'slip' || ui.get().phone) return still(c);
+    if (!this.ready) return c; const g = this.g, p = g.player, j = this.job; if (this.phase === 'rushes') { if (c.interact || c.jump) this.skip(); return c; } if (this.phase === 'travel' || this.phase === 'slip' || ui.get().phone) { if (ui.get().phone && p.s.mode === 'ground') this.hold_(); return still(c); }
     if (this.phase === 'slate' || (this.phase === 'cut' && this.t > 0.6)) { const s = j!.start; if (this.phase === 'slate' && Math.hypot(c.x, c.z) > 0.3 && this.t > 0.8 && this.falseStarts < 2 && !j!.chase) { this.falseStarts++; this.say('mara', this.falseStarts === 1 ? 'I have not said it yet. I say it, then you go.' : 'The word is ACTION. You will know it. It is loud.', 'facepalm', null, true); this.t = -1.2; } c = still(c); if (this.phase === 'slate' && !j!.chase) p.dock = s; }
     if (this.phase === 'take') { p.dock = this.h.at ? p.dock : null; this.last = c; c = j!.drive(c); }
     return this.h.before(c, this.phase === 'prep' || (this.phase === 'take' && !j!.work) || this.phase === 'places');
@@ -108,7 +118,7 @@ export class Shoot {
   }
   last: Partial<Command> = {};
   private idling(dt: number) {
-    const u = ui.get(); if (!u.offer && !u.phone && !this.busy && (this.offerIn -= dt) <= 0) { const id = nextOffer(this.declined); let d: Difficulty = 0; if (career.get().best[id]) for (const k of [1, 2] as Difficulty[]) if (DIFFICULTY[k].level <= level() && (career.get().best[id]!.score ?? 0) >= 60) d = k; ui.set({ offer: { id, difficulty: d } }); this.g.audio.sting('message'); this.offerIn = 1e9; }
+    const u = ui.get(); if (!u.offer && !u.phone && !this.busy && (this.offerIn -= dt) <= 0) { const id = nextOffer(this.declined); let d: Difficulty = 0; if (career.get().best[id]) for (const k of [1, 2] as Difficulty[]) if (DIFFICULTY[k].level <= level() && (career.get().best[id]!.score ?? 0) >= 60) d = k; ui.set({ offer: { n: ++this.offerN, id, difficulty: d } }); this.g.audio.sting('message'); this.offerIn = 1e9; }
     if ((this.idle -= dt) <= 0) { this.idle = 34; const L = IDLE_LINES[this.idleN++ % IDLE_LINES.length]; this.say(L[0], L[1], L[2], [8, 5, -8]); }
     const s = this.g.player.s; for (const a of Object.values(this.cast)) a.watch(Math.hypot(a.s.x - s.x, a.s.z - s.z) < 3.2 ? s : null);
   }

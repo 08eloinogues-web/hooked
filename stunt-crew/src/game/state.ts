@@ -11,7 +11,7 @@ export interface TaskView { id: string; text: string; count: string; done: boole
 export interface Verdict { ok: boolean; title: string; note: string; score: number; final?: boolean }
 export interface UiState {
   screen: Screen; settings: boolean; progress: number; prompts: Prompt[]; zone: string; zoneId: number; device: 'keys' | 'pad'; backend: string; quality: string; entering: boolean; error: string;
-  phase: Phase; job: ProductionId | ''; difficulty: Difficulty; take: number; line: { id: number; who: string; role: string; text: string; hold: number } | null; offer: { id: ProductionId; difficulty: Difficulty } | null; tasks: TaskView[]; meter: { label: string; v: number; lo?: number; hi?: number } | null;
+  phase: Phase; job: ProductionId | ''; difficulty: Difficulty; take: number; line: { id: number; who: string; role: string; text: string; hold: number } | null; offer: { n: number; id: ProductionId; difficulty: Difficulty } | null; tasks: TaskView[]; meter: { label: string; v: number; lo?: number; hi?: number } | null;
   clock: string; banner: { id: number; text: string; hot: boolean } | null; card: { top: string; title: string; note: string } | null; finder: { score: number; hint: string } | null; verdict: Verdict | null; slip: (Slip & { title: string; record: boolean; levelUp: number; takes: number }) | null; phone: boolean; toast: { id: number; title: string; text: string } | null;
   /** first person: what the reticle is on, and how the work is going */
   hand: { label: string; v: number; band: [number, number] | null; kind: string; busy: boolean } | null; pop: { id: number; text: string; good: boolean } | null;

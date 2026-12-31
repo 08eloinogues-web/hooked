@@ -191,6 +191,8 @@ export class Props {
   reset() { this.clear(); this.layout(); }
 
   /** Opening layout of the studio. */
+  /** What comes off the truck wherever the crew stops, for anybody with nothing to do. */
+  camp(x: number, z: number) { for (let y = 0; y < 3; y++) for (let i = 0; i < 4 - y; i++) this.spawn('carton_m', [x + 7 + i * 0.64 + y * 0.32, 0.211 + y * 0.422, z - 5], y * 0.03); for (const [k, dx, dz, a] of [['crate', -6.5, -2.2, 0.2], ['crate', -5.4, -2.6, -0.1], ['crate', -6.0, -2.4, 0.4]] as const) this.spawn(k, [x + dx, k === 'crate' && dx === -6.0 ? 1.3 : 0.433, z + dz], a); this.spawn('mat', [x + 4.4, 0.171, z - 1.6], 0.2); this.spawn('duck', [x - 5.4, 0.95, z - 2.6], 1); this.spawn('dummy', [x + 8, 0.9, z - 1.4], -0.6); }
   dress() {
     let n = 0; const j = (a: number) => (Math.sin(++n * 91.7) * a);
     // box rig under the jump platform
