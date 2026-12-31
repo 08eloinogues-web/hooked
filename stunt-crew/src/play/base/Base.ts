@@ -9,6 +9,7 @@ import type { Stage } from '../Stage';
 import { Bruma } from './Bruma';
 import { Crece } from './Crece';
 import { Envasado } from './Envasado';
+import { Instalacion } from './Instalacion';
 import { Guia, halo, Local, Modulo, Sitio, V } from './Modulo';
 import { Muebles } from './Muebles';
 import { Noctis } from './Noctis';
@@ -57,9 +58,9 @@ export class Base implements Local {
     for (const q of this.mods) if (q.tapable) { const p = q.tapable; H.point({ id: 'tap.' + q.id, label: 'Taparlo con una sábana', prompt: 'Mantén para taparlo', tool: null, mode: 'hold', at: (o) => o.set(...q.p(p[0], Math.min(1.45, p[1]), p[2] + 0.28)), dir: (o) => q.d(o, 0, 0, -1), r: 0.34, on: () => this.aviso > 0 && !this.visita && !H.cells.num('tap:' + q.id), work: (_h, _t, dt) => { const v2 = H.points.find((w) => w.id === 'tap.' + q.id)!.v + dt * 1.5; if (v2 >= 1) H.cells.set('tap:' + q.id, 1); return v2; }, rest: () => { const w = H.points.find((x) => x.id === 'tap.' + q.id); if (w) w.v = 0; } }); H.cells.on('tap:' + q.id, (v2) => this.tapa(q, !!v2)); }
     for (const w of ['teo', 'paco', 'nela', 'encarna', 'dov'] as PersonId[]) { H.cells.on('w:' + w, (v2, r) => this.turnoDe(w, String(v2), r)); H.point({ id: 'des.' + w, label: () => `Despertar a ${NAMES[w].name}`, prompt: 'Mantén para sacudir', tool: null, mode: 'hold', at: (o) => { const a = this.gente(w); return o.set(a?.s.x ?? 0, 1.25, a?.s.z ?? 0); }, dir: (o) => o.set(0, 0, 1), r: 0.35, on: () => this.dormido.has(w), work: (_h, _t, dt) => { const k = H.points.find((q) => q.id === 'des.' + w)!, n = k.v + dt * 0.9; if (n >= 1) { H.cells.set('w:' + w, `${Date.now() % 1e6}|despierta`); return 0; } return n; }, rest: () => { H.points.find((q) => q.id === 'des.' + w)!.v = 0; } }); }
     for (const q of this.mods) H.zones.push({ x: q.s.x + Math.sin(q.s.yaw) * 1.3, z: q.s.z + Math.cos(q.s.yaw) * 1.3, r: 2.6, text: 'Trabajar con las manos' }); const zona = (s: Sitio, d = 0.9, r = 1.9) => H.zones.push({ x: s.x + Math.sin(s.yaw) * d, z: s.z + Math.cos(s.yaw) * d, r, text: 'Trabajar con las manos' }); zona(P.balda); if (has('estante')) zona(P.balda2); zona(P.cuadro); zona(P.vm); zona(P.nm); if (this.reparto) zona(P.reparto, 0, 1.5);
-    this.coloca(true); this.crece = new Crece(h, this.place); this.crece.mira(true); this.guarda(); h.every((dt) => this.tick(dt)); const s = org.get(); const rota = (Object.keys(s.machines) as MachineId[]).find((q) => s.machines[q]!.broken); if (rota && this.manda) h.after(2, () => H.cells.set('cu:rota', rota)); this.pinta();
+    this.coloca(true); this.inst = new Instalacion(this, this.place, (m) => this.sitio(m), P.cuadro, () => this.rota, (on) => this.luz(on)); this.crece = new Crece(h, this.place); this.crece.mira(true); this.guarda(); h.every((dt) => this.tick(dt)); const s = org.get(); const rota = (Object.keys(s.machines) as MachineId[]).find((q) => s.machines[q]!.broken); if (rota && this.manda) h.after(2, () => H.cells.set('cu:rota', rota)); this.pinta();
   }
-  muebles!: Muebles; private crece!: Crece; private cerrado = false; private fundido = 0; get puesto() { return !!this.rota && this.H.cells.str('cu:ok') === this.rota; }
+  inst!: Instalacion; luz: (on: boolean) => void = () => {}; muebles!: Muebles; private crece!: Crece; private cerrado = false; private fundido = 0; get puesto() { return !!this.rota && this.H.cells.str('cu:ok') === this.rota; }
   private guarda() { const P = this.P, H = this.H; if (this.manda) guardalo(); this.muebles = new Muebles(this, this.place); this.muebles.estorba = () => [{ ...P.entrada, r: 0.95 }, { x: P.cama.x, z: P.cama.z, r: 0.8 }, ...this.mods.map((m) => ({ x: m.s.x + Math.sin(m.s.yaw) * 0.95, z: m.s.z + Math.cos(m.s.yaw) * 0.95, r: 0.42 }))]; H.nombre = Muebles.nombre; this.muebles.build(); }
   private rel(s: Sitio, x: number, y: number, z: number): P3 { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return [s.x + x * c + z * n, y, s.z - x * n + z * c]; }
   /** por dónde se le puede dar un golpe a cada máquina */
@@ -77,6 +78,7 @@ export class Base implements Local {
 
   // ------------------------------------------------------------------ cada instante
   private tick(dt: number) {
+    this.inst.tick(dt);
     this.t += dt; this.manda = this.lead(); for (const m of this.mods) m.tick(dt); this.reparte(dt); this.muebles.tick(dt); for (const [id, z] of this.dormido) { const a = this.gente(id); if (a) z.position.set(a.s.x + 0.1, 1.85 + Math.sin(this.t * 2) * 0.06, a.s.z); }
     if (this.rota && Math.floor(this.t * 2.5) !== Math.floor((this.t - dt) * 2.5)) { const a = this.sitio(this.rota); this.h.fx.smoke(a[0], a[1], a[2], { n: 1, size: 0.3, spread: 0.15, rise: 0.8, life: 2 }); }
     if (this.aviso > 0) { this.aviso -= dt; if (this.aviso <= 0 && this.manda && !this.visita) this.H.cells.set('x:i', `${this.t | 0}|entra`); }

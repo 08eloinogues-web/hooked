@@ -145,3 +145,18 @@ def add(new, label):
         with k.at(x,-.003-.0008*i,z,ry=a): k.box(('paper','cardboard','paper','paint_white')[i%4],(0,0,0),(w,.001,h),b=.0003); [k.box('case_black',(0,-.0008,h*.3-j*.017),(w*(.7-.15*(j%3)),.0004,.003),b=.0001) for j in range(int(h/.022)-2)] if i%4 != 1 else None
         k.lathe('paint_accent',[(0,-.010),(.006,-.008),(.006,-.002),(0,0)],10,(x,-.008,z+h*.40))
     pp = [(x,-.012,z+h*.40) for x,z,w,h,a in pins]; [k.cyl('fabric_accent',pp[i],pp[j],.0011,5) for i,j in ((0,1),(1,2),(1,5),(5,4),(2,3),(5,6))]
+    # --- instalación: todo cuelga de la pared (origen en el centro, contra ella) menos la canaleta
+    k = new('toma'); k.box('paint_grey',(0,-.030,0),(.15,.060,.22),b=.010); k.box('steel_black',(0,-.062,.035),(.105,.006,.105),b=.004); k.lathe('plastic_black',[(.018,0),(.040,0),(.042,.030),(.036,.032),(.034,.008),(.018,.006)],24,(0,-.092,.035),axis=1); [k.cyl('brass',(x,-.066,.035),(x,-.076,.035),.005,8) for x in (-.013,.013)]
+    [k.lathe('steel_galv',[(0,-.004),(.006,-.002),(.006,.002),(0,.002)],10,(sx*.062,-.062,sz*.095),axis=1) for sx in (-1,1) for sz in (-1,1)]; k.cyl('steel_galv',(0,-.028,.11),(0,-.028,.145),.019,14); k.lathe('steel_black',[(0,0),(.013,0),(.013,.010),(0,.012)],12,(0,-.068,-.065),axis=1)
+    k = new('grapa'); k.box('steel_galv',(0,-.004,0),(.085,.008,.024),b=.002); k.sweep('steel_galv',[(-.022,-.006,0),(-.020,-.040,0),(0,-.050,0),(.020,-.040,0),(.022,-.006,0)],.005,6)
+    k = new('clavija'); k.cyl('plastic_black',(0,-.012,0),(0,.050,0),.032,20,bev=.006); k.cyl('rubber',(0,-.055,0),(0,-.010,0),.014,12,bev=.004)
+    k = new('interruptor'); k.box('paint_white',(0,-.006,0),(.088,.012,.088),b=.004); k.box('plastic_grey',(0,-.012,0),(.050,.006,.050),b=.002); [k.lathe('steel_galv',[(0,-.003),(.004,-.001),(.004,.001),(0,.001)],8,(s*.034,-.012,0),axis=1) for s in (-1,1)]
+    k = new('tecla'); k.box('paint_white',(0,-.006,0),(.042,.014,.042),b=.005)
+    k = new('extractor'); A = .24
+    for s in (-1,1): k.box('steel_galv',(s*(A+.02),-.055,0),(.04,.11,2*A+.08),b=.006); k.box('steel_galv',(0,-.055,s*(A+.02)),(2*A,.11,.04),b=.006)
+    k.lathe('steel_dark',[(A-.012,-.01),(A+.012,-.01),(A+.012,-.095),(A-.012,-.095),(A-.012,-.01)],40,axis=1); k.box('car_well',(0,-.004,0),(2*A,.004,2*A),b=.001)
+    for q in range(6): R = .035+q*.036; k.sweep('steel_galv',[(math.cos(a)*R,-.112,math.sin(a)*R) for a in np.linspace(0,2*PI,36,endpoint=False)],.0022,5,closed=True)
+    [k.beam('steel_galv',(math.cos(a)*A,-.110,math.sin(a)*A),(-math.cos(a)*A,-.110,-math.sin(a)*A),.008,.004) for a in (PI/4,3*PI/4)]; [k.cyl('steel_galv',(sx*(A+.02),-.108,sz*(A+.02)),(sx*(A+.02),-.118,sz*(A+.02)),.008,6) for sx in (-1,1) for sz in (-1,1)]
+    k = new('canaleta')                                           # un metro de pasacables de suelo, a lo largo de x
+    V = [(x,y,z) for x in (-.5,.5) for y,z in ((-.115,.001),(-.055,.036),(.055,.036),(.115,.001))]; import car; car.surface(k,'rubber',V,[(0,4,5,1),(2,6,7,3)],.2); car.surface(k,'duck',V,[(1,5,6,2)],.2); car.surface(k,'rubber',V,[(0,1,2,3),(7,6,5,4)],.2)
+    [k.box('rubber',(-.45+i*.1,s*.085,.0195),(.030,.050,.005),R=__import__('kit').rotx(-s*.53),b=.001) for i in range(10) for s in (-1,1)]

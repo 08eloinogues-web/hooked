@@ -97,7 +97,8 @@ export class Game {
   /** The turntable, made the first time something is looked at. */
   get table() { return (this.table_ ??= (this.view.other = new Showroom(this.studio, this.assets.probe))); } private table_: Showroom | null = null;
   hideTable() { this.table_?.hide(); }
-  goTo(id: PlaceId) { if (id === this.at) return; const p = this.places.get(id)!; this.studioNow.leave(); this.studioNow = p.studio; this.at = id; p.studio.enter(); this.ph.setStatic(p.colliders); const look = id === 'warehouse' ? null : id === 'pueblo' ? { light: 0.8, far: 700, sea: 0.03 } : LOOKS[id]; this.light = look?.light ?? 1; this.view.camera.far = look?.far ?? 120; this.view.camera.updateProjectionMatrix(); this.audio.loop('sea', look?.sea ?? 0); }
+  /** cuánta luz hay encendida dentro, de 0 a 1 */ claridad = 1; private tenue = 1;
+  goTo(id: PlaceId) { this.claridad = this.tenue = 1; if (id === this.at) return; const p = this.places.get(id)!; this.studioNow.leave(); this.studioNow = p.studio; this.at = id; p.studio.enter(); this.ph.setStatic(p.colliders); const look = id === 'warehouse' ? null : id === 'pueblo' ? { light: 0.8, far: 700, sea: 0.03 } : LOOKS[id]; this.light = look?.light ?? 1; this.view.camera.far = look?.far ?? 120; this.view.camera.updateProjectionMatrix(); this.audio.loop('sea', look?.sea ?? 0); }
 
   // ------------------------------------------------------------------ loop
   private loop() { const n = performance.now(), ms = n - this.last; this.last = n; if (document.hidden) return; this.frame(Math.min(ms / 1000, 0.1)); this.view.render(); this.view.govern(ms, ms / 1000); }
@@ -106,7 +107,7 @@ export class Game {
 
   /** Advance and pose everything for one displayed frame, without drawing it. */
   frame(dt: number) {
-    const st = ui.get(), playing = st.screen === 'play', live = st.screen !== 'paused'; this.input.poll(dt); this.coop.frame(dt); this.fadeV += (this.fadeTo - this.fadeV) * (1 - Math.exp(-dt * (this.fadeTo ? 2.6 : 9))); if (this.pending && this.fadeV < 0.02) { const f = this.pending; this.pending = null; f(); if (!this.black_) this.fadeTo = 1; } else if (!this.pending && !this.fadeTo) { this.hold -= dt; if (!this.black_ && this.hold <= 0) { this.fadeTo = 1; if (ui.get().card) ui.set({ card: null }); } } this.view.exposure.value = this.fadeV * (this.table_?.open ? 1 : this.light); this.table_?.frame(dt);
+    const st = ui.get(), playing = st.screen === 'play', live = st.screen !== 'paused'; this.input.poll(dt); this.tenue += (this.claridad - this.tenue) * Math.min(1, dt * 9); this.coop.frame(dt); this.fadeV += (this.fadeTo - this.fadeV) * (1 - Math.exp(-dt * (this.fadeTo ? 2.6 : 9))); if (this.pending && this.fadeV < 0.02) { const f = this.pending; this.pending = null; f(); if (!this.black_) this.fadeTo = 1; } else if (!this.pending && !this.fadeTo) { this.hold -= dt; if (!this.black_ && this.hold <= 0) { this.fadeTo = 1; if (ui.get().card) ui.set({ card: null }); } } this.view.exposure.value = this.fadeV * (this.table_?.open ? 1 : this.light * this.tenue); this.table_?.frame(dt);
     const sh = this.shoot?.ready ? this.shoot : null;
     if (live) {
       this.acc = Math.min(this.acc + dt, 0.1); while (this.acc >= STEP) { this.acc -= STEP; let c = playing && this.enter > 0.55 ? this.input.command(this.cam.yaw, this.cam.pitch) : idleCommand(); if (!playing || this.enter <= 0.55) c.lookYaw = this.player.s.yaw; if (this.script) c = { ...c, ...this.script(this.player.s) }; this.tick(c); }

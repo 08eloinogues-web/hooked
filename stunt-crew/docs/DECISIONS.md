@@ -1,6 +1,6 @@
 # Decisiones técnicas
 
-**Qué se conserva.** Motor, física, personajes, animación, herramientas, coches, manos en primera persona y enlace cooperativo son los de STUNT CREW. Cambian el mundo, las reglas y casi todo lo que se hace con ellos.
+**Qué se conserva.** Motor, física, personajes, animación, herramientas, coches, manos en primera persona y enlace cooperativo son los del juego anterior. Cambian el mundo, las reglas y casi todo lo que se hace con ellos.
 
 **Todo es ficción.** Los productos funcionan con música, presión de cuento y luz de luna. Ningún paso, material o máquina corresponde a un proceso real. Es una regla de diseño, no un detalle.
 
@@ -18,12 +18,21 @@
 
 **La luz está horneada y se termina en vivo.** Cycles calcula el rebote; las lámparas con sombra son de tiempo real. Los locales y sus colisiones salen de la misma descripción (`tools/env/`).
 
+**El pueblo es una descripción, no un dibujo.** `tools/env/ciudad.py` y sus módulos generan calles, fachadas, tiendas, colisiones, rutas y el plano; el minimapa y el mapa del móvil salen de ese mismo plano, así que nunca mienten.
+
+**Dos luces horneadas.** Cielo y farolas se calculan por separado y se mezclan según la hora. Los detalles pequeños solo se dibujan cerca.
+
+**Los coches comparten malla.** Cada modelo se funde en una sola pieza con el acabado en los vértices; la pintura es un material. El del taller es el mismo tipo de coche con el capó suelto.
+
+**La instalación eléctrica sigue a las máquinas.** Nadie coloca enchufes: `Instalacion.ts` pone la toma, el tubo y el cable de lo que haya en el local.
+
 **La simulación va a 60 pasos por segundo** y solo se mueve con órdenes, así que el robot de pruebas juega por el mismo camino que una persona.
 
 ## Límites conocidos
 
 - El cooperativo se ha probado con dos partidas en un mismo ordenador. Con tres o cuatro personas, o por internet, no.
-- En las persecuciones no se ven los coches de los demás. Las citas las hace quien manda.
+- En cooperativo el tráfico y los peatones se simulan en cada pantalla por separado: no son los mismos para todos.
+- En las persecuciones no se ven los coches de los demás.
 - La velocidad en una tarjeta gráfica real no se ha medido: aquí se dibuja por software.
 - El sonido se ha comprobado sin errores, pero no de oído. El mando, sin uno físico.
 - La economía se ha ajustado con un robot, no con personas.

@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node test/run.mjs",
     "test:play": "node test/play.mjs",
+    "test:mundo": "node test/mundo.mjs",
     "test:org": "node test/org.mjs",
     "test:coop": "node test/coop.mjs"
   },

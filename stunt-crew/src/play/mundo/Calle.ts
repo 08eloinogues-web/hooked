@@ -24,7 +24,7 @@ const ROPA = ['mochila'] as const; void ROPA;
 const RINCONES: Sitio[] = [[-88.6, -34, 0.4], [-52, 41.5, 1.2], [-33.4, -52, 0.2], [24, -50, 2], [83.6, -52, 0.5], [40, 8.5, 1], [-70, 20, 0.7], [-74, 60, 0.3], [62, 59.5, 1.4], [-22, 73, 0.2], [98.6, 22, 0.9], [34.2, 74, 0.1]];
 const CARTEL: Partial<Record<PropertyId, Sitio>> = { garaje: [-33.4, 17.6, -D], puesto: [-23.4, -23.2, 0], caseta: [9.2, 71.6, 0], lavanderia: [-59.6, -15.4, 0], nave: [11.2, 45, 0] };
 interface Vecino { id: PersonId; a: Actor | null; pide: boolean; meta: Sitio | null; hasta: number }
-interface Peaton { a: Actor; ruta: number; charla: number; harto: number }
+interface Peaton { /** tienda a la que va o en la que está */ tienda?: string; dentro?: boolean; a: Actor; ruta: number; charla: number; harto: number }
 interface Cosa { at: () => P2 | null; r: number; label: () => string; f: () => void }
 interface MiCoche { id: VehicleId; car: Car; faros: THREE.Sprite[]; /** quién lo lleva, si es otra persona de la partida */ de?: string; levanta?: () => void }
 type Ronda = 'ronda' | 'alto' | 'persigue' | 'habla';
@@ -52,8 +52,15 @@ export class Calle {
   private async trae(v: Vecino) { if (v.pide) return; v.pide = true; await invite(this.g.ph, this.g.view.scene, this.f.cast, [v.id]); v.a = this.f.cast[v.id]!; if (!this.vivo) return; v.a.suelo = true; this.situa(v, true); }
   private async transeuntes(n: number) { for (let i = 0; i < n && this.vivo; i++) { const a = await paseante(i, this.g.ph, this.g.view.scene); if (!this.vivo) { this.g.view.scene.remove(a.model.root); this.g.ph.world.removeRigidBody(a.cuerpo); return; } a.paso = 0.85 + Math.random() * 0.4; const p: Peaton = { a, ruta: 0, charla: 0, harto: 0 }; this.peatones.push(p); this.siembra(p, 12, 60); } }
   /** Pone a alguien a andar en una acera que no quede ni encima ni en la otra punta. */
-  private siembra(p: Peaton, min: number, max: number) { const c = NODOS.filter((n) => { const d = this.lejos(n); return d > min && d < max; }); const n = c.length ? pick(c) : pick(NODOS), m = NODOS[pick(n.a)], u = Math.random(); p.a.put(n.x + (m.x - n.x) * u, 0.16, n.z + (m.z - n.z) * u, 0); this.pasea(p); }
-  private pasea(p: Peaton) { const s = p.a.s, d = pick(NODOS.filter((n) => Math.hypot(n.x - s.x, n.z - s.z) < 75 && Math.hypot(n.x - s.x, n.z - s.z) > 15)) ?? pick(NODOS); p.a.watch(null); p.a.ruta(camino(s, { x: d.x + (Math.random() - 0.5) * 0.9, z: d.z + (Math.random() - 0.5) * 0.9 }), false, () => { p.charla = 1 + Math.random() * 5; }); }
+  private siembra(p: Peaton, min: number, max: number) { p.dentro = false; p.tienda = undefined; const c = NODOS.filter((n) => { const d = this.lejos(n); return d > min && d < max; }); const n = c.length ? pick(c) : pick(NODOS), m = NODOS[pick(n.a)], u = Math.random(); p.a.put(n.x + (m.x - n.x) * u, 0.16, n.z + (m.z - n.z) * u, 0); this.pasea(p); }
+  /** Entra en una tienda de verdad: por la puerta, a mirar un rato, y vuelta a la calle. */
+  private compra(p: Peaton) {
+    const h = this.hh, s = p.a.s; if (h < 9 || h > 21) return false; const T = Object.keys(this.P).filter((k) => k.startsWith('puerta_') && k !== 'puerta_caseta').map((k) => k.slice(7)).filter((t) => !this.peatones.some((q) => q.tienda === t) && Math.hypot(this.P['puerta_' + t][0] - s.x, this.P['puerta_' + t][2] - s.z) < 70); const t = pick(T); if (!t) return false;
+    const a = this.P['puerta_' + t], b = this.P['dentro_' + t], n = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / n, dz = (b[2] - a[2]) / n, lado = (Math.random() - 0.5) * 0.7; p.tienda = t; p.a.watch(null);
+    p.a.ruta([...camino(s, { x: a[0], z: a[2] }), { x: a[0], z: a[2] }, { x: b[0], z: b[2] }, { x: b[0] + dx * 0.5 + dz * lado, z: b[2] + dz * 0.5 + dx * lado }], false, () => { p.dentro = true; p.charla = 7 + Math.random() * 12; p.a.watch({ x: b[0] + dx * 4, z: b[2] + dz * 4 }); }); return true;
+  }
+  private sale(p: Peaton) { const t = p.tienda!, a = this.P['puerta_' + t], b = this.P['dentro_' + t]; p.a.watch(null); p.dentro = false; p.a.ruta([{ x: b[0], z: b[2] }, { x: a[0], z: a[2] }], false, () => { p.tienda = undefined; p.charla = 0.6 + Math.random(); }); }
+  private pasea(p: Peaton) { if (p.dentro) return this.sale(p); p.tienda = undefined; if (Math.random() < 0.3 && this.compra(p)) return; const s = p.a.s, d = pick(NODOS.filter((n) => Math.hypot(n.x - s.x, n.z - s.z) < 75 && Math.hypot(n.x - s.x, n.z - s.z) > 15)) ?? pick(NODOS); p.a.watch(null); p.a.ruta(camino(s, { x: d.x + (Math.random() - 0.5) * 0.9, z: d.z + (Math.random() - 0.5) * 0.9 }), false, () => { p.charla = 1 + Math.random() * 5; }); }
 
   // ------------------------------------------------------------------ dónde está cada cual
   private horario(H: Hora[]): Sitio | null { const h = this.hh; if (h >= 26.5) return null; let q = H[0]; for (const e of H) if (h >= e[0]) q = e; return [q[1], q[2], q[3]]; }
