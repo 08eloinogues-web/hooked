@@ -94,7 +94,9 @@ export class Game {
   grab(on: boolean) { this.input.enabled = on; if (on) this.input.lock(); else this.input.release(); }
   private pre: ReturnType<typeof loadPueblo> | null = null;
   /** La calle se va trayendo mientras se está en casa. */
-  precarga() { return (this.pre ??= loadPueblo(() => {})); }
+  precarga() { return (this.pre ??= loadPueblo(() => {}).then((p) => { this.mapa = p.world.plano; return p; })); }
+  /** El plano del pueblo, en cuanto baja: el mapa del móvil no tiene que esperar a que salgas. */
+  mapa: import('../play/mundo/Plano').Datos | null = null;
   async fetchPlace(id: PlaceId) { if (this.places.has(id)) return; if (id === 'pueblo') { const p = await this.precarga(), s = this.pueblo = new Pueblo(this.assets, this.view.scene, p); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); s.refreshShadows([{ x: -74, y: 0, z: -4 }]); await this.view.compile(); this.goTo(old); return; } const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
   /** The turntable, made the first time something is looked at. */
   get table() { return (this.table_ ??= (this.view.other = new Showroom(this.studio, this.assets.probe))); } private table_: Showroom | null = null;

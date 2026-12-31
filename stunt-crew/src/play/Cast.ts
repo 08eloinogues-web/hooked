@@ -25,7 +25,7 @@ export function gesturing(s: PlayerState, g: Gesture | 'talk', k: number, t: num
   if (g === 'point' && at) { const dx = at[0] - s.x, dy = at[1] - s.y - 1.35, dz = at[2] - s.z, l = Math.hypot(dx, dy, dz) || 1; s.handR = [s.x + (dx / l) * 0.62, s.y + 1.35 * k + (dy / l) * 0.6, s.z + (dz / l) * 0.62]; }
   else if (g === 'facepalm') { s.handR = hand(-1, 0.03, 1.6, 0.15); s.handL = hand(1, 0.02, 1.12, 0.26); }
   else if (g === 'shrug') { s.handL = hand(1, 0.42, 1.18, 0.24); s.handR = hand(-1, 0.42, 1.18, 0.24); }
-  else if (g === 'hail') s.handR = hand(-1, 0.06, 1.44, 0.27);
+  else if (g === 'hail') s.handR = hand(-1, 0.24, 1.33, 0.33);
   else if (g === 'cross') { s.handL = hand(1, -0.1, 1.17, 0.25); s.handR = hand(-1, -0.1, 1.2, 0.28); }
   else if (g === 'clap') { const c = 0.05 + Math.abs(Math.sin(t * 9)) * 0.13; s.handL = hand(1, c, 1.25, 0.34); s.handR = hand(-1, c, 1.25, 0.34); }
   else if (g === 'wave') s.handR = hand(-1, 0.32 + Math.sin(t * 9) * 0.12, 1.82, 0.14);
@@ -76,7 +76,7 @@ export class Actor {
   }
   draw(dt: number, ambient: number, state: PlayerState = this.s) {
     this.model.root.visible = this.visible; if (!this.visible) { if (this.prop) this.prop.visible = false; return; } { const L = this.look, f = L && Math.hypot(L.x - state.x, L.z - state.z) < 6 ? wrap(Math.atan2(L.x - state.x, L.z - state.z) - state.yaw) : 0; this.cara.mira.x = Math.max(-0.7, Math.min(0.7, f * 0.9)); this.cara.update(dt); } this.anim.update(state, dt); this.model.root.position.set(state.x, state.y, state.z); this.model.root.rotation.y = state.yaw; this.fx.setAmbient(ambient * 0.85);
-    if (this.prop) { const on = this.gestT > 0 && (this.gest === 'hail' || this.gest === 'llama'); this.prop.visible = on; if (on) { const j = this.model.joint.handR, c = Math.cos(state.yaw), q = Math.sin(state.yaw); if (this.gest === 'llama') alOido(this.prop, this.model, state); else { this.prop.position.set(state.x + j.x * c + j.z * q, state.y + j.y + 0.09, state.z - j.x * q + j.z * c); this.prop.rotation.set(0, state.yaw, 0); this.prop.translateX(0.05); this.prop.translateZ(0.1); } } }
+    if (this.prop) { const on = this.gestT > 0 && this.gest === 'llama'; this.prop.visible = on; if (on) alOido(this.prop, this.model, state);  }
   }
 }
 /** Cada persona se carga una sola vez, la primera vez que aparece. */

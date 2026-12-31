@@ -30,11 +30,23 @@
 
 **La simulación va a 60 pasos por segundo** y solo se mueve con órdenes, así que el robot de pruebas juega por el mismo camino que una persona.
 
+**Las escenas son planos con datos.** `cine/Cine.ts` rueda una lista de planos (cámara, frase, gesto, condición de corte) sobre el mismo mundo en el que se juega, y pase lo que pase acaba devolviendo el mando: cada plano tiene un tope de tiempo y todas se saltan. `cine/Historia.ts` decide cuándo toca cada una; busca un hueco libre para la cámara antes de rodar.
+
+**Nada desaparece de la mano.** `play/Gestos.ts` lleva la mano al objeto, lo agarra y lo mueve; solo entonces cambia la bolsa. Lo que se suelta es un objeto guardado en la partida (`suelto`). Lo olvidado en la calle se pierde al dormir y los pedidos vuelven a su estantería.
+
+**Subirse a un coche es andar hasta la puerta.** `play/mundo/Subir.ts` rodea el coche, abre y se sienta. Si no hay sitio para la puerta, entra directamente en vez de quedarse atascado.
+
+**El dinero tiene un sitio.** `play/base/Caudal.ts` llena el cajón y la caja fuerte con lo guardado; lo que se lleva encima es la cartera. La cantidad ya no está siempre en pantalla: aparece al cobrar o gastar.
+
+**Las partidas antiguas se conservan.** `org.ts` traduce los dos personajes retirados a Rafa y Julia al cargar; es el único sitio donde quedan sus nombres.
+
 ## Límites conocidos
 
 - El cooperativo se ha probado con dos partidas en un mismo ordenador. Con tres o cuatro personas, o por internet, no.
 - En cooperativo el tráfico y los peatones se simulan en cada pantalla por separado: no son los mismos para todos.
+- En cooperativo, lo que alguien deja en el suelo solo lo ve esa persona.
+- Pasar cosas al maletero no tiene gesto de manos.
 - En las persecuciones no se ven los coches de los demás.
 - La velocidad en una tarjeta gráfica real no se ha medido: aquí se dibuja por software.
-- El sonido se ha comprobado sin errores, pero no de oído. El mando, sin uno físico.
+- El sonido se ha medido (cada lugar suena y suena distinto), pero no se ha escuchado. Las voces son un murmullo sintetizado; la voz del dispositivo es opcional. El mando, sin uno físico.
 - La economía se ha ajustado con un robot, no con personas.

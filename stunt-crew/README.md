@@ -1,6 +1,6 @@
 # BAJO MANO
 
-**Tres productos. Una ciudad. Ningún testigo.** Simulador criminal de mundo abierto en Villagrís. Empiezas con una trastienda, tres macetas y 140 €. Los productos, las máquinas y los procesos son inventados: no se corresponden con nada real.
+**Tres productos. Una ciudad. Ningún testigo.** Simulador criminal de mundo abierto en Villagrís. Acabas de mudarte, no conoces a nadie y Rafa, un amigo de hace años, te presta una trastienda, tres macetas y 120 €. El resto es cosa tuya. Los productos, las máquinas y los procesos son inventados: no se corresponden con nada real.
 
 ```
 npm install
@@ -23,7 +23,10 @@ Detrás de cada orden se puede poner el nombre de una prueba, y `LANES=1` las ha
 | Coger, soltar, hablar, entrar | E | X |
 | Lanzar o disparar | Clic | RT |
 | Trabajar con las manos | V | Y |
-| Girar, volcar, agacharse | R, T, C | Cruceta, palanca izquierda |
+| Girar, volcar | R, T | Cruceta |
+| Agacharse | C | LB |
+| Inventario | I | Móvil, Inventario |
+| Seguir o saltar una escena | E, Intro | X, Back |
 | Móvil | Tab | Back |
 | Moverse por el móvil | Ratón o flechas, Intro | Cruceta o palanca, A, B |
 | Mapa | Arrastrar y rueda | Palanca derecha y gatillos |
@@ -32,6 +35,12 @@ Detrás de cada orden se puede poner el nombre de una prueba, y `LANES=1` las ha
 | Pausa | Esc o P | Start |
 
 ## Qué hay
+
+**Una historia abierta.** Una llegada corta y después nadie manda: Rafa escribe de vez en cuando, y Julia, Damián Rueda y los demás aparecen según lo que creces y lo que contestas. Las escenas se pueden saltar siempre.
+
+**Dinero que se ve.** Billetes, fajos, cartera, cajón y caja fuerte, que se llenan y se vacían con lo que tienes. Finanzas separa efectivo, guardado, ingresos, gastos, sueldos, propiedades y patrimonio.
+
+**Inventario en la mano.** Cada cosa con su modelo, que se gira y se mira de cerca. Lo que sueltas se queda en el suelo donde lo dejaste.
 
 **Un pueblo abierto**, con centro, plaza, polígono, ensanche, chalets, parque, rotonda, gasolinera y puerto. Se entra en las tiendas, hay tráfico, vecinos con horario, día, noche y lluvia.
 
