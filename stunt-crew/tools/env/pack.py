@@ -36,7 +36,7 @@ for n in names:
     M.append((n, n, at, g[f'{n}|F']))
 glb.write(B+'/studio_raw.glb', M)
 def gp(i, o, *x): subprocess.check_call([GP, '-i', i, '-o', o, '-cc', '-kv', '-km', '-kn', '-vtf', *x]); print(o, os.path.getsize(o)//1024, 'KB')
-gp(B+'/studio_raw.glb', OUT+'/studio.glb', '-vp', '16', '-vn', '10', '-vc', '12'); C != '-' and os.path.exists(B+'/props.glb') and gp(B+'/props.glb', OUT+'/props.glb', '-vp', '16', '-vn', '10'); C != '-' and gp(C+'/crew.glb', OUT+'/crew.glb', '-vp', '16', '-vn', '10')
+gp(B+'/studio_raw.glb', OUT+'/studio.glb', '-vp', '16', '-vn', '10', '-vc', '12')
 C != '-' and os.makedirs(OUT+'/crew', exist_ok=True); C != '-' and [shutil.copy(f'{C}/{f}', OUT+'/crew/'+f) for f in os.listdir(C) if not f.endswith('.glb')]
 import bpy     # EXR -> Radiance HDR
 if os.path.exists(B+'/probe.exr'):

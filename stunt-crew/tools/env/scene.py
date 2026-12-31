@@ -10,7 +10,7 @@ ALB = dict(car_cover=(.17,.175,.185), floor=(.12,.117,.113), brick=(.26,.24,.22)
   cardboard=(.4,.27,.16), tape=(.42,.33,.2), plastic_black=(.018,.018,.019), plastic_grey=(.16,.17,.18), plaster=(.62,.6,.55), case_black=(.022,.022,.024), steel_slat=(.3,.31,.32), steel_grate=(.14,.145,.15),
   set_brick=(.2,.1,.07), set_render=(.3,.27,.22), set_trim=(.12,.12,.12), set_asphalt=(.05,.05,.053), paint_door=(.05,.09,.085), chroma=(.06,.26,.08), carpet=(.04,.042,.046), panel_int=(.16,.165,.17), apron=(.4,.39,.37),
   glass_dark=(.02,.02,.025), decal=(.4,.4,.4), screen=(.02,.02,.02))
-EMI = dict(glass_night=((.25,.38,.8),.5), emis_star=((.8,.85,1),3), emis_moon=((.86,.9,1),8), emis_fog=((.5,.9,1),2), bell_a=((1,.6,.2),2.4), bell_b=((.2,1,.6),2.2), bell_c=((.7,.35,1),2.4), emis_hibay=((1,.8,.56),14), emis_warm=((1,.76,.5),12), emis_soft=((1,.86,.68),6), emis_panel=((1,.9,.76),6), emis_tally=((1,.1,.05),4), emis_led=((.3,1,.5),2), screen=((.5,.65,.8),.6), glass_win=((.70,.82,1),1.0), glass_win_warm=((1,.7,.4),1.2), glass_sky=((.72,.84,1),3.5), sky_out=((1,.96,.9),6))
+EMI = dict(glass_night=((.25,.38,.8),.5), emis_camara=((.7,.8,.8),.2), emis_pantalla=((.6,.8,.9),.2), emis_hibay=((1,.8,.56),14), emis_warm=((1,.76,.5),12), emis_soft=((1,.86,.68),6), emis_panel=((1,.9,.76),6), emis_tally=((1,.1,.05),4), emis_led=((.3,1,.5),2), screen=((.5,.65,.8),.6), glass_win=((.70,.82,1),1.0), glass_win_warm=((1,.7,.4),1.2), glass_sky=((.72,.84,1),3.5), sky_out=((1,.96,.9),6))
 SKIP = {'glass_clear'}
 ALB.update(getattr(W, 'ALB', {}))
 

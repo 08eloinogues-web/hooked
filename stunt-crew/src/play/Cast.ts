@@ -9,7 +9,7 @@ import type { PersonId } from '../org/catalog';
 import { loadCast } from '../world/assets';
 
 /** Los papeles de un trabajo: quien lo encarga y dos que ayudan. */
-export type Who = 'jefe' | 'teo' | 'dov';
+export type Who = 'teo' | 'dov';
 export const PEOPLE: Record<PersonId, { asset: string; hair: number }> = {
   mara: { asset: 'mara', hair: 0.55 }, teo: { asset: 'teo', hair: 0.5 }, dov: { asset: 'dov', hair: 0.6 }, nela: { asset: 'nela', hair: 0.35 }, paco: { asset: 'paco', hair: 0.6 }, encarna: { asset: 'encarna', hair: 0.4 }, remedios: { asset: 'remedios', hair: 1.5 }, conde: { asset: 'conde', hair: 1.3 }, nuri: { asset: 'nuri', hair: 0.8 }, gaspar: { asset: 'gaspar', hair: 1.2 }, lumbreras: { asset: 'lumbreras', hair: 0.5 }, ledesma: { asset: 'ledesma', hair: 0.55 },
   tono: { asset: 'tono', hair: 0.6 }, amparo: { asset: 'amparo', hair: 0.9 }, iker: { asset: 'iker', hair: 0.5 }, yoli: { asset: 'yoli', hair: 0.6 }, bruno: { asset: 'bruno', hair: 0.5 }, salva: { asset: 'salva', hair: 1.1 }, marga: { asset: 'marga', hair: 0.6 }, samir: { asset: 'samir', hair: 0.7 },

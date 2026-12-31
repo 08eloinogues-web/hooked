@@ -11,7 +11,7 @@ import type { Mode, P3 } from '../player/PlayerController';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const MODES: Mode[] = ['ground', 'air', 'recover', 'seat'];
 export const GESTURES: Gesture[] = ['', 'wave', 'clap', 'shrug', 'facepalm', 'cheer', 'point'];
-const DYE: Record<string, [number, number, number]> = { look_bone: [0.42, 0.38, 0.31], look_red: [0.3, 0.032, 0.012], look_navy: [0.018, 0.034, 0.07] };
+const DYE: Record<string, [number, number, number]> = { look_gris: [0.03, 0.031, 0.034], look_cuero: [0.012, 0.011, 0.01], look_traje: [0.016, 0.019, 0.026] };
 export interface Body { x: number; y: number; z: number; vx: number; vz: number; yaw: number; speed: number; mode: number; lands: number; hit: number; carry: number; look: number; pitch: number; bend: number; L: P3 | null; R: P3 | null; gest: number; soft: boolean; /** el coche que lleva: número, sitio, giro, velocidad y volante */ auto: number[] | null }
 
 /** Otra persona en la partida: the same body and the same animator, led by what their own game says they are doing. */

@@ -20,11 +20,6 @@ if mode == 'geo':
             at['TEXCOORD_1'] = uv
         ms.append((f'{g}__{m}', m, at, b.f))
     np.savez(out+'/geo.npz', **{f'{n}|{a}': v for n, m, at, f in ms for a, v in at.items()}, **{f'{n}|F': glb.tris(f) for n, m, at, f in ms})
-    P = []
-    import gear; dyn = {**W.dynamic_props(), **gear.gear()} if hasattr(W, 'dynamic_props') else {}
-    for n, kk in dyn.items():
-        for (g, m), b in kk.bufs.items(): P.append((f'{n}__{m}', m, dict(POSITION=np.concatenate(b.v), NORMAL=np.concatenate(b.n), TEXCOORD_0=np.concatenate(b.uv)), b.f))
-    if P: glb.write(out+'/props.glb', P)
     A = np.array([[1,0,0],[0,0,1],[0,-1,0.0]])    # Blender -> three axes
     import mathutils
     cols = []

@@ -188,49 +188,72 @@ def truss(k, a, b, s=.3, mat='steel_alu'):
         p, q = c[f], c[(f+1)%4]
         for i in range(n): t0, t1 = L*i/n, L*(i+1)/n; u, v = (p,q) if i % 2 else (q,p); k.cyl(mat, a+u+d*t0, a+v+d*t1, .010, 5, seg=9)
 
-def greenhouse(k):
-    """The hall's showpiece: long troughs of singing bells under a borrowed hotel moon. y 11..16, clear floor in front."""
-    rnd = random.Random(21); from kit import rotz as RZ
-    def bell(x, y, z, m, s=1.0): k.lathe(m, [(0,.034*s),(.014*s,.032*s),(.027*s,.018*s),(.033*s,-.018*s),(.047*s,-.042*s),(.03*s,-.030*s),(0,.018*s)], 10, (x,y,z), crease=1.5)
-    for row, (y, z) in enumerate(((14.9,1.15),(13.4,.62))):
-        for x0 in (-3.2,1.3,5.8):
-            k.box('wood_dark', (x0+2.1,y,z-.14), (4.2,.72,.06), b=.01); [k.box('wood_dark', (x0+2.1,y+s*.34,z-.02), (4.2,.05,.26), b=.01) for s in (-1,1)]; [k.box('wood_dark', (x0+q*4.2,y,z-.02), (.05,.72,.26), b=.01) for q in (0,1)]; k.box('soil', (x0+2.1,y,z+.02), (4.1,.62,.08), b=.01, seg=.5)
-            [k.box('steel_dark', (x0+.15+q*3.9,y+s*.28,(z-.17)/2), (.05,.05,z-.17)) for q in (0,1) for s in (-1,1)]; k.col((x0+2.1,y,z/2+.1), (4.3,.8,z+.2))
-            for i in range(17):
-                x = x0+.2+i*.24+rnd.uniform(-.05,.05); yy = y+rnd.uniform(-.2,.2); h = rnd.uniform(.42,.85); m = ('bell_b','bell_a','bell_c')[int((x0+3.2)/4.5+.1)] if rnd.random() < .82 else rnd.choice(('bell_a','bell_b','bell_c')); a = rnd.random()*6.28; r = rnd.uniform(.06,.15); c, s = math.cos(a), math.sin(a)
-                k.sweep('leaf', smooth([(x,yy,z+.05),(x+c*.02,yy+s*.02,z+h*.6),(x+c*r*.7,yy+s*r*.7,z+h),(x+c*r,yy+s*r,z+h-.05)],4), .008, 5); bell(x+c*r, yy+s*r, z+h-.09, m, rnd.uniform(.9,1.5))
-                for q in range(4):
-                    b = a+q*1.6; L = rnd.uniform(.16,.28); d = np.array([math.cos(b),math.sin(b),0]); sd = np.array([-d[1],d[0],0])*.032; p = np.array([x,yy,z+.05]); k.emit('leaf', [p,p+d*L*.5+sd+[0,0,L*.5],p+d*L,p+d*L*.5-sd+[0,0,L*.5]], [(0,0,1)]*4, [(.5,0),(1,.5),(.5,1),(0,.5)], [(0,1,2,3)])
-    # the moon off the roof of the Pensión, hung on chains from a truss
-    z = 6.6; truss(k, (-2.2,11.6,z), (10.2,11.6,z)); [k.cyl('steel_galv', (x,11.6,z+.2), (x,11.6,roof_z(11.6)-.3), .007, 5) for x in (-2.2,4,10.2)]
-    A = np.linspace(math.pi*.32, math.pi*1.68, 48); B = np.linspace(math.pi*.41, math.pi*1.59, 40); c = (4.4,11.5,4.55); [k.sweep('emis_moon', [(c[0]+math.cos(a)*1.45*q+o,c[1],c[2]+math.sin(a)*1.45*w) for a in P], .045, 10) for P,q,w,o in ((A,1,1,0),(B,.86,.98,.72))]
-    k.sweep('steel_black', [(c[0]+math.cos(a)*1.45,c[1]+.08,c[2]+math.sin(a)*1.45) for a in A], .03, 8); [k.cyl('steel_galv', (c[0]+q,c[1]+.05,c[2]+1.36), (c[0]+q,c[1]+.05,z-.1), .008, 5) for q in (-.45,.35)]
-    with k.at(4.2,16.55,3.2): k.box('steel_black', (0,0,0), (4.2,.1,.72), b=.02); decal(k, 'hotel', (0,-.052,0), 3.2)
-    for x in (-1.4,2.2,6.2,9.4): k.cyl('steel_black',(x,11.6,z-.02),(x,11.6,z-.5),.008,6); k.lathe('paint_grey',[(.03,z-.48),(.06,z-.52),(.2,z-.68),(.19,z-.68),(.05,z-.53)],20,(x,11.6,0)); k.lathe('emis_warm',[(0,z-.70),(.06,z-.67),(.06,z-.60),(0,z-.58)],12,(x,11.6,0))   # shaded lamps over the troughs
-    rack(k,-5.9,16.05,0,2,5); rack(k,13.1,16.05,0,3,6)                                      # stock either side of the troughs
+def bidon(k, x, y, z=0, m='steel_dark', rz=0):
+    """Steel drum with rolled hoops and a bolted ring."""
+    r, h = .285, .88; pr = [(0,.012),(r-.02,.012),(r-.012,0),(r+.006,0),(r+.008,.012),(r,.02)]
+    for q in (.29,.59): pr += [(r,q-.03),(r+.012,q-.012),(r+.012,q+.012),(r,q+.03)]
+    k.lathe(m, pr+[(r,h-.02),(r+.010,h-.014),(r+.010,h),(r-.012,h),(r-.02,h-.012),(0,h-.012)], 28, (x,y,z)); a = rz; k.cyl('steel_galv',(x+math.cos(a)*.17,y+math.sin(a)*.17,z+h-.012),(x+math.cos(a)*.17,y+math.sin(a)*.17,z+h+.012),.032,12); k.box('steel_galv',(x+math.cos(a+1)*(r+.012),y+math.sin(a+1)*(r+.012),z+h-.02),(.05,.03,.035),R=rotz(a+1),b=.004)
+
+def palet(k, x, y, rz, n, rnd, w=1.2, d=1.0):
+    """A pallet with a stack sheeted in black film and strapped down."""
+    with k.at(x,y,0,rz):
+        [k.box('wood_pine',(0,-.45+j*.225,.128),(w,.11,.02),b=.003) for j in range(5)]; [k.box('wood_pine',(sx*.54,0,.06),(.1,1.0,.09),b=.004) for sx in (-1,0,1)]; [k.box('wood_pine',(0,-.45+j*.45,.01),(w,.10,.02),b=.003) for j in range(3)]
+        h = .30*n; k.col((0,0,(.14+h)/2),(w,d,.14+h))
+        if rnd.random() < .62:
+            k.box('plastic_black',(0,0,.14+h/2),(w-.06,d-.04,h),b=.045); [k.box('plastic_black',(0,0,.14+.06+i*.085),(w-.052+.006*math.sin(i*2.1),d-.032,.020),b=.008) for i in range(int(h/.085)-1)]; [k.box('steel_galv',(s*.28,0,.14+h/2),(.018,d-.026,h+.012),b=.002) for s in (-1,1)]; k.box('paper',(.2,-d/2+.012,.14+h*.6),(.21,.004,.15),b=.001)
+        else:
+            for l in range(n):
+                for a in (-.29,.29):
+                    for b in (-.24,.24):
+                        if l == n-1 and rnd.random() < .3: continue
+                        cubeta(k,a,b,.14+l*.30,.55,.46,.29,rnd.uniform(-.03,.03),rnd)
+
+def jaula(k):
+    """Locked cage along the north wall: what is worth keeping behind a padlock. y 12.7..16.6"""
+    x0, x1, y0, y1, h = -2.7, 10.0, 12.7, 16.55, 2.7; rnd = random.Random(21)
+    P = [x0+(x1-x0)*i/6 for i in range(7)]
+    for x in P: k.box('steel_dark',(x,y0,h/2),(.06,.06,h),b=.004); k.box('steel_dark',(x,y0,.006),(.16,.16,.012),b=.002)
+    for y in (14.0,15.3,y1): [k.box('steel_dark',(x,y,h/2),(.06,.06,h),b=.004) for x in (x0,x1)]
+    for z in (.10,1.35,h): k.box('steel_dark',((x0+x1)/2,y0,z),(x1-x0,.045,.045),b=.004); [k.box('steel_dark',(x,(y0+y1)/2,z),(.045,y1-y0,.045),b=.004) for x in (x0,x1)]
+    n = int((x1-x0)/.10); [k.cyl('steel_galv',(x0+(x1-x0)*i/n,y0,.12),(x0+(x1-x0)*i/n,y0,h-.02),.0026,4,seg=9) for i in range(1,n)]; [k.cyl('steel_galv',(x0,y0,.12+i*.10),(x1,y0,.12+i*.10),.0026,4,seg=9) for i in range(1,26)]
+    m = int((y1-y0)/.10); [[k.cyl('steel_galv',(x,y0+(y1-y0)*i/m,.12),(x,y0+(y1-y0)*i/m,h-.02),.0026,4,seg=9) for i in range(1,m)] for x in (x0,x1)]; [[k.cyl('steel_galv',(x,y0,.12+i*.10),(x,y1,.12+i*.10),.0026,4,seg=9) for i in range(1,26)] for x in (x0,x1)]
+    # gate, chain and padlock
+    g = P[3]; [k.box('steel_black',(g+q,y0-.05,1.12),(.05,.05,2.16),b=.004) for q in (.05,1.02,1.99)]; [k.box('steel_black',(g+1.02,y0-.05,z),(1.99,.05,.05),b=.004) for z in (.07,1.10,2.18)]; k.box('steel_alu',(g+1.02,y0-.10,1.16),(.060,.030,.070),b=.008); k.sweep('steel_alu',[(g+1.02+math.cos(a)*.022,y0-.10,1.195+math.sin(a)*.034) for a in np.linspace(0,math.pi,9)],.005,8); k.sweep('steel_galv',smooth([(g+.95,y0-.03,1.30),(g+.97,y0-.10,1.16),(g+1.08,y0-.10,1.17),(g+1.10,y0-.03,1.31)],5),.009,6)
+    k.col(((x0+x1)/2,y0,h/2),(x1-x0,.12,h)); [k.col((x,(y0+y1)/2,h/2),(.12,y1-y0,h)) for x in (x0,x1)]
+    k.box('steel_black',(g+1.02,y0-.05,2.45),(1.5,.02,.30),b=.004); decal(k,'hotel',(g+1.02,y0-.062,2.45),1.25)
+    # inside: sheeted pallets, drums, a run of shelving at the back
+    for i,(x,r,q) in enumerate(((-1.5,.03,4),(.1,-.05,3),(1.75,.02,5),(6.0,-.03,4),(7.5,.04,3))): palet(k,x,13.75,r,q,rnd)
+    for i,(x,y) in enumerate(((3.1,13.4),(3.75,13.5),(3.4,14.0),(4.1,14.05),(8.8,13.4),(9.4,13.55),(9.1,14.05))): bidon(k,x,y,0,('steel_dark','paint_ind','paint_grey')[i%3],i*1.3)
+    bidon(k,9.12,13.68,.88,'steel_dark',2)
+    rack(k,.9,16.0,0,2,5); rack(k,6.4,16.0,0,2,8)
+    # strip lights hung from a rail, and a camera on each corner
+    z = 5.6; k.box('steel_galv',(3.7,12.3,z+.06),(12.6,.05,.05),b=.004); [k.cyl('steel_galv',(x,12.3,z+.08),(x,12.3,roof_z(12.3)-.3),.006,5) for x in (-2.2,3.7,9.6)]
+    for x in (-1.2,2.1,5.4,8.6): k.box('paint_grey',(x,12.3,z),(1.5,.11,.06),b=.012); k.box('emis_panel',(x,12.3,z-.034),(1.42,.075,.010),b=.003)
+    from organ import local as piezas; from kit import Kit as K2; L = {}
+    def new(n): L[n] = K2(); L[n].seg = 9; return L[n]
+    piezas(new, None)
+    for x, y, r in ((x0,y0-.04,.5),(x1,y0-.04,-.5)):
+        with k.at(x,y,h+.25,r): pon(k,L['camara_s'])
+        k.box('steel_dark',(x,y0,h+.18),(.05,.05,.4),b=.004)
+    rack(k,-5.9,16.05,0,2,5); rack(k,13.1,16.05,0,2,6)                                      # stock either side
+
+def pon(k, src):
+    """Sets a finished catalogue model down in the room."""
+    for (g, m), b in src.bufs.items(): k.emit(m, np.concatenate(b.v), np.concatenate(b.n), np.concatenate(b.uv), b.f)
 
 def comfort(k):
-    """A living room somebody unpacked in the middle of a warehouse, plus tables of glassware."""
+    """Where the people who work nights sit down."""
     with k.at(-4.6,-1.9,0,rz=math.radians(-150)):
         k.box('leather',(0,-.42,.27),(2.1,.86,.28),b=.05); k.box('leather',(0,-.02,.66),(2.1,.24,.62),b=.08); [k.box('leather',(s*1.0,-.42,.46),(.22,.88,.42),b=.08) for s in (-1,1)]; [k.box('leather',(s*.45,-.50,.46),(.86,.70,.16),b=.06) for s in (-1,1)]; k.col((0,-.3,.45),(2.2,1.0,.9))
-        k.box('fabric_mat',(0,-1.6,.006),(3.2,2.4,.012),b=.003); k.box('wood_dark',(0,-1.75,.36),(1.2,.6,.05),b=.012); [k.box('wood_dark',(sx*.52,-1.75+sy*.24,.17),(.05,.05,.34)) for sx in (-1,1) for sy in (-1,1)]; k.box('paper',(.2,-1.7,.392),(.3,.21,.012),b=.002); k.lathe('glaze',[(0,.385),(.032,.385),(.036,.47),(.031,.47),(.028,.395),(0,.395)],18,(-.25,-1.65,0)); k.col((0,-1.75,.2),(1.2,.6,.4))
-        k.cyl('brass',(1.5,-.2,.02),(1.5,-.2,1.62),.014,10); k.lathe('brass',[(0,0),(.16,0),(.16,.02),(0,.035)],22,(1.5,-.2,0)); k.lathe('fabric_white',[(.13,1.86),(.24,1.54),(.236,1.54),(.126,1.86)],24,(1.5,-.2,0)); k.lathe('emis_warm',[(0,1.60),(.04,1.64),(.04,1.7),(0,1.74)],12,(1.5,-.2,0)); k.col((1.5,-.2,.8),(.2,.2,1.6))
-    for i,(x,y) in enumerate(((11.6,1.2),(11.6,-1.0))):
-        k.box('wood_plank',(x,y,.80),(.9,2.0,.05),b=.008); [k.box('steel_dark',(x+sx*.38,y+sy*.9,.39),(.05,.05,.78)) for sx in (-1,1) for sy in (-1,1)]; rnd = random.Random(i+2); k.col((x,y,.45),(.9,2.0,.9))
-        for q in range(16): r = rnd.uniform(.03,.06); h = rnd.uniform(.1,.24); m = rnd.choice(('glass_dark','glaze','bell_a','glass_dark','bell_b','glass_dark','bell_c')); p = (x-.3+(q%4)*.2,y-.8+(q//4)*.5+rnd.uniform(-.08,.08),.825); k.lathe(m,[(0,0),(r,0),(r,h*.7),(r*.4,h*.85),(r*.4,h),(0,h)],14,p,crease=.9); k.lathe('leather',[(0,h),(r*.42,h),(r*.42,h+.025),(0,h+.025)],10,p)
+        k.box('fabric_mat',(0,-1.6,.006),(3.2,2.4,.012),b=.003); k.box('wood_dark',(0,-1.75,.36),(1.2,.6,.035),b=.006); [k.box('steel_black',(sx*.54,-1.75+sy*.26,.17),(.035,.035,.34),b=.003) for sx in (-1,1) for sy in (-1,1)]; k.box('steel_black',(0,-1.75,.10),(1.08,.52,.012),b=.002)
+        k.box('paper',(.2,-1.7,.384),(.3,.21,.012),R=rotz(.2),b=.002); k.lathe('steel_alu',[(0,.378),(.06,.378),(.07,.392),(.066,.392),(.055,.384),(0,.384)],22,(-.10,-1.92,0)); k.lathe('case_black',[(0,.378),(.032,.378),(.036,.465),(.031,.465),(.028,.388),(0,.388)],18,(-.34,-1.66,0)); k.lathe('glass_dark',[(0,.378),(.030,.378),(.031,.51),(.013,.56),(.013,.60),(0,.60)],18,(.42,-1.92,0)); k.col((0,-1.75,.2),(1.2,.6,.4))
+        k.cyl('steel_black',(1.5,-.2,.02),(1.5,-.2,1.62),.012,10); k.lathe('steel_black',[(0,0),(.16,0),(.16,.02),(0,.035)],22,(1.5,-.2,0)); k.lathe('steel_black',[(.09,1.80),(.17,1.60),(.166,1.60),(.086,1.80)],28,(1.5,-.2,0)); k.lathe('emis_warm',[(0,1.63),(.03,1.66),(.03,1.70),(0,1.74)],12,(1.5,-.2,0)); k.col((1.5,-.2,.8),(.2,.2,1.6))
 
 def loading_zone(k):
     # goods waiting for the van: pallets with boxes, a few drums
-    for i, (x, y, r, n) in enumerate(((5.7,-12.9,.04,3),(7.3,-12.8,-.05,4),(8.9,-13.0,.02,2),(6.4,-11.5,.08,2),(9.2,-11.5,-.1,3))):
-        rnd = random.Random(40+i); c, q = math.cos(r), math.sin(r)
-        with k.at(x,y,0,r):
-            [k.box('wood_pine',(0,-.5+j*.25,.128),(1.2,.11,.02),b=.003) for j in range(5)]; [k.box('wood_pine',(sx*.54,sy*.0,.06),(.1,1.1,.09),b=.004) for sx in (-1,0,1) for sy in (0,)]; [k.box('wood_pine',(0,-.5+j*.5,.01),(1.2,.11,.02),b=.003) for j in range(3)]
-            k.col((0,0,(.14+n*.4)/2),(1.2,1.1,.14+n*.4))
-        for l in range(n):
-            for a in (-.29,.29):
-                for b in (-.27,.27):
-                    if l == n-1 and rnd.random() < .3: continue
-                    carton(k, x+a*c-b*q, y+a*q+b*c, .14+l*.4, .55, .5, .39, r+rnd.uniform(-.03,.03), rnd)
+    rnd = random.Random(40)
+    for x, y, r, n in ((5.7,-12.9,.04,4),(7.3,-12.8,-.05,5),(8.9,-13.0,.02,3),(6.4,-11.5,.08,3),(9.2,-11.5,-.1,4)): palet(k,x,y,r,n,rnd)
+    [bidon(k,x,y,0,m,x) for x,y,m in ((10.4,-13.2,'steel_dark'),(10.5,-12.5,'paint_ind'),(11.05,-12.9,'paint_grey'))]; k.col((10.6,-12.85,.44),(1.2,1.3,.88))
     # scaffold for the roof lamps, with stairs (deck 4.2 m)
     tx, ty, W, D, H = 21.4, -8.2, 3.0, 2.4, 4.2
     P = [(tx+sx*W/2, ty+sy*D/2) for sx, sy in ((-1,-1),(1,-1),(1,1),(-1,1))]; m = 'steel_galv'
@@ -339,36 +362,43 @@ def rack(k, x, y, rz, bays=2, seed=0):
             px = -bays*W/2+b*W
             for sy in (-1,1): k.box('steel_dark', (px,sy*D/2,H/2), (.08,.07,H)); k.box('steel_dark', (px,sy*D/2,.01), (.14,.12,.02)); 
             for i in range(6): z = .25+i*.72; k.beam('steel_dark', (px,-D/2,z), (px,D/2,z+(.6 if i%2 else 0)+(0 if i%2 else .6)*0+.0), .03, .03); k.beam('steel_dark',(px,(-1)**i*D/2,z),(px,-(-1)**i*D/2,z+.66),.03,.03)
-            k.box('paint_accent', (px,-D/2-.05,.3), (.12,.04,.55), b=.01)
+            k.box('paint_ind', (px,-D/2-.05,.3), (.12,.04,.55), b=.01)
         for b in range(bays):
             cx = -bays*W/2+(b+.5)*W
             for z in (.18,1.55,2.95):
-                for sy in (-1,1): k.box('paint_accent', (cx,sy*D/2,z), (W-.08,.05,.11), b=.006)
+                for sy in (-1,1): k.box('paint_ind', (cx,sy*D/2,z), (W-.08,.05,.11), b=.006)
                 k.box('wood_ply', (cx,0,z+.065), (W-.1,D-.02,.025), b=.003)
                 x = cx-W/2+.16
                 while x < cx+W/2-.45:
                     t = rnd.random(); zz = z+.078
                     if t < .38:
-                        w = rnd.uniform(.38,.62); h = rnd.uniform(.28,.6); carton(k, x+w/2, rnd.uniform(-.1,.06), zz, w, rnd.uniform(.4,.6), h, rnd.uniform(-.06,.06), rnd)
-                        if h < .42 and rnd.random() < .6: carton(k, x+w/2+.02, 0, zz+h, w*.8, .4, .25, rnd.uniform(-.2,.2), rnd)
+                        w = rnd.uniform(.38,.62); h = rnd.uniform(.28,.6); cubeta(k, x+w/2, rnd.uniform(-.1,.06), zz, w, rnd.uniform(.4,.6), h, rnd.uniform(-.06,.06), rnd)
+                        if h < .42 and rnd.random() < .6: cubeta(k, x+w/2+.02, 0, zz+h, w*.8, .4, .25, rnd.uniform(-.2,.2), rnd)
                     elif t < .55:
                         w = .6; k.push((x+w/2,0,zz),rz=rnd.uniform(-.05,.05)); k.box('case_black',(0,0,.17),(w,.42,.34),b=.01); [k.box('steel_galv',(sx*.18,-.215,.22),(.07,.014,.09)) for sx in(-1,1)]; k.box('steel_galv',(0,-.213,.12),(.14,.012,.02)); k.pop()
                     elif t < .72:
                         w = .42
                         for i in range(2):
-                            for j in range(2): k.lathe('steel_galv' if (i+j)%2 else 'paint_white', [(0,0),(.095,0),(.095,.2),(.1,.205),(.1,.215),(.085,.215),(.085,.2),(0,.2)], 16, (x+.1+i*.21,-.25+j*.22,zz))
+                            for j in range(2): k.lathe('steel_galv' if (i+j)%2 else 'paint_grey', [(0,0),(.095,0),(.095,.2),(.1,.205),(.1,.215),(.085,.215),(.085,.2),(0,.2)], 16, (x+.1+i*.21,-.25+j*.22,zz))
                     elif t < .86:
                         w = .7
-                        for i in range(3): k.lathe('canvas_rope', [(.06,-.0),(.2,0),(.2,.07),(.06,.07)], 16, (x+.3,-.05,zz+i*.075), crease=.3)
+                        for i in range(3): k.lathe('rubber', [(.06,-.0),(.2,0),(.2,.07),(.06,.07)], 16, (x+.3,-.05,zz+i*.075), crease=.3)
                     else:
                         w = .62; k.push((x+w/2,0,zz)); k.box('plastic_grey',(0,0,.13),(w-.04,.44,.26),b=.02); k.box('plastic_grey',(0,0,.27),(w,.47,.03),b=.01); k.pop()
                     x += w+rnd.uniform(.05,.25)
         k.col((0,0,H/2),(bays*W+.1,D+.12,H))
 
-def carton(k, x, y, z, w, d, h, rz, rnd):
+def cubeta(k, x, y, z, w, d, h, rz, rnd):
+    """What actually sits on the shelves: lidded plastic crates, sheeted bundles, metal cases."""
+    t = rnd.random()
     with k.at(x,y,z,rz):
-        k.box('cardboard', (0,0,h/2), (w,d,h), b=.006); k.box('tape', (0,0,h+.0005), (.055,d+.002,.003), b=.001); k.box('tape', (0,-d/2-.0005,h-.06), (.055,.003,.12), b=.001)
-        if rnd.random() < .6: decal(k, rnd.choice(['box_fragile','box_props','box_up']), (0,-d/2,h*.45), min(w*.6,.3), (1,0,0), off=.003)
+        if t < .58:
+            m = 'plastic_grey' if rnd.random() < .5 else 'plastic_black'; k.box(m,(0,0,h*.45),(w*.94,d*.92,h*.88),b=.014); k.box(m,(0,0,h*.93),(w,d,.032),b=.008); [k.box(m,(sx*w*.27,0,h*.45),(.018,d*.94,h*.8),b=.004) for sx in (-1,0,1)]; k.box('steel_black',(0,-d*.462,h*.72),(.13,.012,.032),b=.005)
+            rnd.random() < .5 and k.box('paper',(w*.16,-d*.47,h*.42),(.10,.003,.06),b=.001)
+        elif t < .80:
+            k.box('plastic_black',(0,0,h/2),(w,d,h),b=.04); [k.box('steel_galv',(sx*w*.25,0,h/2),(.014,d+.006,h+.006),b=.002) for sx in (-1,1)]; k.box('paper',(0,-d/2-.002,h*.55),(.14,.003,.10),b=.001)
+        else:
+            k.box('paint_ind',(0,0,h/2),(w,d,h),b=.008); k.box('steel_dark',(0,0,h*.74),(w+.004,d+.004,.008),b=.001); [k.box('steel_galv',(sx*w*.28,-d/2-.008,h*.72),(.05,.014,.07),b=.003) for sx in (-1,1)]; [k.box('steel_galv',(sx*w/2,-d/2*sy,h/2),(.02,.02,h),b=.003) for sx in (-1,1) for sy in (-1,1)]
 
 def storage(k):
     rack(k, -25.2, 8.6, math.pi/2, 4, 1); rack(k, -20.6, 9.2, math.pi/2, 3, 2); rack(k, -20.6+1.05, 9.2, -math.pi/2, 3, 3)
@@ -432,62 +462,25 @@ def office(k):
 
 def build():
     k = Kit()
-    for f in (shell, frames, services, greenhouse, comfort, loading_zone, vehicle_area, storage, office): f(k); assert not k.stack, f.__name__
+    for f in (shell, frames, services, jaula, comfort, loading_zone, vehicle_area, storage, office): f(k); assert not k.stack, f.__name__
     return k
-
-def dynamic_props():
-    """Loose physical props, each modelled about its centre of mass. Returns {name: Kit}."""
-    out = {}
-    def new(n): out[n] = Kit(); out[n].seg = 9; return out[n]
-    for n, (w,d,h) in dict(carton_l=(.62,.62,.62), carton_m=(.6,.42,.42), carton_s=(.42,.32,.3)).items():
-        k = new(n); rnd = random.Random(len(n)+int(w*100)); k.push((0,0,-h/2)); k.box('cardboard',(0,0,h/2),(w,d,h),b=.008); k.box('tape',(0,0,h/2),(.06,d+.003,h+.003),b=.001)
-        k.box('cardboard_edge',(0,0,h/2),(.004,d+.005,h+.005),b=.0005)
-        decal(k,'box_fragile' if n!='carton_m' else 'box_props',(w*.0-.0,-d/2-.002,h*.5),min(.26,w*.5),(1,0,0)); decal(k,'box_up',(0,d/2+.002,h*.5),min(.26,w*.5),(-1,0,0)); k.pop()
-    def slats(k, only=None):
-        S = .8; P = []
-        for f in range(6):
-            R = [np.eye(3), rotx(math.pi), rotx(math.pi/2), rotx(-math.pi/2), roty(math.pi/2), roty(-math.pi/2)][f]
-            for i in range(5): P.append((R@np.array([0,-S/2+S*(i+.5)/5,S/2-.0]), (S-.02,S/5-.008,.02), R, 'wood_pine'))
-            for s in (-1,1): P.append((R@np.array([s*(S/2-.045),0,S/2+.02]), (.085,S+.02,.022), R, 'wood_pine'))
-        return P
-    k = new('crate')
-    for c, s, R, m in slats(k): k.box(m, c, s, R=R, b=.003)
-    decal(k,'box_props',(0,-.434,0),.4,(1,0,0),off=.002)
-    k = new('slat_a'); k.box('wood_pine',(0,0,0),(.78,.15,.02),b=.003); k = new('slat_b'); k.box('wood_pine',(0,0,0),(.4,.15,.02),b=.003); k = new('slat_c'); k.box('wood_pine',(0,0,0),(.085,.8,.022),b=.003)
-    k = new('drum'); r = .285; h = .88
-    pr = [(0,-h/2+.012),(r-.02,-h/2+.012),(r-.012,-h/2),(r+.006,-h/2),(r+.008,-h/2+.012),(r,-h/2+.02)]
-    for z in (-.15,.15): pr += [(r,z-.03),(r+.012,z-.012),(r+.012,z+.012),(r,z+.03)]
-    pr += [(r,h/2-.02),(r+.008,h/2-.012),(r+.006,h/2),(r-.012,h/2),(r-.02,h/2-.012),(0,h/2-.012)]; k.lathe('paint_accent',pr,32); k.lathe('paint_white',[(r+.0015,-.1),(r+.0015,.1)],32); k.cyl('steel_galv',(.17,0,h/2-.012),(.17,0,h/2+.004),.035,14); k.cyl('steel_galv',(-.19,0,h/2-.012),(-.19,0,h/2+.004),.018,10)
-    k = new('cone'); k.box('rubber',(0,0,-.35),(.42,.42,.035),b=.012); k.lathe('paint_accent',[(.165,-.335),(.15,-.31),(.121,-.18)],24); k.lathe('paint_white',[(.121,-.18),(.09,-.03)],24); k.lathe('paint_accent',[(.09,-.03),(.07,.07)],24); k.lathe('paint_white',[(.07,.07),(.053,.16)],24); k.lathe('paint_accent',[(.053,.16),(.028,.33),(.02,.345),(0,.345)],24)
-    k = new('tyre'); tyre(k,(0,0,0),2,.33,.22)
-    k = new('barricade')
-    for x in (-.7,.7):
-        for s in (-1,1): k.beam('steel_galv',(x,s*.28,-.5),(x,s*.02,.5),.04,.04)
-        k.beam('steel_galv',(x,-.2,-.2),(x,.2,-.2),.025,.025)
-    for z, y in ((.36,.075),(.02,.165)):
-        for s in (-1,1):
-            k.box('paint_white',(0,s*(y+.03),z),(1.7,.022,.2),b=.004,R=rotx(s*.25)); 
-            for i in range(5): k.box('paint_accent',(-.68+i*.34,s*(y+.0425),z),(.16,.003,.197),R=rotx(s*.25),b=.001)
-    return out
 
 # ---------------------------------------------------------------- lights
 # `live` lights are also computed in real time (with shadows), so only their bounce is baked.
 def D(az, el): return (-math.cos(el)*math.cos(az), -math.cos(el)*math.sin(az), -math.sin(el))
-SUN = dict(type='SUN', dir=(.30,.62,-.80), energy=7.0, color=(1,.93,.82), live=True)
+SUN = dict(type='SUN', dir=(.30,.62,-.80), energy=2.6, color=(.86,.92,1), live=True)
 LIVE = [SUN,
-  dict(type='SPOT', pos=(-3.4,4.0,6.6), aim=(4.2,12.6,.9), energy=3000, color=(1,.74,.48), size=.62, blend=.55, live=True),
-  dict(type='SPOT', pos=(10.4,10.6,6.3), aim=(4.0,6.4,.4), energy=3200, color=(.62,.76,1), size=.8, blend=.6, live=True),
-  dict(type='SPOT', pos=(14.2,-3.2,7.9), aim=(16.8,-9.6,.4), energy=4200, color=(1,.86,.68), size=.85, blend=.6, live=True)]
-ALB = dict(leaf=(.06,.16,.03), soil=(.03,.02,.013), glaze=(.045,.16,.2), leather=(.17,.075,.03), brass=(.55,.36,.14), paper=(.7,.68,.62), fabric_mat=(.05,.055,.065))
-BAKED = [dict(type='AREA', pos=(s,-8.25,roof_z(-8.25)-.1), aim=(s,-8.25+.0,0), size=(2.5,6.2), energy=300, color=(.72,.84,1)) for s in SKY]
-BAKED += [dict(type='AREA', pos=((COLS[i]+COLS[i+1])/2, sy*(Y-.2), 6.55), aim=((COLS[i]+COLS[i+1])/2, 0, 4.5), size=(6.6,2.1), energy=135 if sy < 0 else 95, color=(.70,.82,1)) for i in range(6) for sy in (-1,1)]
-BAKED += [dict(type='SPOT', pos=(x,y,7.55), aim=(x,y,0), energy=520 if y < 0 else 380, color=(1,.80,.56), size=2.0, blend=.8) for x in (-20,-12,-4,4,12,20) for y in (-13,1.2)]
+  dict(type='SPOT', pos=(3.7,5.6,6.6), aim=(3.7,12.4,.6), energy=2600, color=(1,.84,.62), size=.75, blend=.55, live=True),
+  dict(type='SPOT', pos=(-2.4,-2.0,7.6), aim=(-1.6,-7.0,.4), energy=4200, color=(1,.86,.66), size=.8, blend=.6, live=True),
+  dict(type='SPOT', pos=(14.2,-3.2,7.9), aim=(16.8,-9.6,.4), energy=3000, color=(1,.82,.58), size=.85, blend=.6, live=True)]
+ALB = dict(paint_ind=(.088,.1,.095), case_black=(.024,.024,.027), plastic_black=(.018,.018,.019), leather=(.17,.075,.03), brass=(.55,.36,.14), paper=(.7,.68,.62), fabric_mat=(.05,.055,.065))
+BAKED = [dict(type='AREA', pos=(s,-8.25,roof_z(-8.25)-.1), aim=(s,-8.25+.0,0), size=(2.5,6.2), energy=80, color=(.60,.76,1)) for s in SKY]
+BAKED += [dict(type='AREA', pos=((COLS[i]+COLS[i+1])/2, sy*(Y-.2), 6.55), aim=((COLS[i]+COLS[i+1])/2, 0, 4.5), size=(6.6,2.1), energy=30 if sy < 0 else 20, color=(.58,.74,1)) for i in range(6) for sy in (-1,1)]
+BAKED += [dict(type='SPOT', pos=(x,y,7.55), aim=(x,y,0), energy=1050 if y < 0 else 1000, color=(1,.82,.58), size=2.0, blend=.8) for x in (-20,-12,-4,4,12,20) for y in (-13,1.2)]
 BAKED += [
-  dict(type='AREA', pos=(-20,-16.6,1.15), aim=(-20,-8,.4), size=(5.8,2.2), energy=620, color=(1,.95,.88)),
-  dict(type='AREA', pos=(4.4,11.3,4.6), aim=(4.2,6,1.0), size=(2.6,2.4), energy=300, color=(.74,.80,1)),
-  *[dict(type='AREA', pos=(x,y,z+1.0), aim=(x,y-.9,z), size=(4.0,.5), energy=e, color=c) for x,c in ((-1.1,(.25,1,.66)),(3.4,(1,.60,.24)),(7.9,(.66,.36,1))) for y,z,e in ((14.9,1.15,46),(13.4,.62,40))], dict(type='POINT', pos=(-5.7,-3.0,1.6), energy=40, color=(1,.72,.42), size=.1),
-  
+  dict(type='AREA', pos=(-20,-16.6,1.15), aim=(-20,-8,.4), size=(5.8,2.2), energy=150, color=(.66,.80,1)),
+  *[dict(type='AREA', pos=(x,12.3,5.5), aim=(x,12.6,0), size=(1.42,.10), energy=150, color=(1,.92,.80)) for x in (-1.2,2.1,5.4,8.6)], dict(type='POINT', pos=(-3.4,-1.0,1.55), energy=55, color=(1,.70,.42), size=.06),
   dict(type='AREA', pos=(21.8,8.5,6.1), aim=(21.8,8.5,0), size=(1.2,.6), energy=70, color=(1,.9,.76)), dict(type='AREA', pos=(21.8,13.5,6.1), aim=(21.8,13.5,0), size=(1.2,.6), energy=70, color=(1,.9,.76)),
   dict(type='AREA', pos=(18.7,11.4,4.7), aim=(21,11.4,4.4), size=(6.0,.5), energy=30, color=(.6,.78,1)),
-  dict(type='AREA', pos=(21.6,11.2,2.88), aim=(21.6,11.2,0), size=(1.8,.16), energy=60, color=(1,.88,.72)), dict(type='AREA', pos=(21.6,7.6,2.88), aim=(21.6,7.6,0), size=(1.8,.16), energy=60, color=(1,.88,.72)),
+  dict(type='AREA', pos=(21.6,11.2,2.88), aim=(21.6,11.2,0), size=(1.8,.16), energy=110, color=(1,.88,.72)), dict(type='AREA', pos=(21.6,7.6,2.88), aim=(21.6,7.6,0), size=(1.8,.16), energy=110, color=(1,.88,.72)),
 ]

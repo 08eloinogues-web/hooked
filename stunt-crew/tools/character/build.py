@@ -68,7 +68,7 @@ def proxy(path, push=0):
 def pick(kind, i): return next(x for x in cat[kind] if x['id'] == i)
 OUTFIT = os.environ.get('OUTFIT','male_casualsuit02'); SHOES = os.environ.get('SHOES','shoes04'); HAIR = os.environ.get('HAIR','short02')
 hidden = np.zeros(len(V), bool); parts = {}
-for n, kind, i, push in (('outfit','outfits',OUTFIT,.03),('shoes','shoes',SHOES,0),('hair','hair',HAIR,0),('brows','eyebrows',os.environ.get('BROW','eyebrow001'),0),('lashes','eyelashes','eyelashes01',0)):
+for n, kind, i, push in (('outfit','outfits',OUTFIT,.03),('shoes','shoes',SHOES,0),*(() if HAIR == 'none' else (('hair','hair',HAIR,0),)),('brows','eyebrows',os.environ.get('BROW','eyebrow001'),0),('lashes','eyelashes','eyelashes01',0)):
     parts[n], dv = proxy(pick(kind,i)['file'], push); hidden[dv.astype(int)] = True
 parts['eyes'], _ = proxy(cat['eyeMesh'])
 FV = base['faceVerts'].reshape(-1,4); FU = base['faceUVs'].reshape(-1,4)
@@ -104,20 +104,53 @@ open(OUT+'/crew.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(J)+len(b
 TX = SRC+'/textures/'
 def out(a, n, q=88, size=1024): im = a if isinstance(a, Image.Image) else Image.fromarray((np.clip(a,0,1)*255).astype('u1')); im.resize((size,size),Image.LANCZOS).save(f'{OUT}/{n}', quality=q)
 BROW = os.environ.get('BROW','eyebrow001'); EYES = os.environ.get('EYES','eyes_brown.png'); SKIN = os.environ.get('SKIN','skin_young_caucasian_male.jpg')
+E = lambda n, d: [float(x) for x in os.environ.get(n,d).split(',')]
+ZONA = dict(male_casualsuit02=(.405,.775,0), male_casualsuit04=(.395,.70,0), male_casualsuit06=(.46,2,0), female_casualsuit01=(.42,.715,.5), female_casualsuit02=(.405,.715,.5), female_sportsuit01=(.42,.715,.5), female_sportsuit01_racer=(.42,.715,.5))
 if CAST:
-    o = pick('outfits',OUTFIT)['material']; tint = np.array([float(x) for x in os.environ.get('TINT','1,1,1').split(',')]); a = np.asarray(Image.open(TX+o['diffuse']).convert('RGB'),float)/255; out(a*tint,'outfit_c.jpg',88,512)
-    out(Image.open(TX+o['normal']).convert('RGB') if o.get('normal') else np.ones((8,8,3))*np.array([.5,.5,1]),'outfit_n.jpg',88,512)
+    # clothes keep their cut and their folds; colour comes from the wardrobe. TOP repaints a jersey plain (no piping, no crest), SAT washes prints out, PANTS darkens denim
+    o = pick('outfits',OUTFIT)['material']; tint = np.array(E('TINT','1,1,1')); im = Image.open(TX+o['diffuse']).convert('RGB').resize((1024,1024),Image.LANCZOS); a = np.asarray(im,float)/255; g = a@np.array([.3,.55,.15]); g = g[...,None]; sat = E('SAT','1')[0]; a = g+(a-g)*sat
+    if 'TOP' in os.environ:
+        zy, zx, zs = ZONA[OUTFIT]; Y, X = np.mgrid[0:1024,0:1024]/1024; m = ((Y < zy)|((X > zx)&(Y > zs)&(Y < .88)))[...,None]; r = np.random.default_rng(3); w = np.asarray(Image.fromarray((r.random((512,512))*255).astype('u1')).resize((1024,1024),Image.BICUBIC),float)/255; f = np.asarray(Image.fromarray((r.random((22,22))*255).astype('u1')).resize((1024,1024),Image.BICUBIC),float)/255
+        a = (g+(a-g)*.55)*np.array(E('PANTS','.62,.64,.68')); a = np.where(m, np.array(E('TOP','.2,.2,.21'))*(.80+.26*w+.16*f)[...,None], a)
+    out(a*tint,'outfit_c.jpg',88,512); out(Image.open(TX+o['normal']).convert('RGB') if o.get('normal') else np.ones((8,8,3))*np.array([.5,.5,1]),'outfit_n.jpg',88,512)
 o = pick('outfits','male_casualsuit02' if CAST else OUTFIT)['material']; a = np.asarray(Image.open(TX+o['diffuse']).convert('RGB'),float)/255; g = a.mean(-1,keepdims=True); mx, mn = a.max(-1,keepdims=True), a.min(-1,keepdims=True); sat = (mx-mn)/np.maximum(mx,.02); 
 # a plain washed sweatshirt: blue jersey -> charcoal, orange piping -> tally red, stock logo -> nothing
 jy, jx = np.mgrid[0:a.shape[0],0:a.shape[1]]/a.shape[0]; top = np.clip((.405-jy)*200,0,1)[...,None]; top = np.maximum(top, np.clip((jx-.775)*200,0,1)[...,None])
 orange = np.clip((a[...,:1]-a[...,2:]-.12)*6,0,1); logo = ((abs(jx-.558) < .085) & (abs(jy-.165) < .085))[...,None]; big = Image.fromarray((g[...,0]*255).astype('u1')); flat = np.asarray(big.filter(ImageFilter.GaussianBlur(40)),float)[...,None]/255
-g2 = np.where(logo, flat, g); shade = g2/np.maximum(np.median(g[jy < .1]),.05); orange = np.where(logo, 0, orange); shirt = np.clip(shade,.4,1.6)*np.array([.30,.305,.315]); shirt = shirt*(1-orange)+orange*np.array([.80,.22,.11]); jeans = g**1.2*np.array([.58,.61,.66]); c = shirt*top+jeans*(1-top)
+g2 = np.where(logo, flat, g); shade = g2/np.maximum(np.median(g[jy < .1]),.05); orange = np.where(logo, 0, orange); shirt = np.clip(shade,.4,1.6)*np.array([.30,.305,.315]); shirt = shirt*(1-orange)+orange*np.array([.20,.205,.215]); jeans = g**1.2*np.array([.58,.61,.66]); c = shirt*top+jeans*(1-top)
 None if CAST else out(c,'outfit_c.jpg',90)
 nn = np.asarray(Image.open(TX+o['normal']).convert('RGB'),float)/255; None if CAST else out(nn,'outfit_n.jpg',90)
 s = pick('shoes',SHOES)['material']; out(Image.open(TX+s['diffuse']).convert('RGB'),'shoes_c.jpg',size=512); 
 if s.get('normal'): out(Image.open(TX+s['normal']).convert('RGB'),'shoes_n.jpg',size=512)
-sk = Image.open(SRC+'/web/textures/'+SKIN).convert('RGB'); out(sk,'skin_c.jpg',92,512 if CAST else 1024)
+sk = Image.open(SRC+'/web/textures/'+SKIN).convert('RGB').resize((1024,1024),Image.LANCZOS)
+_t = np.asarray(sk).astype(float); _m = np.zeros((1024,1024),'u1'); _m[290:860,110:650] = 255; _m = np.asarray(Image.fromarray(_m).filter(ImageFilter.GaussianBlur(14)),float)[...,None]/255; sk = Image.fromarray((_t*(1-_m)+np.median(_t[150:280,300:480],(0,1))*_m).astype('u1'))      # what clothes cover is plain skin tone
+def cabeza(img):
+    """Cropped hair and stubble, painted where they grow: the mask comes from the shape of the head, not from the texture."""
+    rapa, barba = E('RAPA','0,.06,.05,.045'), E('BARBA','0,.10,.085,.075')
+    barba = barba+[.10,.085,.075] if len(barba) == 1 else barba
+    if not rapa[0] and not barba[0]: return img
+    N = 1024; p = parts['skin']; P = p['P']; Q = p['uv']; T = p['T']; hj = heads[idx['head']]; H = P[P[:,1] > hj[1]-.02]; top = H[:,1].max(); F = H[abs(H[:,0]) < .02]; zf, zb = F[:,2].max(), F[:,2].min(); ch = top-.228; R = np.zeros((N,N,3)); hit = np.zeros((N,N),bool)
+    for t in T[(P[T][:,:,1] > hj[1]-.16).all(1)]:
+        u = Q[t]*[N,N]; x0,y0 = np.floor(u.min(0)).astype(int)-1; x1,y1 = np.ceil(u.max(0)).astype(int)+2; x0,y0 = max(x0,0),max(y0,0); x1,y1 = min(x1,N),min(y1,N)
+        if x1-x0 > 300 or y1-y0 > 300 or x1 <= x0 or y1 <= y0: continue
+        X,Y = np.meshgrid(np.arange(x0,x1)+.5,np.arange(y0,y1)+.5); d = (u[1]-u[0])[0]*(u[2]-u[0])[1]-(u[2]-u[0])[0]*(u[1]-u[0])[1]
+        if abs(d) < 1e-9: continue
+        b1 = ((X-u[0,0])*(u[2]-u[0])[1]-(Y-u[0,1])*(u[2]-u[0])[0])/d; b2 = ((Y-u[0,1])*(u[1]-u[0])[0]-(X-u[0,0])*(u[1]-u[0])[1])/d; k = (b1 >= -.03)&(b2 >= -.03)&(b1+b2 <= 1.03); W = (1-b1-b2)[...,None]*P[t[0]]+b1[...,None]*P[t[1]]+b2[...,None]*P[t[2]]; R[y0:y1,x0:x1][k] = W[k]; hit[y0:y1,x0:x1] |= k
+    y = (R[...,1]-ch)/(top-ch); z = (R[...,2]-zb)/(zf-zb); x = abs(R[...,0]); r = np.random.default_rng(7)
+    def nz(q): return np.asarray(Image.fromarray((r.random((q,q))*255).astype('u1')).resize((N,N),Image.BICUBIC),float)/255
+    fine = r.random((N,N)); soft = nz(96); big = nz(24); s = lambda v,a,b: np.clip((v-a)/(b-a),0,1)**2*(3-2*np.clip((v-a)/(b-a),0,1)); a = np.asarray(img,float)/255
+    if rapa[0]:
+        line = np.interp(z,[0,.22,.40,.47,.56,.66,.80,.90,1.],[.20,.26,.42,.46,.50,.66,.79,.815,.82])+.05*(x > .055)*(z > .72)+(soft-.5)*.03
+        m = s(y-line,-.012,.045)*(.55+.45*s(y,.45,.80))*rapa[0]*hit; g = np.clip(m*(.72+.45*fine),0,1)[...,None]; a = a*(1-g)+np.array(rapa[1:4])*(.7+.6*fine[...,None])*g
+    if barba[0]:
+        jaw = s(z,.42,.52)*(1-s(y,np.interp(z,[.42,.55,.75,.9,1.],[.46,.40,.27,.30,.30])-.01,np.interp(z,[.42,.55,.75,.9,1.],[.50,.46,.34,.345,.34]))); labio = np.exp(-((y-.205)/.030)**2-((x)/.030)**4)*(z > .8); cuello = s(y,-.26,-.10)
+        m = jaw*cuello*(1-labio)*barba[0]*hit*(.75+.4*(big-.5)+.3*(soft-.5)); g = np.clip(m*(.55+.75*fine),0,1)[...,None]; a = a*(1-g)+np.array(barba[1:4])*(.8+.4*fine[...,None])*g
+    return Image.fromarray((np.clip(a,0,1)*255).astype('u1'))
+sk = cabeza(sk); out(np.asarray(sk,float)/255*np.array(E('PIEL','1,1,1')) if 'PIEL' in os.environ else sk,'skin_c.jpg',90,1024)
 def rgba(name, dst, size, dil=8):
     im = Image.open(TX+name).convert('RGBA').resize((size,size),Image.LANCZOS); a = np.asarray(im).copy(); al = a[...,3:]/255.; blur = np.asarray(Image.fromarray((a[...,:3]*al).astype('u1')).filter(ImageFilter.GaussianBlur(dil)),float); ab = np.asarray(Image.fromarray(a[...,3]).filter(ImageFilter.GaussianBlur(dil)),float)[...,None]/255
     a[...,:3] = np.clip(np.where(al > .5, a[...,:3], blur/np.maximum(ab,.02)),0,255); Image.fromarray(a).save(f'{OUT}/{dst}', quality=88, exact=True)
-rgba(pick('hair',HAIR)['material']['diffuse'],'hair.webp',512 if CAST else 1024); rgba(pick('eyebrows',BROW)['material']['diffuse'],'brows.webp',256,4); rgba(pick('eyelashes','eyelashes01')['material']['diffuse'],'lashes.webp',256,4); rgba(EYES,'eyes.webp',256 if CAST else 512,2)
+(Image.new('RGBA',(4,4),(20,18,16,255)).save(OUT+'/hair.webp') if HAIR == 'none' else rgba(pick('hair',HAIR)['material']['diffuse'],'hair.webp',512 if CAST else 1024));
+if 'PELO' in os.environ and HAIR != 'none':       # one hair colour, keeping the strands
+    im = np.asarray(Image.open(OUT+'/hair.webp').convert('RGBA'),float)/255; g = im[...,:3].mean(-1); k = im[...,3] > .3; q = np.clip(g/max(np.median(g[k]),.03),0,1.7)**.7; im[...,:3] = np.clip(np.array(E('PELO','.1,.08,.07'))*(.5+.5*q[...,None]),0,1); Image.fromarray((im*255).astype('u1')).save(OUT+'/hair.webp',quality=90,exact=True)
+rgba(pick('eyebrows',BROW)['material']['diffuse'],'brows.webp',256,4); rgba(pick('eyelashes','eyelashes01')['material']['diffuse'],'lashes.webp',256,4); rgba(EYES,'eyes.webp',256 if CAST else 512,2)

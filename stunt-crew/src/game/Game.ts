@@ -142,6 +142,6 @@ export class Game {
   }
 
   /** The prompts that apply anywhere, whatever the job. */
-  common(): Prompt[] { const p = this.player; if (p.held) return [{ key: 'interact', text: 'Soltar' }, { key: 'action', text: 'Lanzar' }]; if (p.target) return [{ key: 'interact', text: 'Coger ' + KINDS[p.target.kind].label.toLowerCase() }, ...(p.target.kind === 'crate' ? [{ key: 'action', text: 'Romper' } as Prompt] : [])]; return []; }
+  common(): Prompt[] { const p = this.player; if (p.held) return [{ key: 'interact', text: 'Soltar' }, { key: 'action', text: 'Lanzar' }]; if (p.target) return [{ key: 'interact', text: 'Coger ' + KINDS[p.target.kind].label.toLowerCase() }]; return []; }
   get debug() { return { sat, state: this.player.s, ms: this.view.frameMs, scale: this.view.scale }; }
 }

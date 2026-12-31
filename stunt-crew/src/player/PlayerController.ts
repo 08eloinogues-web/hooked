@@ -158,7 +158,7 @@ export class PlayerController {
   }
   private shove() {
     const s = this.s, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw); this.shoveT = 0.5; const hit = this.touching({ x: s.x + fx * 0.75, y: s.y + 0.95, z: s.z + fz * 0.75 }, this.sphere, groups(G.PLAYER, G.PROP | G.SOFT));
-    for (const o of hit) { const m = o.body.mass(), j = Math.min(150, m * 6), t = o.body.translation(); if (o.kind === 'crate') this.props.breakSoon(o); else o.body.applyImpulseAtPoint({ x: fx * j, y: j * 0.14, z: fz * j }, { x: t.x, y: Math.max(t.y, s.y + 0.9), z: t.z }, true); }
+    for (const o of hit) { const m = o.body.mass(), j = Math.min(150, m * 6), t = o.body.translation(); o.body.applyImpulseAtPoint({ x: fx * j, y: j * 0.14, z: fz * j }, { x: t.x, y: Math.max(t.y, s.y + 0.9), z: t.z }, true); }
     this.onEvent('shove', hit.length);
   }
   /** Loose props overlapping a shape. Collected before anything is changed: bodies must not be touched while a query holds the world. */

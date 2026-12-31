@@ -124,7 +124,7 @@ export class Hands {
   take(o: Prop, near = true) {
     const s = this.sockets.find((q) => q.by === o); if (s) this.free(s, false); this.held = o; this.yaw0 = this.cam.yaw; this.user = 0; this.stuckT = 0; o.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.body.setGravityScale(0, true); this.mask(o, true); this.spin.copy(o.quat);
     // straighten things that are lying nearly square; leave deliberate tilts alone
-    const u = _x.set(0, 1, 0).applyQuaternion(o.quat); if (u.y > 0.8) this.spin.setFromAxisAngle(UP, 2 * Math.atan2(o.quat.y, o.quat.w)); else if (KINDS[o.kind].shape === 'bin') this.spin.setFromAxisAngle(UP, this.cam.yaw); if (KINDS[o.kind].tool) this.spin.setFromAxisAngle(UP, this.cam.yaw + Math.PI); if (KINDS[o.kind].flat) this.spin.setFromAxisAngle(UP, this.cam.yaw + Math.PI); if (o.kind.startsWith('label')) this.spin.setFromAxisAngle(UP, this.cam.yaw);
+    const u = _x.set(0, 1, 0).applyQuaternion(o.quat); if (u.y > 0.8) this.spin.setFromAxisAngle(UP, 2 * Math.atan2(o.quat.y, o.quat.w)); else if (KINDS[o.kind].shape === 'bin') this.spin.setFromAxisAngle(UP, this.cam.yaw); if (KINDS[o.kind].tool) this.spin.setFromAxisAngle(UP, this.cam.yaw + Math.PI); if (KINDS[o.kind].flat) this.spin.setFromAxisAngle(UP, this.cam.yaw + Math.PI); if (o.kind.startsWith('pre_')) this.spin.setFromAxisAngle(UP, this.cam.yaw);
     if (near) this.h.audio.impact(KINDS[o.kind].sound, 0.7, o.pos); this.onTake(o); this.cells.set('own:' + (o.net ?? o.id), this.cells.me);
   }
   /** An open carton that nobody is holding stays put when you work in it. */
@@ -155,11 +155,10 @@ export class Hands {
   }
   /** Tools point along +z of their own model. */
   private pose(p: Point, at: V3, W: V3, wq: Q4, back: number) {
-    const d = p.dir(_d).normalize(); if (p.tool === 'wrench' || p.tool === 'torque') { // jaw on the nut, handle swinging around it
-      const arm = p.tool === 'wrench' ? 0.14 : 0.215, a = this.work * (p.spin ?? 1); const side = _b.set(0, 1, 0).addScaledVector(d, -d.y); if (side.lengthSq() < 0.02) side.set(-this.dir.x, 0, -this.dir.z); side.normalize().applyAxisAngle(d, a); const x = _c.crossVectors(d, side); _m.makeBasis(x, _a.copy(d), _h.copy(side).negate()); if (_m.determinant() < 0) _m.makeBasis(x.negate(), _a, _h); wq.setFromRotationMatrix(_m); W.copy(at).addScaledVector(side, arm).addScaledVector(d, -back - (p.tool === 'torque' ? 0.045 : 0)); return; }
+    const d = p.dir(_d).normalize();
     const up = _b.set(0, 1, 0); if (Math.abs(d.y) > 0.8) up.set(-Math.sin(this.cam.yaw), 0, -Math.cos(this.cam.yaw)); const x = _c.crossVectors(up, d).normalize(); _m.makeBasis(x, _a.crossVectors(d, x), _h.copy(d)); wq.setFromRotationMatrix(_m);
     if (p.tool === 'regadera') { const q = this.cam.yaw, k = this.busy ? 1 : 0.12, g = 0.95, fx = -Math.sin(q), fz = -Math.cos(q), sx = Math.cos(q), sz = -Math.sin(q); wq.setFromAxisAngle(UP, q + Math.PI + g).multiply(_s.setFromAxisAngle(_a.set(1, 0, 0), 0.62 * k)); W.set(at.x + sx * 0.24 - fx * 0.14, at.y + 0.13 - back * 0.25, at.z + sz * 0.24 - fz * 0.14); return; }
-    if (p.tool === 'drill') W.copy(at).addScaledVector(d, -0.205 - back).addScaledVector(_a, -0.06); else if (p.tool === 'tapegun') W.copy(at).addScaledVector(d, -0.135 - back); else W.copy(at).addScaledVector(d, -0.05 - back);
+    W.copy(at).addScaledVector(d, -0.05 - back);
   }
   private flat(q: Q4) { const n = this.hit!.n, up = _b.set(-Math.sin(this.cam.yaw), 0, -Math.cos(this.cam.yaw)); if (Math.abs(n.y) < 0.5) up.set(0, 1, 0); up.addScaledVector(n, -up.dot(n)).normalize(); const x = _c.crossVectors(up, n).normalize(); _m.makeBasis(x, _a.copy(n), _h.copy(up).negate()); q.setFromRotationMatrix(_m); q.multiply(_s.setFromAxisAngle(UP, this.user)); }
   private stick(onto: Prop) { const o = this.held!, t = this.stickers.find((q) => q.kinds.includes(o.kind))!, q = this.hit!; const wq = this.flat2(); const inv = _q.copy(onto.quat).invert(), p = V().copy(q.p).addScaledVector(q.n, 0.003).sub(onto.pos).applyQuaternion(inv), lq = Q().copy(inv).multiply(wq); this.letGo(); this.h.audio.impact('card', 1.2, q.p); this.h.audio.cloth(1.3); t.stuck(o, onto, p, lq); }
@@ -172,7 +171,7 @@ export class Hands {
   // ------------------------------------------------------------------ working on something
   /** an arc seen edge on looks the same coming and going: when in doubt, carry on to the other end */ private way = 1;
   private begin(f: Exclude<Focus, null>) { this.busy = this.focus = f; this.work = 0; if (f.t === 'handle') { this.way = f.o.v < 0.5 ? 1 : -1; f.o.grab?.(); this.h.audio.cloth(0.7); } else if (f.t === 'point' && f.o.mode === 'turn') this.h.capture(true); }
-  private endWork() { const f = this.busy; if (!f) return; this.busy = null; this.tremor = 0; this.h.capture(false); this.h.audio.loop('drill', 0); if (f.t === 'point') f.o.rest?.(this); else if (f.t === 'handle') f.o.let?.(f.o.v); }
+  private endWork() { const f = this.busy; if (!f) return; this.busy = null; this.tremor = 0; this.h.capture(false); if (f.t === 'point') f.o.rest?.(this); else if (f.t === 'handle') f.o.let?.(f.o.v); }
   private working(c: Command) {
     const f = this.busy!; if (!c.hold || ((f.t === 'point' || f.t === 'handle') && !f.o.on())) { this.endWork(); this.pick(); return; } this.ray();
     if (f.t === 'handle') { // follow the eyes: the value whose grip lies closest to the line of sight
@@ -209,7 +208,7 @@ export class Hands {
     const to = this.taking; if (to) { hints.push({ key: 'click', text: 'Dárselo' }); if (this.lastGood !== 'give' + to.id || !ui.get().hand) { this.lastGood = 'give' + to.id; ui.set({ hand: { label: to.name, v: -1, band: null, kind: 'give', busy: false } }); } return; }
     const f = this.busy ?? this.focus, o = this.held; let label = '', v = -1, band: [number, number] | null = null; const text = (t: Thing) => (typeof t.label === 'function' ? t.label() : t.label);
     if (f?.t === 'point') { label = text(f.o); v = f.o.v; band = f.o.band ?? null; hints.push({ key: f.o.mode === 'turn' ? (this.busy ? 'turn' : 'hold') : 'hold', text: f.o.prompt }); } else if (f?.t === 'handle') { label = text(f.o); hints.push({ key: 'hold', text: 'Mantén y mueve' }); } else if (f?.t === 'socket') { label = text(f.o); hints.push({ key: 'click', text: 'Encajar' }); } else if (f?.t === 'stick') { label = 'Pegar aquí'; hints.push({ key: 'click', text: 'Pegar' }); } else if (f?.t === 'prop') { label = o ? '' : this.nombre(f.o) ?? KINDS[f.o.kind].label; if (!o) hints.push({ key: 'click', text: 'Coger' }); }
-    if (o && !this.busy) { if (!KINDS[o.kind].tool) { if (f?.t !== 'socket' && f?.t !== 'stick') hints.push({ key: 'click', text: 'Dejar' }); hints.push({ key: 'quarter', text: 'Girar' }); if (!o.kind.startsWith('label')) hints.push({ key: 'tip', text: this.nombre(o) ? 'A la bolsa' : 'Volcar' }); } else hints.push({ key: 'interact', text: 'Dejar' }); } if (!this.busy) { if (!o && !f) hints.push({ key: 'crouch', text: 'Agacharse' }, { key: 'view', text: 'Salir' }); }
+    if (o && !this.busy) { if (!KINDS[o.kind].tool) { if (f?.t !== 'socket' && f?.t !== 'stick') hints.push({ key: 'click', text: 'Dejar' }); hints.push({ key: 'quarter', text: 'Girar' }); if (!o.kind.startsWith('pre_')) hints.push({ key: 'tip', text: this.nombre(o) ? 'A la bolsa' : 'Volcar' }); } else hints.push({ key: 'interact', text: 'Dejar' }); } if (!this.busy) { if (!o && !f) hints.push({ key: 'crouch', text: 'Agacharse' }, { key: 'view', text: 'Salir' }); }
     const q = Math.round(v * 50) / 50, old = ui.get().hand; const key = `${label}|${q}|${f?.t ?? ''}|${this.busy ? 1 : 0}`; if (key !== this.lastGood || !old) { this.lastGood = key; ui.set({ hand: { label, v: q, band, kind: f?.t ?? '', busy: !!this.busy } }); }
   }
 }

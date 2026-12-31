@@ -4,7 +4,7 @@ import { resetSettings, Settings, settings } from '../core/settings';
 import type { Game } from '../game/Game';
 import { Prompt, ui } from '../game/state';
 import { org, resetOrg } from '../org/org';
-import { BolsaLayer, Charla, GameHud, NightLayer, SlipLayer, TravelCard } from './Hud';
+import { BolsaLayer, Charla, GameHud, NightLayer, TravelCard } from './Hud';
 import { Phone, phoneBack } from './Phone';
 
 export function Wordmark({ small }: { small?: boolean }) {
@@ -49,7 +49,7 @@ function SettingsSheet({ game, on }: { game: Game; on: boolean }) {
   </div></Layer>;
 }
 
-const WORDS = ['yunque', 'galleta', 'cactus', 'dinamo', 'halcon', 'grava', 'martillo', 'iglu', 'puzle', 'hervidor', 'escalera', 'iman', 'fideo', 'orbita', 'piston', 'cohete', 'llave', 'tractor', 'paraguas', 'morsa'], LETTERS = /[^a-z0-9]/g;
+const WORDS = ['muelle', 'grava', 'cobalto', 'ceniza', 'halcon', 'martillo', 'persiana', 'faro', 'piston', 'noche', 'acero', 'niebla', 'puerto', 'plomo', 'callejon', 'motor', 'barrera', 'humo', 'sombra', 'frontera'], LETTERS = /[^a-z0-9]/g;
 const tidy = (v: string) => v.toLowerCase().replace(LETTERS, '').slice(0, 16), saved = () => { try { return localStorage.getItem('bajo-mano.name') ?? ''; } catch { return ''; } };
 /** Abrir un local o entrar en el de otra persona. La palabra es lo único que hace falta. */
 function Together({ game, on }: { game: Game; on: boolean }) {
@@ -68,7 +68,7 @@ function Hud() {
 }
 
 export function App({ game }: { game: Game }) {
-  const s = useStore(ui, (v) => v.screen), phase = useStore(ui, (v) => v.phase), set = useStore(ui, (v) => v.settings), prog = useStore(ui, (v) => v.progress), err = useStore(ui, (v) => v.error), coop = useStore(ui, (v) => v.coop); const hover = () => game.audio.ui('hover'), started = useStore(org, (v) => v.met), day = useStore(org, (v) => v.day), [sure, setSure] = useState(false); useEffect(() => { if (s !== 'menu') setSure(false); }, [s]);
+  const s = useStore(ui, (v) => v.screen), set = useStore(ui, (v) => v.settings), prog = useStore(ui, (v) => v.progress), err = useStore(ui, (v) => v.error), coop = useStore(ui, (v) => v.coop); const hover = () => game.audio.ui('hover'), started = useStore(org, (v) => v.met), day = useStore(org, (v) => v.day), [sure, setSure] = useState(false); useEffect(() => { if (s !== 'menu') setSure(false); }, [s]);
   useEffect(() => {
     const back = () => { const v = ui.get(); if (v.coop) ui.set({ coop: false }); else if (v.dialogo) game.shoot?.cierra(); else if (v.bolsa) game.shoot?.bolsa(false); else if (v.phone) { if (!phoneBack.current?.()) game.shoot?.phone(false); } else if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
     const key = (e: globalThis.KeyboardEvent) => { if (e.defaultPrevented) return; if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.dataset.keys = ''; const flecha = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as const)[e.code as 'ArrowUp']; if (flecha && (!game.input.enabled || game.input.soft) && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); game.input.onMenu(flecha); return; } if (e.code === 'Escape' && !e.repeat && (!game.input.enabled || game.input.soft)) back(); }; addEventListener('keydown', key);
@@ -77,11 +77,11 @@ export function App({ game }: { game: Game }) {
     return () => { removeEventListener('keydown', key); removeEventListener('pointerdown', mouse); };
   }, [game]);
   return <>
-    <Layer on={s === 'cover'} className="shade"><div className="column"><div className="rise"><Wordmark /><p className="tagline">MONTA EL NEGOCIO. QUE NADIE SE ENTERE.</p></div><button className="btn" data-first style={{ marginTop: 'var(--s6)' }} onClick={() => game.toMenu()}>JUGAR</button></div></Layer>
-    <Layer on={s === 'menu' && !set && !coop} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: started ? 'CONTINUAR' : 'JUGAR', note: started ? `Día ${day}` : 'Empieza con 140 € y una cama prestada', run: () => game.career() }, { label: 'COOPERATIVO', note: 'Un pueblo, de dos a cuatro personas', run: () => ui.set({ coop: true }) }, ...(started ? [{ label: sure ? '¿BORRAR TODO?' : 'PARTIDA NUEVA', note: sure ? 'Pulsa otra vez para confirmar' : 'Desde cero', run: () => { if (sure) { resetOrg(); setSure(false); game.again(); } else setSure(true); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }]} /></div></Layer>
+    <Layer on={s === 'cover'} className="shade"><div className="column"><div className="rise"><Wordmark /><p className="tagline">TRES PRODUCTOS. UNA CIUDAD. NINGÚN TESTIGO.</p></div><button className="btn" data-first style={{ marginTop: 'var(--s6)' }} onClick={() => game.toMenu()}>JUGAR</button></div></Layer>
+    <Layer on={s === 'menu' && !set && !coop} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: started ? 'CONTINUAR' : 'JUGAR', note: started ? `Día ${day}` : '140 €, tres macetas y nadie que te conozca', run: () => game.career() }, { label: 'COOPERATIVO', note: 'Un pueblo, de dos a cuatro personas', run: () => ui.set({ coop: true }) }, ...(started ? [{ label: sure ? '¿BORRAR TODO?' : 'PARTIDA NUEVA', note: sure ? 'Pulsa otra vez para confirmar' : 'Desde cero', run: () => { if (sure) { resetOrg(); setSure(false); game.again(); } else setSure(true); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }]} /></div></Layer>
     {s === 'play' && <Hud />}{s === 'play' && <GameHud game={game} />}
-    <TravelCard /><Phone game={game} /><BolsaLayer game={game} /><Charla game={game} /><SlipLayer game={game} /><NightLayer game={game} />
-    <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Pausa</h2><Nav onHover={hover} items={[{ label: 'SEGUIR', run: () => game.resume() }, ...(['prep', 'faena', 'cierre'].includes(phase) ? [{ label: 'LARGARSE', note: 'Sales a la calle sin cobrar', run: () => { game.resume(); game.shoot?.walkOff(); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }, { label: 'MENÚ PRINCIPAL', run: () => game.quit() }]} /></div></Layer>
+    <TravelCard /><Phone game={game} /><BolsaLayer game={game} /><Charla game={game} /><NightLayer game={game} />
+    <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Pausa</h2><Nav onHover={hover} items={[{ label: 'SEGUIR', run: () => game.resume() }, { label: 'AJUSTES', run: () => game.openSettings() }, { label: 'MENÚ PRINCIPAL', run: () => game.quit() }]} /></div></Layer>
     <SettingsSheet game={game} on={set} /><Together game={game} on={coop} />
     <Layer on={s === 'loading' || s === 'error'} className="loading"><div className="column"><Wordmark small />{s === 'error' ? <p>{err}</p> : <div className="bar" role="progressbar" aria-label="Cargando" aria-valuenow={Math.round(prog * 100)}><i style={{ transform: `scaleX(${prog})` }} /></div>}</div></Layer>
   </>;

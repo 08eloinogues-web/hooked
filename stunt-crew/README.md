@@ -1,6 +1,6 @@
 # BAJO MANO
 
-**Monta el negocio. Que nadie se entere.** En Villagrís la Ordenanza 47 prohíbe todo lo que brille de noche. Tú lo cultivas, lo envasas y lo vendes. Todo es inventado: plantas que cantan, niebla en frasco y trocitos de noche.
+**Tres productos. Una ciudad. Ningún testigo.** Simulador criminal de mundo abierto en Villagrís. Empiezas con una trastienda, tres macetas y 140 €. Los productos, las máquinas y los procesos son inventados: no se corresponden con nada real.
 
 ```
 npm install
@@ -9,7 +9,6 @@ npm run build       # comprueba los tipos y escribe dist/
 npm test            # motor, menús y controles, en WebGPU y WebGL 2 (necesita Playwright y Chromium)
 npm run test:org    # economía, producción, muebles, averías, inspecciones, equipo, móvil
 npm run test:mundo  # el pueblo: tiendas, coches, galería de tiro, Ledesma, propiedades, trabajo
-npm run test:play   # un robot juega los encargos (SEED=, DIFF=0..1, GPU=1)
 npm run test:coop   # dos partidas a la vez
 ```
 
@@ -36,12 +35,12 @@ Detrás de cada orden se puede poner el nombre de una prueba, y `LANES=1` las ha
 
 **Un pueblo abierto**, con centro, plaza, polígono, ensanche, chalets, parque, rotonda, gasolinera y puerto. Se entra en las tiendas, hay tráfico, vecinos con horario, día, noche y lluvia.
 
-**Tu local**, una trastienda al principio. Se amueblan, se abren armarios y cajones, se guarda dentro, y cada máquina trae su toma y su cable. Después, sala nocturna, garaje, puesto, caseta y una nave a la que mudarse.
+**Tu local**, una trastienda al principio. Se amueblan, se abren armarios y cajones, se guarda dentro, y cada máquina trae su toma y su cable. Después, cuarto trasero, garaje, puesto, caseta, lavandería y una nave a la que mudarse.
 
-**Producción en primera persona.** Tres especies de planta y tres productos, cada uno con su propio juego de manos.
+**Tres familias, nueve productos.** Vegetal (Rescoldo, Escarcha, Duermevela), polvo (Bruma, Óxido, Cobalto) y cristal (Noctis, Ámbar, Glaciar), cada uno en tres calidades. Se cultiva, se clasifica pieza a pieza, se trabaja en máquinas inventadas y se envasa a mano, en primera persona.
 
-**Pedidos, personal y territorio.** Contactos que regatean, trabajadores que se equivocan a la vista, averías, inspecciones, reputación por barrio y un balance cada noche.
+**Pedidos, personal y territorio.** Clientes con historial que regatean y cambian de trato, contactos que aparecen solos, trabajadores que se equivocan a la vista, averías, inspecciones, reputación por barrio y un balance cada noche.
 
-**Coches** con interior, mejoras y abolladuras. **Encargos** en la calle. **Móvil** con diez aplicaciones. **Cooperativo** de dos a cuatro.
+**Coches** con interior, mejoras y abolladuras. **Alijos** y venta en la calle. **Móvil** con diez aplicaciones. **Cooperativo** de dos a cuatro.
 
 Cómo funciona y por qué: [docs/DECISIONS.md](docs/DECISIONS.md). Licencias: [docs/CREDITS.md](docs/CREDITS.md).

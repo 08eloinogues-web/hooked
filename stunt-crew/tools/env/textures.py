@@ -51,9 +51,9 @@ def decals():
         if sp:
             for ch in s: d.text((x,y),ch,font=f,fill=fill,anchor=a); x += f.getlength(ch)+sp
         else: d.text((x,y),s,font=f,fill=fill,anchor=a)
-    for n, t, s in (('stage1','SALA DE CAMPANAS',146),('vehicles','VEHÍCULOS',150),('carga','CARGA Y DESCARGA',146),('props','ALMACÉN',160)): x,y,w,h = PX[n]; text(x+w/2,y+h/2,t,F('exp',s),(*PAPER,225),'mm',mw=w-40)
+    for n, t, s in (('stage1','NAVE 3',146),('vehicles','VEHÍCULOS',150),('carga','CARGA Y DESCARGA',146),('props','ALMACÉN',160)): x,y,w,h = PX[n]; text(x+w/2,y+h/2,t,F('exp',s),(*PAPER,225),'mm',mw=w-40)
     x,y,w,h = PX['control']; text(x+w/2,y+h/2,'OFICINA',F('exp',104),(*PAPER,235),'mm',mw=w-40)
-    x,y,w,h = PX['hotel']; text(x+w/2,y+h/2,'PENSIÓN LA LUNA',F('cond',150),(*YEL,255),'mm',mw=w-40)
+    x,y,w,h = PX['hotel']; text(x+w/2,y+h/2,'ZONA RESTRINGIDA',F('exp',90),(*PAPER,235),'mm',mw=w-40)
     x,y,w,h = rect('exit',(24,96,64,255)); text(x+30,y+h/2+4,'SALIDA',F('exp',84),PAPER); d.polygon([(x+420,y+50),(x+490,y+95),(x+420,y+140)],fill=PAPER)
     x,y,w,h = PX['warn_volt']; d.polygon([(x+w/2,y+8),(x+w-6,y+h-14),(x+6,y+h-14)],fill=(*YEL,255),outline=INK); d.polygon([(x+w/2,y+26),(x+w-24,y+h-26),(x+24,y+h-26)],fill=YEL,outline=INK,width=6); d.polygon([(x+104,y+62),(x+76,y+116),(x+98,y+116),(x+86,y+154),(x+118,y+100),(x+96,y+100)],fill=INK)
     x,y,w,h = PX['height']; text(x+w/2,y+h/2,'ALTILLO',F('exp',76),INK,'mm'); x,y,w,h = PX['bay2']; text(x+w/2,y+h/2,'PLAZA 02',F('exp',72),PAPER,'mm',mw=w-30)
@@ -63,18 +63,18 @@ def decals():
     for n, t in (('director','ENTRADA'),('crew','RECEPCIÓN')): x,y,w,h = PX[n]; text(x+w/2,y+h/2,t,F('exp',72),(*PAPER,245),'mm',mw=w-40)
     def box(n, l1, l2):
         x,y,w,h = PX[n]; d.rounded_rectangle((x+8,y+8,x+w-9,y+h-9),14,outline=(58,40,24,235),width=6); text(x+w/2,y+92,l1,F('exp',44),(58,40,24,235),'mm',mw=w-40); text(x+w/2,y+160,l2,F('reg',30),(58,40,24,235),'mm',mw=w-40)
-    box('box_fragile','FRÁGIL','TRATAR CON MIMO'); box('box_props','BOTONES','NO MIRAR DENTRO'); x,y,w,h = PX['box_up']
+    box('box_fragile','FRÁGIL','NO APILAR'); box('box_props','LOTE','VER ETIQUETA'); x,y,w,h = PX['box_up']
     for cx in (100,220): d.polygon([(x+cx,y+40),(x+cx+48,y+104),(x+cx+20,y+104),(x+cx+20,y+186),(x+cx-20,y+186),(x+cx-20,y+104),(x+cx-48,y+104)],fill=(58,40,24,235))
     d.rectangle((x+40,y+202,x+w-40,y+212),fill=(58,40,24,235))
     # office screens: the books, the plants, the routes
-    x,y,w,h = rect('screen_a',(12,13,15,255)); text(x+24,y+34,'CUENTAS',F('exp',24),PAPER); text(x+w-24,y+34,'BOTONES, S. L.',F('reg',18),(140,140,140),'rm'); R = random.Random(5)
+    x,y,w,h = rect('screen_a',(12,13,15,255)); text(x+24,y+34,'CUENTAS',F('exp',24),PAPER); text(x+w-24,y+34,'NAVE 3',F('reg',18),(140,140,140),'rm'); R = random.Random(5)
     for i in range(9): q = y+78+i*30; d.line((x+24,q+16,x+w-24,q+16),fill=(34,36,40)); d.rectangle((x+24,q-6,x+24+R.randint(70,190),q+4),fill=(96,98,102)); d.rectangle((x+300,q-6,x+300+R.randint(30,240),q+4),fill=ACC if i in (2,6) else (112,122,112)); text(x+w-24,q,str(R.randint(12,980))+' €',F('reg',18),PAPER,'rm')
     x,y,w,h = rect('screen_b',(10,12,14,255)); rs = np.random.default_rng(2)
     for c, col in enumerate(((190,70,50),(80,150,90),(70,110,180))):
         for i in range(0,300,3): v = int(60+50*math.sin(i*.03+c)+rs.integers(0,26)); d.line((x+20+i,y+350,x+20+i,y+350-v),fill=col)
     d.ellipse((x+350,y+40,x+610,y+300),outline=(70,74,78),width=2); [d.point((x+480+rs.normal()*38+20,y+170+rs.normal()*26-14),fill=(150,170,150)) for _ in range(1600)]
     for i in range(5): d.line((x+20,y+60+i*36,x+320,y+60+i*36),fill=(34,38,42)); 
-    text(x+20,y+30,'ZUMBIDO',F('exp',15),(140,140,140)); text(x+350,y+22,'BRILLO',F('exp',15),(140,140,140))
+    text(x+20,y+30,'CONSUMO',F('exp',15),(140,140,140)); text(x+350,y+22,'PRESENCIA',F('exp',15),(140,140,140))
     x,y,w,h = rect('screen_c',(16,19,20,255)); R = random.Random(9)                  # a street plan with today's run on it
     for i in range(7): d.line((x,y+30+i*56,x+w,y+18+i*58),fill=(52,56,58),width=7 if i%3 else 13)
     for i in range(10): d.line((x+20+i*68,y,x+34+i*66,y+h),fill=(52,56,58),width=7 if i%4 else 13)
@@ -82,7 +82,7 @@ def decals():
     def page(n, title, lines, fill=(232,229,222,255)):
         x,y,w,h = rect(n,fill); text(x+24,y+44,title,F('exp',30),INK); d.line((x+24,y+72,x+w-24,y+72),fill=INK,width=3); [d.rectangle((x+24,y+96+i*26,x+24+int((w-48)*random.Random(i+len(n)).uniform(.35,1)),y+103+i*26),fill=(120,118,114)) for i in range(lines)]
     page('call_sheet','TURNOS',14)
-    x,y,w,h = rect('poster_a',(*ACC,255)); text(x+28,y+70,'SE BUSCA',F('exp',74),PAPER,mw=w-56); text(x+28,y+140,'GATO',F('exp',74),PAPER,mw=w-56); d.polygon([(x,y+h),(x+w,y+300),(x+w,y+h)],fill=INK); d.ellipse((x+250,y+200,x+330,y+280),fill=PAPER); text(x+28,y+h-36,'RESPONDE A «ALCALDE»',F('cond',34),PAPER)
+    x,y,w,h = rect('poster_a',(222,220,212,255)); text(x+w/2,y+96,'PROHIBIDO',F('exp',70),INK,'mm',mw=w-56); text(x+w/2,y+168,'EL PASO',F('exp',70),INK,'mm',mw=w-56); d.ellipse((x+w/2-120,y+230,x+w/2+120,y+470),fill=(150,34,24)); d.rectangle((x+w/2-82,y+330,x+w/2+82,y+370),fill=PAPER); text(x+w/2,y+h-50,'SOLO PERSONAL AUTORIZADO',F('cond',34),INK,'mm',mw=w-40)
     x,y,w,h = rect('poster_b',(26,28,30,255)); [d.line((x+12+i*33,y+h-120,x+w*.3+i*15,y+180),fill=(60+i*8,58+i*6,54+i*4),width=9) for i in range(12)]; text(x+w/2,y+80,'APAGUE',F('exp',92),PAPER,'mm',mw=w-40); text(x+w/2,y+h-60,'LA LUZ',F('exp',92),ACC,'mm',mw=w-40)
     page('storyboard','ALBARÁN',12)
     # bleed colour under transparent pixels, then scuff the painted ones
@@ -104,7 +104,7 @@ def floor():
     for y in (-3.6,-5.2): line(1,[(-25,y),(10.4,y)],.1)
     line(1,[(-7.6,-3.6),(-7.6,16)],.1); line(1,[(-9.2,-3.6),(-9.2,9.4)],.1); line(1,[(10.4,-3.6),(10.4,2.2),(16.4,2.2)],.1); line(1,[(12.0,-5.2),(12.0,.6),(16.4,.6)],.1); line(1,[(10.4,-5.2),(12,-5.2)],.1)
     for x in np.arange(-24,10,1.6): line(1,[(x,-4.4),(x+.55,-4.4)],.07)
-    rect(0,-3.1,2.55,11.1,12.9,.1); hatch(0,-3.1,2.55,11.1,3.15); word(1,4,1.98,'CAMPANAS',.46)
+    hatch(1,-2.7,11.9,10.0,12.5,.6,.2); line(1,[(-2.7,11.9),(10.0,11.9)],.08)
     rect(0,-23,-16.8,-17,-13.6,.1); hatch(0,-23,-16.8,-17,-15.9,.6,.24); word(1,-20,-14.7,'NO APARCAR',.42)
     rect(1,-23.2,-12.2,-16.8,-5.8,.1); word(1,-20,-6.4,'02',.7); rect(1,-15.6,-15.4,-10.6,-7.8,.1); word(1,-11.3,-8.4,'03',.6)
     line(0,[(2,-14.2),(22,-14.2)],.1); line(0,[(2,-10.6),(16.6,-10.6)],.1); hatch(0,10.4,-14.2,12.2,-10.6,.6,.24); word(1,3.3,-12.4,'MUELLE',.62,90); rect(0,16.2,-10.0,19.8,-6.4,.1); word(1,14.9,-8.2,'CARGA',.42,90)
