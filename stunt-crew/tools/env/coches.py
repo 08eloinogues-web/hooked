@@ -22,6 +22,22 @@ MODELOS = {
  'furgoneta': dict(L=5.15,W=.985,H=2.18,xn=2.50,xt=-2.60,xf=1.62,xr=-1.52,RW=.345,B=.42,cowl=1.72,head=1.02,C=-1.10,rr=-2.50,dk=-2.57,Wr=.87,Wrr=1.0,belt=[(-2.6,1.24),(1.0,1.19),(1.7,1.13)],hood=[(1.6,1.16),(2.0,1.07),(2.3,.97),(2.5,.84)],deck=[(-2.60,1.26),(-2.585,1.56),(-2.57,1.90)],fd=(.97,.68,.34,0),
    plan=[(-2.60,.93),(-2.45,.985),(-1.7,1),(1.2,1),(1.9,.965),(2.3,.86),(2.50,.75)],cara=(-.05,.0,.015,.0,-.03),cola=(.0,.0,.0,.0,.0),z=(.24,.42,.60,.70),puertas=2,llanta='chapa',caida=.02,frente=.09,perfil=(.955,.985,.996,1.0,.995,.985),bow=.10,cubre=.16,plastico=True)}
 
+# el que Dov tiene siempre a medias: berlina con el capó suelto y el vano a la vista
+TALLER = {**MODELOS['turismo'],'xt':-2.22,'xf':1.33,'xr':-1.33,'RW':.33,'L':4.40,'cowl':.90,'head':.16,'C':-1.04,'rr':-1.62,'dk':-2.05,'belt':[(-2.25,.985),(-1.2,.965),(.8,.925)],'hood':[(.80,.950),(1.3,.943),(1.75,.905),(2.0,.865),(2.16,.775)],'deck':[(-2.22,1.0),(-2.05,1.03)],'plan':[(-2.22,.80),(-2.05,.90),(-1.7,.965),(-.8,1),(.9,1),(1.6,.975),(1.95,.90),(2.16,.76)]}
+def capo(k, c):
+    """El capó, aparte y con la bisagra en el origen (x .90, z .923): chapa, forro, canto y nervios."""
+    H0 = np.array((.90,0,.923)); m = len(k.bufs); R = Kit(); R.seg = 9; c.k = R
+    for sy in SY:
+        for r in (6,7,8):
+            for q in range(5): b = (.5,0,1,1) if q == 0 else (0,0,1,1); c.patch('car_paint',[(q,r,sy)],6,5,.001,b); c.patch('car_inner',[(q,r,sy)],6,5,-.022,b,back=True)
+    borde = [c.S((q,6,1),u,0)[0] for q in range(4,-1,-1) for u in np.linspace(1,.5 if q == 0 else 0,6)]+[c.S((0,r,1),.5,v)[0] for r in (6,7,8) for v in np.linspace(0,1,5)]; borde = borde+[p*np.array((1,-1,1)) for p in borde[::-1]]+[c.S((4,r,-1),1,v)[0] for r in (6,7,8) for v in np.linspace(0,1,5)]+[c.S((4,r,1),1,v)[0] for r in (8,7,6) for v in np.linspace(1,0,5)]
+    limpio = [borde[0]]; [limpio.append(p) for p in borde if np.linalg.norm(p-limpio[-1]) > .012]
+    n = len(limpio); cen = np.mean(limpio,0); V = [p for p in limpio]+[p-np.array((0,0,.023)) for p in limpio]; N = [norm((p-cen)*np.array((1,1,0))) for p in limpio]*2; F = [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    g = np.cross(V[F[0][1]]-V[F[0][0]],V[F[0][2]]-V[F[0][0]]); F = F if np.dot(g,N[0]) > 0 else [f[::-1] for f in F]; R.emit('car_paint',V,N,[(0,0)]*len(V),F)
+    [R.beam('car_inner',(1.0,s*.50,.905),(1.92,s*.30,.845),.05,.022) for s in SY]; [R.beam('car_inner',(x,-w,z),(x,w,z),.045,.022) for x,w,z in ((1.05,.50,.902),(1.85,.32,.85))]
+    for (g_,mm), b in R.bufs.items():
+        k.emit(mm,[p-H0 for p in np.concatenate([np.asarray(v).reshape(-1,3) for v in b.v])],np.concatenate([np.asarray(v).reshape(-1,3) for v in b.n]),np.concatenate([np.asarray(v).reshape(-1,2) for v in b.uv]),b.f)
+    c.k = k
 MODELOS['camion'] = {**MODELOS['furgoneta'],'xt':-3.25,'xr':-1.95,'L':5.80,'RW':.37,'rr':-3.15,'dk':-3.22,'deck':[(-3.25,1.26),(-3.235,1.56),(-3.22,1.90)],'plan':[(-3.25,.93),(-3.0,.985),(-1.7,1),(1.2,1),(1.9,.965),(2.3,.86),(2.50,.75)],'belt':[(-3.3,1.24),(1.0,1.19),(1.7,1.13)]}
 def caja(k, d):
     """La caja del camión, montada sobre el chasis detrás de la cabina."""
@@ -75,8 +91,8 @@ def asiento(k, x, y, w=.50, banco=False, alto=1.):
 def viste(k, c, kind):
     d = c.d; S = c.S; pick = lambda f: [n for n in c.cells if f(n)]; side = lambda n: n[0] not in ('F','T'); num = d['puertas']; van = kind in ('furgoneta','camion')
     faro = {('F',5,3),('F',6,3),(0,3)}; piloto = {('T',5,3),('T',6,3),(12,3)} if not van else {('T',5,3),('T',5,2)}
-    reja = {('F',7,3),('F',8,3)}|({('F',7,2),('F',8,2)} if kind in ('suv','berlina','furgoneta','camion') else set()); toma = {('F',7,0),('F',8,0)}|({('F',6,0)} if kind not in ('turismo','suv') else set())|({('F',7,1),('F',8,1)} if kind in ('turismo','suv') else set())|({('F',5,0),('F',5,1),('F',7,1),('F',8,1)} if kind == 'deportivo' else set())
-    V = {'par': [(5,r) for r in (6,7,8)], 'luna': [(10,r) for r in (6,7,8)] if not van else [], 'd1': [(6,5)], 'd2': [(8,5)] if num == 5 else [], 'q': [(9,5)] if kind in ('suv','turismo','berlina') else [], 'd3': [(8,5)] if num == 3 else []}
+    reja = {('F',7,3),('F',8,3)}|({('F',7,2),('F',8,2)} if kind in ('suv','berlina','furgoneta','camion') else set()); toma = {('F',7,0),('F',8,0)}|({('F',6,0)} if kind not in ('turismo','suv','taller') else set())|({('F',7,1),('F',8,1)} if kind in ('turismo','suv','taller') else set())|({('F',5,0),('F',5,1),('F',7,1),('F',8,1)} if kind == 'deportivo' else set())
+    V = {'par': [(5,r) for r in (6,7,8)], 'luna': [(10,r) for r in (6,7,8)] if not van else [], 'd1': [(6,5)], 'd2': [(8,5)] if num == 5 else [], 'q': [(9,5)] if kind in ('suv','turismo','berlina','taller') else [], 'd3': [(8,5)] if num == 3 else []}
     win = {q for v in V.values() for q in v}; pil = {(7,5)}|({(5,5)} if True else set())
     RUE = (c.xf,c.xr); bajo = d.get('plastico')
     for n in c.cells:
@@ -84,6 +100,9 @@ def viste(k, c, kind):
         if b in win or b in faro or b in piloto or b in reja or b in toma: continue
         lower = (side(n) and n[1] == 0) or (n[0] in 'FT' if isinstance(n[0],str) else False) and n[2] == 0
         tras = (n[0] in ('T','F') and n[2] == 0) or (side(n) and n[0] in (0,1,11,12) and n[1] == 0); mat = 'car_trim' if (lower and bajo) or tras or (b == (7,5) and not van) else 'car_paint'
+        if kind == 'taller' and side(n) and n[0] <= 4 and n[1] >= 6:
+            if n[0] == 0: c.patch(mat,[n],5,6,0,(0,0,.5,1))
+            continue
         if side(n) and n[1] <= 4 and n[0] in (1,2,3,4,8,9,10,11): c.arch(mat,n,RUE); c.arch('car_inner',n,RUE,4,4,-.028,True) if n[1] >= 2 else None
         else:
             hi = 6 if side(n) and n[1] >= 5 else 5; c.patch(mat,[n],hi,hi)
@@ -144,19 +163,19 @@ def viste(k, c, kind):
                 m = 'car_trim' if bajo else 'car_paint'; V1, N1 = [], []
                 for (x,z),(p,n) in W: r = norm(np.array((x-a,0,z-c.RW))); y = abs(p[1]); q = np.array((x,sy*y,z)); V1 += [q+r*(.034 if bajo else .004)+np.array((0,sy*.004,0)),q+np.array((0,sy*.007,0)),q+np.array((0,-sy*.05,0))-r*.0]; N1 += [np.array((0,sy,0))+r*.4,np.array((0,sy,0))-r*.5,-r]
                 N1 = [norm(n) for n in N1]; F1 = [t for i in range(len(W)-1) for t in ((3*i,3*i+3,3*i+4,3*i+1),(3*i+1,3*i+4,3*i+5,3*i+2))]; g = np.cross(V1[F1[0][1]]-V1[F1[0][0]],V1[F1[0][2]]-V1[F1[0][0]]); F1 = F1 if g[1]*sy > 0 else [f[::-1] for f in F1]; k.emit(m,V1,N1,[(0,0)]*len(V1),F1)
-            T = np.linspace(-.35,PI+.35,18); yi, yo = c.d['W']*.60, c.d['W']*.955; V2 = [(a+(c.RA+.002)*math.cos(t),sy*y,c.RW+(c.RA+.002)*math.sin(t)) for t in T for y in (yo,yi)]; V2.append((a,sy*yi,c.RW)); m = len(V2)-1; F2 = [(2*i,2*i+1,2*i+3,2*i+2) for i in range(17)]+[(m,2*i+3,2*i+1) for i in range(17)]; k.emit('car_well',V2,[(0,sy,0)]*len(V2),[(0,0)]*len(V2),F2); k.emit('car_well',V2,[(0,sy,0)]*len(V2),[(0,0)]*len(V2),[f[::-1] for f in F2])
+            T = np.linspace(-.35,PI+.35,18); yi, yo = c.d['W']*(.76 if kind == 'taller' else .60), c.d['W']*.955; V2 = [(a+(c.RA+.002)*math.cos(t),sy*y,c.RW+(c.RA+.002)*math.sin(t)) for t in T for y in (yo,yi)]; V2.append((a,sy*yi,c.RW)); m = len(V2)-1; F2 = [(2*i,2*i+1,2*i+3,2*i+2) for i in range(17)]+[(m,2*i+3,2*i+1) for i in range(17)]; k.emit('car_well',V2,[(0,sy,0)]*len(V2),[(0,0)]*len(V2),F2); k.emit('car_well',V2,[(0,sy,0)]*len(V2),[(0,0)]*len(V2),[f[::-1] for f in F2])
     hx = lambda x, y: c.top(x,y); cw = d['cowl']; xn, xt = d['xn'], d['xt']; W = d['W']
-    for sy in SY: c.seam(dens([(cw+.02,sy*W*.80),(xn-.42,sy*W*.76),(xn-.22,sy*W*.60)]),hx)
-    c.seam(dens([(xn-.22+.06*(1-(y/W/.6)**2),y) for y in np.linspace(-W*.6,W*.6,13)],.1),hx)
+    for sy in SY if kind != 'taller' else (): c.seam(dens([(cw+.02,sy*W*.80),(xn-.42,sy*W*.76),(xn-.22,sy*W*.60)]),hx)
+    kind == 'taller' or c.seam(dens([(xn-.22+.06*(1-(y/W/.6)**2),y) for y in np.linspace(-W*.6,W*.6,13)],.1),hx)
     if kind in ('berlina','deportivo'): [c.seam(dens([(d['dk']-.10,sy*W*.72),(xt+.16,sy*W*.70)]),hx) for sy in SY]
     fr = lambda y, z: c.front(y,z,-1)
-    if kind in ('turismo','suv'):
+    if kind in ('turismo','suv','taller'):
         zz = d['belt'][0][1]; c.seam(dens([(-W*.62,zz-.02),(-W*.66,zz*.72),(-W*.5,d['z'][1]+.12),(W*.5,d['z'][1]+.12),(W*.66,zz*.72),(W*.62,zz-.02)]),fr)
     if kind in ('berlina','deportivo'): c.seam(dens([(-W*.62,d['z'][2]+.03),(W*.62,d['z'][2]+.03)]),fr)
     if van: c.seam(dens([(0,d['z'][0]+.1),(0,2.0)]),fr); [c.seam(dens([(sy*W*.86,d['z'][0]+.12),(sy*W*.86,1.98)]),fr) for sy in SY]; (lambda h: h and k.box('car_trim',h[0]+np.array((-.012,0,0)),(.03,.05,.20),b=.01))(fr(-.09,1.06))
     # matrículas
     for sg in (1,-1):
-        h = c.front(0,d['z'][1]+(.045 if sg > 0 else .24 if kind in ('turismo','suv') else .06),sg)
+        h = c.front(0,d['z'][1]+(.045 if sg > 0 else .24 if kind in ('turismo','suv','taller') else .06),sg)
         if h: p, n = h; k.box('car_trim',(p[0]+sg*.010,0,p[2]),(.018,.54,.125),b=.004); k.box('matricula',(p[0]+sg*.020,0,p[2]),(.006,.52,.108),b=.002)
     # limpias, antena, escape, bajos
     for y0, y1 in ((.42,-.12),(-.10,-.62)) if not van else ((.55,-.1),(-.12,-.72)):
@@ -186,12 +205,13 @@ def viste(k, c, kind):
     r = c.top(d['head']-.02,0); r and k.box('car_trim',r[0]+np.array((-.06,0,-.10)),(.03,.22,.065),b=.012)
 
 def construye(kind, lod=0):
-    k = Kit(); k.seg = 9; c = Coche(k,**{**COMUN,**MODELOS[kind]}); c.lod = lod; viste(k,c,kind); return k, c
+    k = Kit(); k.seg = 9; c = Coche(k,**{**COMUN,**(TALLER if kind == 'taller' else MODELOS[kind])}); c.lod = lod; viste(k,c,kind); return k, c
 def main():
     import glb; out = sys.argv[1]; M = []; D = {}
     def suma(n, k): T = 0; [(M.append((f'{n}__{m}',m,dict(POSITION=np.concatenate(b.v),NORMAL=np.concatenate(b.n),TEXCOORD_0=np.concatenate(b.uv)),glb.tris(b.f)))) for (g,m), b in k.bufs.items()]; return sum(len(glb.tris(b.f)) for b in k.bufs.values())
-    for kind in MODELOS:
+    for kind in (*MODELOS,'taller'):
         k, c = construye(kind); d = c.d; a = suma(kind,k); b = suma(kind+'_l',construye(kind,1)[0]); r = Kit(); r.seg = 9; rueda(r,d['llanta'],d['RW'],.235 if kind == 'deportivo' else .20 if kind == 'turismo' else .22)
         D[kind] = dict(xf=d['xf'],xr=d['xr'],y=round(d['W']-.125,3),RW=d['RW'],L=d['L'],W=d['W'],H=d['H'],xn=d['xn'],xt=d['xt'],asiento=[round(d['head']-(.30 if d['H'] > 2 else .42),2),round(k.asz,3),round(d['W']*.44,2)],volante=[round(d['cowl']-.58,2),round(float(np.interp(d['cowl'],[p[0] for p in d['belt']],[p[1] for p in d['belt']]))-.08,2)],suelo=round(d['z'][0]+.09,2)); print(kind,a,'cerca',b,'lejos',suma(kind+'_r',r),'por rueda')
+    c = construye('taller')[1]; k = Kit(); k.seg = 9; capo(k,c); suma('taller_capo',k)
     glb.write(out,M); json.dump(D,open(os.path.splitext(out)[0]+'.json','w'))
 if __name__ == '__main__' and len(sys.argv) < 3: main()

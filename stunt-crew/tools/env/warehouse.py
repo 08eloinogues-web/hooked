@@ -151,7 +151,7 @@ def services(k):
         k.box('steel_black', np.array(c), (.62,.09,.24) if u[0] else (.09,.62,.24)); n = np.cross(u,(0,0,1)); decal(k, 'exit', np.array(c)+n*.047, .56, u)
     # stencilled zone names on the cladding
     decal(k, 'stage1', (4,Y-.06,8.35), 5.6, (1,0,0), off=.03); decal(k, 'vehicles', (-16,-Y+.06,8.35), 5.2, (-1,0,0), off=.03)
-    decal(k, 'stunts', (12,-Y+.06,4.55), 5.2, (-1,0,0), off=.05); decal(k, 'props', (-X+.06,9.5,4.6), 4.6, (0,1,0), off=.05)
+    decal(k, 'carga', (12,-Y+.06,4.55), 5.2, (-1,0,0), off=.05); decal(k, 'props', (-X+.06,9.5,4.6), 4.6, (0,1,0), off=.05)
 
 def lamp(k, x, y, z):
     k.cyl('steel_dark', (x,y,z+.34), (x,y,roof_z(y)-.2), .008, 5, seg=3)

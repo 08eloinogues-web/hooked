@@ -250,3 +250,5 @@ kbd { font: 700 var(--t-small)/1 var(--face); min-width: 2.1em; height: 2.1em; p
 .estante .botones .link { font-size: 11px; white-space: nowrap; }
 .nota { font-size: 12px; opacity: .65; margin: 0 0 8px; }
 .body h4 > small { margin-left: .7em; color: var(--mute); font-weight: 440; }
+
+.plano .espera { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #9a978f; font-size: 13px; }

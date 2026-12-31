@@ -22,6 +22,6 @@ def write(path, meshes):
             A[k] = add(np.ascontiguousarray(v, 'f4'), 34962, {2:'VEC2',3:'VEC3',4:'VEC4'}[v.shape[1]], 5126, k == 'POSITION')
         T = tris(f) if not isinstance(f, np.ndarray) else f.astype('u4')
         ms.append(dict(name=name, primitives=[dict(attributes=A, indices=add(T.ravel(), 34963, 'SCALAR', 5125), material=mats.index(mat))])); nodes.append(dict(name=name, mesh=len(ms)-1))
-    j = dict(asset=dict(version='2.0', generator='stunt-crew'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=ms, materials=[dict(name=m) for m in mats], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])
+    j = dict(asset=dict(version='2.0', generator='bajo-mano'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=ms, materials=[dict(name=m) for m in mats], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])
     J = json.dumps(j, separators=(',',':')).encode(); J += b' '*(-len(J) % 4)
     open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28+len(J)+len(blob)) + struct.pack('<II', len(J), 0x4E4F534A) + J + struct.pack('<II', len(blob), 0x004E4942) + blob)

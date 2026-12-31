@@ -51,7 +51,7 @@ def decals():
         if sp:
             for ch in s: d.text((x,y),ch,font=f,fill=fill,anchor=a); x += f.getlength(ch)+sp
         else: d.text((x,y),s,font=f,fill=fill,anchor=a)
-    for n, t, s in (('stage1','SALA DE CAMPANAS',146),('vehicles','VEHÍCULOS',150),('stunts','CARGA Y DESCARGA',146),('props','ALMACÉN',160)): x,y,w,h = PX[n]; text(x+w/2,y+h/2,t,F('exp',s),(*PAPER,225),'mm',mw=w-40)
+    for n, t, s in (('stage1','SALA DE CAMPANAS',146),('vehicles','VEHÍCULOS',150),('carga','CARGA Y DESCARGA',146),('props','ALMACÉN',160)): x,y,w,h = PX[n]; text(x+w/2,y+h/2,t,F('exp',s),(*PAPER,225),'mm',mw=w-40)
     x,y,w,h = PX['control']; text(x+w/2,y+h/2,'OFICINA',F('exp',104),(*PAPER,235),'mm',mw=w-40)
     x,y,w,h = PX['hotel']; text(x+w/2,y+h/2,'PENSIÓN LA LUNA',F('cond',150),(*YEL,255),'mm',mw=w-40)
     x,y,w,h = rect('exit',(24,96,64,255)); text(x+30,y+h/2+4,'SALIDA',F('exp',84),PAPER); d.polygon([(x+420,y+50),(x+490,y+95),(x+420,y+140)],fill=PAPER)
@@ -87,7 +87,7 @@ def decals():
     page('storyboard','ALBARÁN',12)
     # bleed colour under transparent pixels, then scuff the painted ones
     a = np.asarray(A).copy(); nz = noise(2048,1.2,8,31); al = a[...,3]/255.; lettering = np.zeros((2048,2048),bool); 
-    for n in ('stage1','vehicles','stunts','props','control','director','crew','height','bay2','box_fragile','box_props','box_up','hotel'): x,y,w,h = PX[n]; lettering[y:y+h,x:x+w] = True; m = a[y:y+h,x:x+w,3] < 8; a[y:y+h,x:x+w,:3][m] = np.median(a[y:y+h,x:x+w,:3][~m],0)
+    for n in ('stage1','vehicles','carga','props','control','director','crew','height','bay2','box_fragile','box_props','box_up','hotel'): x,y,w,h = PX[n]; lettering[y:y+h,x:x+w] = True; m = a[y:y+h,x:x+w,3] < 8; a[y:y+h,x:x+w,:3][m] = np.median(a[y:y+h,x:x+w,:3][~m],0)
     al = np.where(lettering, al*np.clip((nz-.24)*7,0,1), al); a[...,3] = (al*255).astype('u1'); Image.fromarray(a).save(f'{OUT}/decals.webp', quality=88, method=6, exact=True)
 
 def floor():

@@ -65,7 +65,7 @@ export class Coop {
   post(o: Outcome, why: string) { this.cells.set('res:' + this.me, JSON.stringify({ ok: o.ok, goals: o.goals, performance: o.performance, time: o.time, damage: o.damage, accidents: o.accidents, why })); }
   /** The one result everybody is paid for, once everybody has one. */
   verdict(own: Outcome & { why: string }): (Outcome & { why: string; whose: string }) | null {
-    if (this.here.some((f) => !this.cells.get('res:' + f.id) && ['prep', 'take', 'cut'].includes(f.phase))) return null;
+    if (this.here.some((f) => !this.cells.get('res:' + f.id) && ['prep', 'faena', 'cierre'].includes(f.phase))) return null;
     const all = [{ ...own, whose: this.me }]; for (const f of this.here) { try { const r = JSON.parse(this.cells.str('res:' + f.id)) as Record<string, unknown>; const goals: Record<string, boolean> = {}; for (const k in r.goals as object) if (k.length < 30) goals[k] = (r.goals as Record<string, unknown>)[k] === true; all.push({ ok: r.ok === true, goals, performance: num(r.performance, 0, 1), time: Math.max(0.1, num(r.time, 60, 3600)), damage: Math.max(0, num(r.damage)), accidents: Math.max(0, num(r.accidents)), why: text(r.why, 120), whose: f.id }); } catch { /* they left before it arrived */ } }
     return all.find((r) => r.whose === this.lead) ?? all[0];
   }

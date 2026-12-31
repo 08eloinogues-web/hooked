@@ -46,11 +46,12 @@ function Status({ dark }: { dark: boolean }) { const m = useStore(org, (s) => Ma
 const progreso = (s: OrgState) => { const l = levelOf(s.rep), n = LEVELS[l + 1]; return { l, n, k: n ? (s.rep - LEVELS[l].rep) / (n.rep - LEVELS[l].rep) : 1 }; };
 function Home({ open }: { open: (a: App, e: HTMLElement) => void }) {
   const s = useOrg(), { l, k } = progreso(s); const next = s.orders.filter((o) => o.state !== 'oferta').sort((a, b) => a.due - b.due)[0]; const badge: Partial<Record<App, number>> = { mensajes: unread(s), agenda: s.orders.filter((o) => o.state !== 'oferta' && o.due <= s.day).length, negocio: Object.values(s.machines).filter((m) => m!.broken).length };
-  const Icon = ({ a, i }: { a: (typeof APPS)[number]; i: number }) => <button data-first={i === 0 || undefined} style={{ animationDelay: i * 28 + 'ms' }} onClick={(e) => open(a.id, e.currentTarget)}><span className={'icon ' + a.id}><Glyph>{I[a.id]}</Glyph>{!!badge[a.id] && <em>{badge[a.id]}</em>}</span>{a.name}</button>;
+  // llamada, no componente: si fuera un componente nuevo en cada dibujo, el botón se recrearía cada segundo y perdería el clic y el foco
+  const icono = (a: (typeof APPS)[number], i: number) => <button key={a.id} data-first={i === 0 || undefined} style={{ animationDelay: i * 28 + 'ms' }} onClick={(e) => open(a.id, e.currentTarget)}><span className={'icon ' + a.id}><Glyph>{I[a.id]}</Glyph>{!!badge[a.id] && <em>{badge[a.id]}</em>}</span>{a.name}</button>;
   return <div className="home" style={{ backgroundImage: `url(${URL_}wall.webp)` }}>
     <button className="widget" onClick={(e) => open('finanzas', e.currentTarget)}><b>{euro(s.money)}</b><span>Día {s.day}</span><i><u style={{ width: k * 100 + '%' }} /></i><small>{LEVELS[l].name}</small></button>
     {next && <button className="ficha" onClick={(e) => open('agenda', e.currentTarget)}><img src={cara(next.who)} alt="" /><span><b>{next.n} de {PRODUCTS[next.p].name}</b><small>{NAMES[next.who].nick}, {dias(next.due - s.day)}</small></span></button>}
-    <div className="abajo"><div className="icons tres">{APPS.slice(0, 6).map((a, i) => <Icon key={a.id} a={a} i={i} />)}</div><div className="icons dock">{APPS.slice(6).map((a, i) => <Icon key={a.id} a={a} i={i + 6} />)}</div></div></div>;
+    <div className="abajo"><div className="icons tres">{APPS.slice(0, 6).map((a, i) => icono(a, i))}</div><div className="icons dock">{APPS.slice(6).map((a, i) => icono(a, i + 6))}</div></div></div>;
 }
 
 // ------------------------------------------------------------------ piezas comunes
@@ -143,8 +144,9 @@ function Inventario({ nav }: { nav: Nav }) {
 }
 
 // ------------------------------------------------------------------ propiedades y vehículos
+const Sitio = ({ img, name, city, text, children }: { img: string; name: string; city: string; text: string; children: ReactNode }) => <li><img src={foto(img)} alt="" /><div className="pie"><b>{name}</b><small>{city}</small></div><p>{text}</p>{children}</li>;
 function Propiedades({ nav }: { nav: Nav }) {
-  const s = useOrg(), L = levelOf(s.rep), nave = s.base === 'warehouse', sh = nav.game.shoot; const Sitio = ({ img, name, city, text, children }: { img: string; name: string; city: string; text: string; children: ReactNode }) => <li><img src={foto(img)} alt="" /><div className="pie"><b>{name}</b><small>{city}</small></div><p>{text}</p>{children}</li>;
+  const s = useOrg(), L = levelOf(s.rep), nave = s.base === 'warehouse', sh = nav.game.shoot;
   return <ul className="places"><Sitio img="trastienda" name="La trastienda" city={BARRIOS.centro.name} text={PLACES.trastienda.text}><div className="fila"><span className="own">{nave ? 'Tuya' : 'Tu base'}</span>{nave && !isMirror() && <button className="link" onClick={() => sh?.mudar('trastienda')}>Trasladarse aquí</button>}</div></Sitio>
     {PROPERTY_IDS.map((p) => { const P = PROPERTIES[p], mine = has(p, s), at = SITIOS[p], n = precioLocal(p, s); return <Sitio key={p} img={P.photo} name={P.name} city={BARRIOS[P.barrio].name} text={P.gives + '.'}>{mine ? <div className="fila"><span className="own">{p === 'nave' && nave ? 'Tu base' : 'Tuyo'}</span>{p === 'nave' && !nave && !isMirror() && <button className="link" onClick={() => sh?.mudar('warehouse')}>Trasladarse aquí</button>}{!!P.gana && <span className="gana">+{euro(P.gana)} al día</span>}</div> : L < P.level ? <Cierre level={P.level} /> : <div className="act"><Comprar nav={nav} a={{ t: 'local', id: p }} price={n} /><span className="precio"><b>{n < P.price && <s>{euro(P.price)}</s>}{euro(n)}</b><small>{euro(P.rent)} al día</small></span>{at && <button className="link" onClick={() => { sh?.marca({ p: [at[0], 1.9, at[1]], name: P.name }); sh?.phone(false); }}>Ir a verlo</button>}</div>}</Sitio>; })}</ul>;
 }

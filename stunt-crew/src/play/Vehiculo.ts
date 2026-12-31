@@ -45,6 +45,8 @@ function capa(): Record<string, THREE.Material> {
   const luna: N = vid(0x0b0f11, 0.42); luna.opacityNode = mix(float(0.36), float(0.8), abs((normalView as N).z).oneMinus().pow(3)); return (CAPA = { luna, lente: vid(0xb8c2c8, 0.14), lenter: vid(0x7a0805, 0.5), faro: mate([0.62, 0.63, 0.65]), faro_on: luz(1, 0.93, 0.8, 9), freno: mate([0.3, 0.012, 0.008]), freno_on: luz(1, 0.04, 0.015, 1.5), freno_ya: luz(1, 0.05, 0.02, 7), ambar: mate([0.5, 0.15, 0.012]), ambar_on: int });
 }
 void positionWorld;
+/** El capó suelto del coche del taller, con la bisagra en el origen. */
+export function capo(st: Studio, p: Pintura) { const o = new THREE.Mesh(funde(st.autos.taller_capo)!, chapa(p)); o.castShadow = o.receiveShadow = true; return o; }
 /** Un vehículo a la vista: carrocería con interior, cuatro ruedas que giran y luces que se encienden. Origen en el suelo, +x adelante. */
 export class Vehiculo {
   root = new THREE.Group(); ruedas: THREE.Group[] = []; readonly d: Medidas; private capas: Record<string, THREE.Mesh> = {}; private luz = -1;

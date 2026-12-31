@@ -10,7 +10,7 @@ import type { Spot } from '../Production';
 import { clamp, Stage } from '../Stage';
 import { Board, Q, Truck, V, Work } from './Work';
 
-const ITEMS = ['trophy', 'duck', 'lens', 'vase', 'headpiece', 'script', 'gnome', 'alarm'] as const, NAME: Record<string, string> = { trophy: 'Trofeo', duck: 'Pato de goma', lens: 'Lupa', vase: 'Jarrón', headpiece: 'Busto de alguien', script: 'Libro de cuentas', gnome: 'Gnomo', alarm: 'Despertador', phone: 'Teléfono', foam: 'Espuma' };
+const ITEMS = ['trophy', 'duck', 'lens', 'vase', 'busto', 'cuentas', 'gnome', 'alarm'] as const, NAME: Record<string, string> = { trophy: 'Trofeo', duck: 'Pato de goma', lens: 'Catalejo', vase: 'Jarrón', busto: 'Busto de alguien', cuentas: 'Libro de cuentas', gnome: 'Gnomo', alarm: 'Despertador', phone: 'Teléfono', foam: 'Espuma' };
 /** how easily it breaks, and what is said about it */
 const BREAK: Record<string, [number, string]> = { vase: [1, 'El jarrón ahora es un puzle.'], gnome: [0.8, 'El gnomo ha perdido el gorro, y la cabeza que iba dentro.'], lens: [0.65, 'La lupa ve las cosas de otra manera.'], trophy: [0.3, 'El trofeo ahora es de segundo puesto.'], alarm: [0.35, 'El despertador está alterado.'] };
 const DEST = ['MUELLE 9', 'MERCERÍA', 'CASA DE MARA'], SIZE = ['s', 'm', 'l'] as const;
@@ -26,7 +26,7 @@ export class Fragile extends Work implements Cartero {
   }
   build() {
     const h = this.h, H = this.H, B: P3 = [-3, 0, 14.75]; h.fixture('packbench', ...B, Math.PI); h.solid(B[0], 0.41, B[2], 1.35, 0.412, 0.43); h.solid(B[0], 1.266, B[2] + 0.47, 1.35, 0.07, 0.13); h.solid(B[0], 0.6, B[2] + 0.62, 1.35, 1.2, 0.02);
-    H.zones.push({ x: B[0], z: 13.4, r: 2.6, text: 'Trabajar con las manos' }, { x: -7.5, z: 6, r: 3.4, text: 'Cargar' }); const top = 0.826; const shelf = this.rng.shuffle(ITEMS); shelf.forEach((k, i) => H.thing('i.' + k, k, B[0] + 1.15 - i * 0.325, 1.336 + KINDS[k].half[1] + 0.004, B[2] + 0.45, (k === 'script' ? Math.PI / 2 : Math.PI) + (this.rng() - 0.5) * (k === 'script' ? 0.2 : 0.7)));
+    H.zones.push({ x: B[0], z: 13.4, r: 2.6, text: 'Trabajar con las manos' }, { x: -7.5, z: 6, r: 3.4, text: 'Cargar' }); const top = 0.826; const shelf = this.rng.shuffle(ITEMS); shelf.forEach((k, i) => H.thing('i.' + k, k, B[0] + 1.15 - i * 0.325, 1.336 + KINDS[k].half[1] + 0.004, B[2] + 0.45, (k === 'cuentas' ? Math.PI / 2 : Math.PI) + (this.rng() - 0.5) * (k === 'cuentas' ? 0.2 : 0.7)));
     for (let i = 0; i < 4; i++) H.thing('foam' + i, 'foam', -0.95, 0.055 + i * 0.107, 15.1, 0.1 * i); const sizes = this.rng.shuffle(SIZE); sizes.forEach((s, i) => this.carton('c' + i, s, [-5.0, 0.0, -0.35][i], [13.2, 15.3, 13.6][i], this.rng() * 0.6)); if (this.orders.length > 1) this.carton('c3', 'l', 0.7, 14.5, 0.2);
     H.thing('tape', 'tapegun', B[0] - 1.1, top + 0.07, B[2] - 0.12, 2.6); for (let i = 0; i < 3; i++) this.newLabel(i, B[0] + 0.62 + i * 0.2, top + 0.008, B[2] - 0.2 + (i % 2) * 0.05); H.stickers.push({ kinds: ['label0', 'label1', 'label2'], onto: (o) => o.kind.startsWith('pack_'), stuck: (l, onto, p, q) => { const c = this.cartons.find((k) => k.pack === onto)!; H.cells.set('label:' + c.id, JSON.stringify([l.kind, l.net, ...p.toArray().map(q3), ...q.toArray().map(q3)])); } });
     this.board = new Board(h, -5.35, 15.1, Math.PI - 0.5); this.write(); this.truck = new Truck(h, -7, 6); this.straps();

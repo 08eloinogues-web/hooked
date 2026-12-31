@@ -67,7 +67,7 @@ ALB.update(cardboard_edge=(.2,.14,.08), fabric_mat=(.05,.055,.065))
 if __name__ == '__main__':       # python scene.py out_dir samples name...
     out, spp, only = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
     import json; k = W.build(); sc, objs, lights, dens = make(k); print('texels/m', dens, 'charts', len(k.charts))
-    V = dict(cover=((-12.5,-9.5,1.7),(3,6,3.0),58), stage=((3,-4.5,1.8),(4,12,2.8),60), stunt=((8,-4,2.2),(20,-11,2),65), vehicle=((-8,-4,2),(-18,-13,1.5),65), props=((-10,1.5,2),(-22,12,2),65), east=((9,1,2),(24,10,3),65), back=((12,15.4,2),(0,13.5,2.3),70), wide=((-24,-15.5,7.5),(8,6,1),75))
+    V = dict(cover=((-12.5,-9.5,1.7),(3,6,3.0),58), stage=((3,-4.5,1.8),(4,12,2.8),60), carga=((8,-4,2.2),(20,-11,2),65), vehicle=((-8,-4,2),(-18,-13,1.5),65), props=((-10,1.5,2),(-22,12,2),65), east=((9,1,2),(24,10,3),65), back=((12,15.4,2),(0,13.5,2.3),70), wide=((-24,-15.5,7.5),(8,6,1),75))
     sc.cycles.samples = spp
     V = getattr(W, 'VIEWS', V)
     for n, (p, l, f) in V.items():

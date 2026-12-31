@@ -49,14 +49,7 @@ def gear():
     k = new('crank'); k.lathe('steel_galv',[(0,-.03),(.04,-.03),(.04,.04),(0,.05)],16,axis=1); k.beam('steel_galv',(0,-.02,0),(0,-.02,.26),.035,.014); k.cyl('paint_accent',(0,-.02,.26),(0,-.16,.26),.02,12,bev=.004)
     k = new('lever'); k.box('steel_galv',(0,-.03,.10),(.03,.02,.22)); k.cyl('steel_galv',(-.05,0,0),(.05,0,0),.012,10); k.cyl('paint_accent',(-.06,-.035,.21),(.06,-.035,.21),.019,12,bev=.004)
     k = new('jerry'); k.box('paint_accent',(0,0,0),(.17,.34,.44),b=.03); [k.box('steel_dark',(0,-.06+j*.06,.26),(.014,.014,.07)) for j in range(3)]; k.box('steel_dark',(0,0,.295),(.016,.16,.016)); k.lathe('steel_dark',[(.03,0),(.03,.05),(0,.05)],10,(0,.13,.22))
-    for n, paint in (('car','car_paint'),('chaser','car_matte')):
-        k = new(n); k.push((0,0,-.55)); car.body(k,paint); n == 'car' and car.stripe(k);
-        if n == 'car':
-            for s in (-1,1): label(k,'seven',(-.02,s*.869,.60),.40,(1,0,0) if s < 0 else (-1,0,0),off=.012)
-        k.pop()
-    k = new('carwork'); k.push((0,0,-.55)); car.body(k,'car_paint',bonnet=False); car.stripe(k,bonnet=False); [label(k,'seven',(-.02,s*.869,.60),.40,(1,0,0) if s < 0 else (-1,0,0),off=.012) for s in (-1,1)]; k.pop()   # the same car with its bonnet off: work.py makes the bonnet and what is under it
-    k = new('wheel'); tyre(k,(0,0,0),1,.33,.21,rim=True); k.lathe('steel_galv',[(0,-.02),(.05,-.02),(.05,.02),(0,.02)],14,axis=1); [k.box('steel_alu',(math.cos(a)*.13,0,math.sin(a)*.13),(.19,.05,.045),R=roty(-a),b=.008) for a in np.arange(5)*2*math.pi/5]
-    k = new('bumper'); k.box('car_trim',(0,0,0),(.11,1.60,.15),b=.035); [k.box('car_trim',(-.10,s*.80,0),(.24,.08,.14),b=.03) for s in (-1,1)]
+    import coches; k = new('wheel'); k.push((0,0,0),rz=math.pi); coches.rueda(k,'diez',.33,.21); k.pop()   # la misma rueda que llevan los coches, vista hacia fuera
     import work; work.add(out, new, label); import organ; organ.add(out, new, label); import mundo; mundo.add(out, new, label); import plantas; plantas.add(out, new, label); import muebles; muebles.add(new, label); return out
 
 if __name__ == '__main__':
