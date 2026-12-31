@@ -16,7 +16,7 @@ import { Body, GESTURES, Mate, MODES } from './Mate';
 type News = [seq: number, e: string, id: string, v: Value, n: number, by: string];
 interface Friend { id: string; name: string; e: string; phase: string; heard: number; acked: number; mate: Mate; moving: Map<string, number[]>; at: number }
 export interface Call { n: number; id: ProductionId; d: Difficulty; seed: number; by: string }
-const FLOW = '*', ROOM = 2300, num = (v: unknown, d = 0, m = 1e4) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : d), text = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : ''), p3 = (v: unknown): P3 | null => (Array.isArray(v) && v.length === 3 ? [num(v[0]) / 1000, num(v[1]) / 1000, num(v[2]) / 1000] : null), mm = (v: number) => Math.round(v * 1000);
+const FLOW = '*', ROOM = 2300, num = (v: unknown, d = 0, m = 1e6) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-m, Math.min(m, v)) : d), text = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : ''), p3 = (v: unknown): P3 | null => (Array.isArray(v) && v.length === 3 ? [num(v[0]) / 1000, num(v[1]) / 1000, num(v[2]) / 1000] : null), mm = (v: number) => Math.round(v * 1000);
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3();
 
 /**
@@ -26,7 +26,7 @@ const _q = new THREE.Quaternion(), _p = new THREE.Vector3();
  *  - During a take each game runs its own physics, and the result everybody is paid for is agreed at the end.
  */
 export class Coop {
-  link: Link | null = null; code = ''; name = ''; friends = new Map<string, Friend>(); flow = new Cells(); epoch = ''; private seq = 1; private out: News[] = []; private pending = new Map<string, News[]>(); private t = 0; private age = 0; private streamT = 0; private live = new Set<string>(); private mine = new Set<string>(); private known = new Map<string, string>(); private stray = new Map<string, number>(); private gest = 0; private gestT = 0; private moving: [string, number[]][] = []; private set = new Map<string, number>();
+  link: Link | null = null; code = ''; name = ''; friends = new Map<string, Friend>(); flow = new Cells(); epoch = ''; private seq = 1; private out: News[] = []; private pending = new Map<string, News[]>(); private t = 0; private age = 0; private streamT = 0; private live = new Set<string>(); private mine = new Set<string>(); private known = new Map<string, string>(); private stray = new Map<string, number>(); private gest = 0; private gestT = 0; private moving: [string, number[]][] = []; private set = new Map<string, number>(); private base_ = new Map<string, number[]>(); private lean = 0; private loose = false;
   constructor(private g: Game) {}
   get on() { return !!this.link; }
   get me() { return this.link?.me ?? 'a'; }
@@ -50,7 +50,7 @@ export class Coop {
   get base(): PlaceId | null { const b = this.flow.str('base'); return b in PLACES ? (b as PlaceId) : null; }
   /** Everything on set has just been put down: from here on, news is about this. */
   start(epoch: string) {
-    if (!this.link) return; this.gather(); this.epoch = epoch; this.age = 0; this.live.clear(); this.mine.clear(); this.known.clear(); this.stray.clear(); this.set.clear(); this.moving = []; this.cells.me = this.me; const n: Record<string, number> = {}, names = this.g.shoot!.h.hands.names;
+    if (!this.link) return; this.gather(); this.epoch = epoch; this.age = 0; this.live.clear(); this.mine.clear(); this.known.clear(); this.stray.clear(); this.set.clear(); this.base_.clear(); this.lean = 0; this.moving = []; this.cells.me = this.me; const n: Record<string, number> = {}, names = this.g.shoot!.h.hands.names;
     for (const o of this.g.props.list) { if (!o.net) { o.net = `${o.kind}.${(n[o.kind] = (n[o.kind] ?? 0) + 1)}`; names.set(o.net, o); } this.known.set(o.net, o.kind); }
     const w = this.pending.get(epoch); this.pending.clear(); if (w) for (const q of w) this.cells.hear(q[2], q[3], q[4], q[5]);
   }
@@ -68,23 +68,25 @@ export class Coop {
   }
   ready(what: string) { this.cells.set('ready:' + what + ':' + this.me, 1); return this.waiting(what).length === 0; }
   waiting(what: string) { return this.here.filter((f) => !this.cells.num('ready:' + what + ':' + f.id)).map((f) => f.name); }
+  /** Two people cannot stand in the same place, but they can lean out of each other's way. */
+  aside(c: { x: number; z: number }) { const s = this.g.player.s; if (s.mode !== 'ground' || this.g.shoot!.h.at || this.g.shoot!.h.hands.busy) return; for (const f of this.here) { if (!f.mate.visible) continue; const x = s.x - f.mate.s.x, z = s.z - f.mate.s.z, d = Math.hypot(x, z); if (d < 0.5) { const k = (0.7 * (1 - d / 0.5)) / Math.max(d, 0.05); c.x += x * k; c.z += z * k; } } }
   gesture(g: Gesture) { this.gest = GESTURES.indexOf(g); this.gestT = 2.2; }
 
   // ------------------------------------------------------------------ handing things over
   private near(eye: THREE.Vector3, dir: THREE.Vector3, cone: number) { let b: Friend | null = null, best = cone; for (const f of this.here) { if (!f.mate.visible) continue; _p.set(f.mate.s.x, f.mate.s.y + 1.15, f.mate.s.z).sub(eye); const d = _p.length(); if (d > 2) continue; const k = _p.dot(dir) / d; if (k > best) { best = k; b = f; } } return b; }
   /** Somebody within reach, being looked at. */
   taker(eye: THREE.Vector3, dir: THREE.Vector3, cone = 0.88) { const f = this.link && this.near(eye, dir, cone); return f ? { id: f.id, name: f.name } : null; }
-  give(o: Prop, to: string) { if (!o.net) return; this.mine.delete(o.net); this.cells.set('own:' + o.net, to); }
+  give(o: Prop, to: string) { if (!o.net) return; this.mine.delete(o.net); this.cells.set('own:' + o.net, to); this.stray.set(o.net, -90); }
 
   // ------------------------------------------------------------------ every tick
   /** Loose things, after physics. */
   tick(dt: number) {
     if (!this.link) return; this.t += dt; this.age += dt; this.gestT -= dt; for (const f of this.friends.values()) { f.mate.hear(f.e === this.epoch && this.epoch ? f.mateBody ?? null : null); f.mate.tick(dt); }
     const s = this.g.player.s; if (this.gestT > 0 && s.mode === 'ground' && !s.carrying && !this.g.shoot?.h.hands.on && s.speed < 0.4) gesturing(s, GESTURES[this.gest], 1, this.t, null); else if (this.gestT > -0.1 && this.gestT <= 0 && !this.g.shoot?.h.at) s.handL = s.handR = null;
-    const ph = this.g.shoot?.phase; if (!this.g.shoot?.ready || !(ph === 'office' || ph === 'prep') || !this.here.length) return; this.things(dt);
+    const ph = this.g.shoot?.phase; if (!this.g.shoot?.ready || !(ph === 'office' || ph === 'prep') || !this.here.length) { if (this.loose) { this.loose = false; for (const o of this.g.props.list) if (o !== this.g.shoot?.h.hands.held && o.body.gravityScale() !== 1) o.body.setGravityScale(1, true); } return; } this.loose = true; this.things(dt);
   }
   private things(dt: number) {
-    const sh = this.g.shoot!, H = sh.h.hands, P = this.g.player, C = this.cells, lead = this.lead, out: [string, number[], number][] = []; const seen = new Set<string>();
+    const sh = this.g.shoot!, H = sh.h.hands, P = this.g.player, C = this.cells, lead = this.lead, out: [string, number[], number][] = []; const seen = new Set<string>(), astray: [Prop, number[]][] = [];
     for (const o of [...this.g.props.list]) {
       if (!o.net) continue; const net = o.net; seen.add(net); if (!this.known.has(net)) this.known.set(net, o.kind);
       const held = H.held === o || P.held === o, own = C.str('own:' + net) || lead;
@@ -93,20 +95,27 @@ export class Coop {
       if (H.sockets.some((q) => q.by === o) || sh.h.slots.some((q) => q.by === o)) { this.live.delete(net); continue; }
       if (own === this.me) {
         if (!this.mine.has(net) && C.str('own:' + net) === this.me) { this.mine.add(net); this.caught(o); continue; } this.mine.add(net); const v = o.body.linvel(), sp = Math.hypot(v.x, v.y, v.z); if (o.body.gravityScale() !== 1) o.body.setGravityScale(1, true);
-        if (!o.body.isSleeping() && sp > 0.03) { this.live.add(net); out.push([net, pack(o), sp]); } else if (this.live.delete(net)) C.set('at:' + net, pack(o).join()); continue;
+        if (!o.body.isSleeping() && sp > 0.03) { this.live.add(net); out.push([net, pack(o), sp]); } else { const w = this.base_.get(net); if (!w && this.age > 1.5 && !this.live.has(net)) this.base_.set(net, pack(o)); else if (this.live.has(net) || (w && apart(w, o) > 0.02)) { this.live.delete(net); const a = pack(o); this.base_.set(net, a); C.set('at:' + net, a.join()); } } continue;
       }
       this.mine.delete(net); const f = this.friends.get(own), m = f && f.e === this.epoch ? f.moving.get(net) : undefined;
       if (m) { this.set.set(net, -1); this.stray.delete(net); this.follow(o, m, dt); continue; } if (o.body.gravityScale() !== 1) { o.body.setGravityScale(1, true); }
-      const rest = C.str('at:' + net), key = hash(rest); if (rest && this.set.get(net) !== key) { this.set.set(net, key); const a = rest.split(',').map(Number); if (a.length === 7 && a.every(Number.isFinite)) this.rest(o, a); continue; }
+      const rest = C.str('at:' + net), key = hash(rest); if (rest && this.set.get(net) !== key) { this.set.set(net, key); const a = rest.split(',').map(Number); if (a.length === 7 && a.every(Number.isFinite)) { this.rest(o, a); this.base_.set(net, a); } continue; }
+      const w = this.base_.get(net); if (!w) { if (this.age > 1.5) this.base_.set(net, pack(o)); continue; }
       // it is moving here and nowhere else: the nearest person must have knocked it
-      const v = o.body.linvel(); if (this.age > 2 && !o.body.isSleeping() && Math.hypot(v.x, v.y, v.z) > 0.35) { const n = (this.stray.get(net) ?? 0) + 1; this.stray.set(net, n); const d = (x: number, z: number) => Math.hypot(x - o.pos.x, z - o.pos.z), me = d(P.s.x, P.s.z); if (n > 4 && me < 3 && this.here.every((q) => me < d(q.mate.s.x, q.mate.s.z))) { this.stray.delete(net); this.mine.add(net); C.set('own:' + net, this.me); } } else this.stray.delete(net);
+      const v = o.body.linvel(); if (this.age > 2 && !o.body.isSleeping() && Math.hypot(v.x, v.y, v.z) > 0.35) { const n = (this.stray.get(net) ?? 0) + 1; this.stray.set(net, n); const d = (x: number, z: number) => Math.hypot(x - o.pos.x, z - o.pos.z), me = d(P.s.x, P.s.z); if (n > 4 && me < 3 && this.here.every((q) => me < d(q.mate.s.x, q.mate.s.z))) { this.stray.delete(net); this.mine.add(net); C.set('own:' + net, this.me); } } else if ((this.stray.get(net) ?? 0) >= 0) this.stray.delete(net); else this.stray.set(net, this.stray.get(net)! + 1);
+      // it has settled somewhere else here: go by what its owner says
+      if (apart(w, o) > 0.025) astray.push([o, w]);
     }
+    // all at once, or a pile would keep pushing its own pieces back out of place
+    if (!astray.length) this.lean = 0; else if (++this.lean > 40) { this.lean = 0; for (const [o, w] of astray) this.rest(o, w); }
     for (const [net, kind] of this.known) if (!seen.has(net)) { this.known.delete(net); if (kind === 'crate') C.set('gone:' + net, 1); } for (const o of [...this.g.props.list]) if (o.kind === 'crate' && o.net && C.num('gone:' + o.net)) { this.known.delete(o.net); this.g.props.shatter(o); }
-    sh.h.tasks.forEach((t, i) => { if (!C.num('task:' + i) && t.done()) C.set('task:' + i, 1); }); sh.h.slots.forEach((s, i) => { const n = s.by?.net ?? '', was = C.str('slot:' + i); if (n && !was) C.set('slot:' + i, n); else if (!n && was && P.held?.net === was) C.set('slot:' + i, ''); });
+    this.report();
     out.sort((a, b) => b[2] - a[2]); this.moving = out.slice(0, 22).map(([n, a]) => [n, a]);
   }
+  /** What has been finished here. Also called on the way to a take, or the last thing done would stay a secret. */
+  report() { if (!this.link || !this.here.length) return; const sh = this.g.shoot!, C = this.cells, P = this.g.player; sh.h.tasks.forEach((t, i) => { if (!C.num('task:' + i) && t.done()) C.set('task:' + i, 1); }); sh.h.slots.forEach((s, i) => { const n = s.by?.net ?? '', was = C.str('slot:' + i); if (n && !was) C.set('slot:' + i, n); else if (!n && was && P.held?.net === was) C.set('slot:' + i, ''); }); }
   private follow(o: Prop, m: number[], dt: number) { const b = o.body; b.setGravityScale(0, true); const x = m[0] / 1000 - o.pos.x, y = m[1] / 1000 - o.pos.y, z = m[2] / 1000 - o.pos.z; if (x * x + y * y + z * z > 1.4) { this.rest(o, m); return; } const k = 0.3 / dt; b.setLinvel({ x: x * k, y: y * k, z: z * k }, true); _q.set(m[3], m[4], m[5], m[6]).normalize(); b.setRotation(_q.slerp(o.quat, 0.65).normalize(), true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
-  private rest(o: Prop, m: number[]) { const b = o.body; b.setTranslation({ x: num(m[0]) / 1000, y: num(m[1]) / 1000, z: num(m[2]) / 1000 }, true); if (Math.abs(m[3]) + Math.abs(m[4]) + Math.abs(m[5]) + Math.abs(m[6]) > 100) b.setRotation(_q.set(m[3], m[4], m[5], m[6]).normalize(), true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+  private rest(o: Prop, m: number[]) { const b = o.body; b.setTranslation({ x: num(m[0]) / 1000, y: num(m[1]) / 1000, z: num(m[2]) / 1000 }, true); if (Math.abs(m[3]) + Math.abs(m[4]) + Math.abs(m[5]) + Math.abs(m[6]) > 100) b.setRotation(_q.set(m[3], m[4], m[5], m[6]).normalize(), true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); o.moving = true; b.sleep(); }
   /** It has been put into my hands. If they are full, it lands on my feet. */
   private caught(o: Prop) { const sh = this.g.shoot!, H = sh.h.hands, P = this.g.player; o.body.setGravityScale(1, true); H.pop('Got it'); this.g.audio.cloth(1); if (H.on && !H.held) H.take(o, false); else if (!H.on && !P.held && KINDS[o.kind].carry && P.s.mode === 'ground') P.pickup(o); }
 
@@ -135,8 +144,9 @@ export class Coop {
     if (Array.isArray(s.o)) for (const q of s.o.slice(0, 200) as News[]) { if (!Array.isArray(q) || q.length !== 6 || typeof q[0] !== 'number' || q[0] <= f.heard) continue; f.heard = q[0]; if (typeof q[1] !== 'string' || typeof q[2] !== 'string' || !['string', 'number', 'boolean'].includes(typeof q[3]) || typeof q[4] !== 'number' || typeof q[5] !== 'string' || q[5] === this.me && q[2].startsWith('res:')) continue;
       if (q[1] === FLOW) this.flow.hear(q[2], q[3], q[4], q[5]); else if (q[1] === this.epoch && this.epoch) this.cells.hear(q[2], q[3], q[4], q[5]); else { const w = this.pending.get(q[1]) ?? []; w.push(q); this.pending.set(q[1], w.slice(-900)); if (this.pending.size > 6) this.pending.delete(this.pending.keys().next().value!); } }
   }
-  draw(dt: number, amb: (x: number, z: number) => number, hide: boolean) { for (const f of this.friends.values()) { if (hide) { const v = f.mate.visible; f.mate.visible = false; f.mate.draw(dt, 1); f.mate.visible = v; } else f.mate.draw(dt, amb(f.mate.s.x, f.mate.s.z)); } }
+  draw(dt: number, amb: (x: number, z: number) => number, hide: boolean) { for (const f of this.friends.values()) { if (hide) { const v = f.mate.visible; f.mate.visible = false; f.mate.draw(dt, 1); f.mate.visible = v; } else f.mate.draw(dt, amb(f.mate.s.x, f.mate.s.z), this.g.view.camera.position); } }
 }
 interface Friend { mateBody?: Body }
+const apart = (a: number[], o: Prop) => Math.hypot(a[0] / 1000 - o.pos.x, a[1] / 1000 - o.pos.y, a[2] / 1000 - o.pos.z);
 const pack = (o: Prop) => [mm(o.pos.x), mm(o.pos.y), mm(o.pos.z), mm(o.quat.x), mm(o.quat.y), mm(o.quat.z), mm(o.quat.w)];
 const hash = (s: string) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };

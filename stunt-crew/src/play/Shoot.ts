@@ -91,7 +91,7 @@ export class Shoot {
   // ------------------------------------------------------------------ takes
   private snapshot() { this.snap = this.g.props.list.map((o) => ({ kind: o.kind, p: o.pos.clone(), q: o.quat.clone() })); }
   private toTake(first: boolean) {
-    const g = this.g, j = this.job!; if (first) { this.h.leave(); g.player.drop(0); this.snapshot(); } this.take++; g.props.clear(); for (const o of this.snap) g.props.spawn(o.kind, [o.p.x, o.p.y, o.p.z], 0, o.q); this.h.clearTimers(); this.h.slots = []; this.h.stations = []; this.h.vessels = []; for (const m of this.h.markers) m.group.visible = false; g.audio.silence(); g.player.onUse = () => false; for (const k of Object.keys(this.cast) as Who[]) { const q = j.crew[k]; this.cast[k].put(q.x, 0, q.z, q.yaw); } j.begin(this.take); this.still = 0; this.agreed = null; this.judged = false; ui.set({ take: this.take, verdict: null, clock: '' });
+    const g = this.g, j = this.job!; if (first) { this.g.coop.report(); this.h.leave(); g.player.drop(0); this.snapshot(); } this.take++; g.props.clear(); for (const o of this.snap) g.props.spawn(o.kind, [o.p.x, o.p.y, o.p.z], 0, o.q); this.h.clearTimers(); this.h.slots = []; this.h.stations = []; this.h.vessels = []; for (const m of this.h.markers) m.group.visible = false; g.audio.silence(); g.player.onUse = () => false; for (const k of Object.keys(this.cast) as Who[]) { const q = j.crew[k]; this.cast[k].put(q.x, 0, q.z, q.yaw); } j.begin(this.take); this.still = 0; this.agreed = null; this.judged = false; ui.set({ take: this.take, verdict: null, clock: '' });
   }
   private again() { if (this.busy) return; this.busy = true; ui.set({ verdict: null }); const g = this.g; this.queue = []; this.lineT = 0; g.blackout(async () => { this.toTake(false); const s = this.job!.start; if (g.player.s.mode === 'seat' && !this.job!.chase) g.player.seat(false); if (!this.job!.chase) { g.player.teleport(s.x, 0.02, s.z, s.yaw); g.cam.snap(s.yaw + Math.PI); g.anim.reset(); } g.settle(); this.busy = false; this.rollSoon(); }); }
   private rollSoon() { this.set('slate'); const j = this.job!, th = this.cast.theo; const s = j.start; th.watch({ x: s.x, z: s.z }); th.gesture('hail', 2.6); this.say('theo', `${j.c.title.toLowerCase().replace(/^./, (c) => c.toUpperCase())}, take ${this.take}.`, 'hail', null, true); }
@@ -124,14 +124,14 @@ export class Shoot {
     if (!this.ready) return c; const g = this.g, p = g.player, j = this.job; if (this.phase === 'rushes') { if (c.interact || c.jump) this.skip(); return c; } if (this.phase === 'travel' || this.phase === 'slip' || ui.get().phone) { if (ui.get().phone && p.s.mode === 'ground') this.hold_(); return still(c); }
     if (this.phase === 'slate' || (this.phase === 'cut' && this.t > 0.6)) { const s = j!.start; if (this.phase === 'slate' && Math.hypot(c.x, c.z) > 0.3 && this.t > 0.8 && this.falseStarts < 2 && !j!.chase) { this.falseStarts++; this.say('mara', this.falseStarts === 1 ? 'I have not said it yet. I say it, then you go.' : 'The word is ACTION. You will know it. It is loud.', 'facepalm', null, true); this.t = -1.2; } c = still(c); if (this.phase === 'slate' && !j!.chase) p.dock = s; }
     if (this.phase === 'take') { p.dock = this.h.at ? p.dock : null; this.last = c; c = j!.drive(c); }
-    return this.h.before(c, this.phase === 'prep' || (this.phase === 'take' && !j!.work) || this.phase === 'places');
+    if (this.g.coop.here.length && this.phase !== 'slate') { c = { ...c }; this.g.coop.aside(c); } return this.h.before(c, this.phase === 'prep' || (this.phase === 'take' && !j!.work) || this.phase === 'places');
   }
   after() {
     if (!this.ready || this.phase === 'rushes') return; const dt = 1 / 60, p = this.g.player.s, j = this.job; this.t += dt; for (const a of Object.values(this.cast)) a.tick(dt, p); this.h.update(dt); j?.after(dt);
     if (this.phase === 'office') this.idling(dt); else if (this.phase === 'prep') this.preparing(); else if (this.phase === 'places') this.placing(dt);
     else if (this.phase === 'slate') { if (this.t > 2.5 && this.t - dt <= 2.5) this.say('mara', 'And...', '', null, true); if (this.t > 3.3) this.action(); }
     else if (this.phase === 'take') { j!.t += dt; j!.run(dt, { ...idle, ...this.last }); if (this.phase === 'take' && j!.over) this.wrapTake(); }
-    else if (this.phase === 'cut' && this.t > this.cutAt) this.judging();
+    else if (this.phase === 'cut' && !this.busy && this.t > this.cutAt) this.judging();
     if (this.rushes.recording) this.rushes.sample([p, ...Object.values(this.cast).map((a) => a.s)]);
   }
   /** One verdict for everybody on set, whoever's take it was. */
