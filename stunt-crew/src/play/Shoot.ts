@@ -137,7 +137,7 @@ export class Shoot {
   /** One verdict for everybody on set, whoever's take it was. */
   private judging() {
     const j = this.job!, c = this.g.coop; if (!this.judged) { this.judged = true; if (this.rushes.recording) this.rushes.stop(); if (c.on) c.post(this.take, j.outcome(this.take), j.why); }
-    if (!this.agreed) { const own = { ...j.outcome(this.take), why: j.why }, r = c.on ? c.verdict(this.take, j.work, own) : own; this.waiting = r ? '' : 'Waiting for the others'; if (!r) return; this.agreed = r; const who = 'whose' in r ? c.who(r.whose as string) : ''; ui.set({ verdict: { ok: r.ok, title: j.work ? (r.ok ? 'Job done' : 'Job over') : r.ok ? 'Good take' : 'No good', final: j.work, note: who && !j.work ? `${who} got it. ${r.why}` : r.why, score: Math.round((r.ok ? 40 : 0) + (j.c.goals.filter((q) => r.goals[q.id]).length / j.c.goals.length) * 60 * clamp(r.performance * 0.5 + 0.5)) } }); }
+    if (!this.agreed) { const own = { ...j.outcome(this.take), why: j.why }, r = c.on ? c.verdict(this.take, j.work, own) : own; this.waiting = r ? '' : 'Waiting for the others'; if (!r) return; this.agreed = r; const who = 'whose' in r ? c.who(r.whose as string) : ''; ui.set({ verdict: { ok: r.ok, title: j.work ? (r.ok ? 'Job done' : 'Job over') : r.ok ? 'Good take' : 'No good', final: j.work, note: !j.work && !r.ok ? own.why : who && !j.work ? `${who} got it. ${r.why}` : r.why, score: Math.round((r.ok ? 40 : 0) + (j.c.goals.filter((q) => r.goals[q.id]).length / j.c.goals.length) * 60 * clamp(r.performance * 0.5 + 0.5)) } }); }
     const n = c.here.length && !this.busy ? c.cells.str('next:' + this.take) : ''; if (n === 'print') this.print(); else if (n === 'again') this.retake();
   }
   last: Partial<Command> = {};

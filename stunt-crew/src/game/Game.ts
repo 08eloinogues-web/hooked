@@ -84,7 +84,7 @@ export class Game {
   resume() { this.audio.ui('select'); this.audio.duck(false); ui.set({ screen: 'play', settings: false }); this.input.enabled = true; this.input.lock(); }
   resetSet() { if (this.shoot?.ready) return; this.black(() => { this.player.drop(0); this.player.held = null; this.props.reset(); this.placeOnMark(); this.cam.snap(MARK.yaw + Math.PI); this.settle(); this.resume(); }); }
   /** A set shared with other people: the career, with company. */
-  async together(code: string, name: string) { ui.set({ coop: false }); await this.coop.join(code, name); if (!this.shoot?.ready) this.career(); }
+  async together(code: string, name: string) { ui.set({ coop: false }); await this.coop.join(code, name); while (this.black_) await new Promise((r) => setTimeout(r, 50)); if (this.coop.on && !this.shoot?.ready) this.career(); }
   quit() { this.coop.leave(); this.black(() => { if (this.shoot?.ready) { this.shoot.close(); this.goTo('warehouse'); this.props.layout = () => this.props.dress(); } this.player.drop(0); this.props.reset(); this.placeOnMark(); this.settle(); this.audio.duck(false); ui.set({ screen: 'menu', settings: false, prompts: [], zone: '' }); this.shots.cut('menu'); }); }
   settle() { for (let i = 0; i < 45; i++) this.tick(idleCommand()); }
   private pending: (() => void) | null = null;
