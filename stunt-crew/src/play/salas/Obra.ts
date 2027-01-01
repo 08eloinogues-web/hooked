@@ -47,6 +47,8 @@ export class Obra extends Taller {
   /** Del plano del local al mundo. */
   a(u: number, v: number): [number, number] { return [this.L.x + u, this.L.z - v]; }
   pano(m: THREE.Material, p: V3, s: V3, r: V3 = [0, 0, 0]) { const g = new THREE.BoxGeometry(...s).toNonIndexed(); g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r)).setPosition(...p)); g.applyMatrix4(this.M); let L = this.panos.get(m); if (!L) this.panos.set(m, (L = [])); L.push(g); }
+  /** Forrar con un dibujo cualquier forma que traiga sus propias coordenadas de textura. */
+  forra(m: THREE.Material, q: THREE.BufferGeometry, p: V3, r: V3 = [0, 0, 0]) { const g = q.index ? q.toNonIndexed() : q.clone(); g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r)).setPosition(...p)); g.applyMatrix4(this.M); let L = this.panos.get(m); if (!L) this.panos.set(m, (L = [])); L.push(g); }
   /** Suelo de un rectángulo del plano. Se pisa. */
   suelo(u0: number, v0: number, u1: number, v1: number, m: THREE.Material, y = 0, choca = true) { const [x0, z1] = this.a(u0, v0), [x1, z0] = this.a(u1, v1), q = this.M; this.M = new THREE.Matrix4(); this.pano(m, [(x0 + x1) / 2, y - 0.05, (z0 + z1) / 2], [x1 - x0, 0.1, z1 - z0]); this.M = q; if (choca) this.col.push({ p: [(x0 + x1) / 2, y - 0.5, (z0 + z1) / 2], h: [(x1 - x0) / 2, 0.5, (z1 - z0) / 2], q: [0, 0, 0, 1] }); }
   techo(u0: number, v0: number, u1: number, v1: number, y: number, m: THREE.Material) { const [x0, z1] = this.a(u0, v0), [x1, z0] = this.a(u1, v1), q = this.M; this.M = new THREE.Matrix4(); this.pano(m, [(x0 + x1) / 2, y + 0.06, (z0 + z1) / 2], [x1 - x0, 0.12, z1 - z0]); this.M = q; }

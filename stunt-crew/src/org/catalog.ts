@@ -174,7 +174,7 @@ export const VEHICLES: Record<VehicleId, { id: VehicleId; name: string; price: n
 export const VEHICLE_IDS = Object.keys(VEHICLES) as VehicleId[];
 
 // ------------------------------------------------------------------ lo que cabe en la bolsa
-export type ObjId = 'paquete' | 'producto' | 'glock' | 'cargador' | 'linterna' | 'cafe' | 'bombones' | 'periodico' | 'alijo' | 'bulto';
+export type ObjId = 'paquete' | 'producto' | 'glock' | 'cargador' | 'linterna' | 'cafe' | 'bombones' | 'periodico' | 'alijo' | 'bulto' | 'fruta' | 'comida' | 'bebida';
 export interface Obj { id: ObjId; name: string; text: string; tipo: 'mercancía' | 'arma' | 'herramienta' | 'consumible' | 'regalo'; price: number; level: number; /** cuántos caben en un hueco */ pila: number; model: string; uso?: string; tienda?: PersonId }
 export const OBJETOS: Record<ObjId, Obj> = {
   paquete: { id: 'paquete', name: 'Pedido preparado', text: 'Cerrado y con destinatario. Se entrega en mano.', tipo: 'mercancía', price: 0, level: 0, pila: 1, model: 'petate' }, producto: { id: 'producto', name: 'Género suelto', text: 'Para vender en la calle, pieza a pieza.', tipo: 'mercancía', price: 0, level: 0, pila: 8, model: 'rescoldo1' },
@@ -183,6 +183,8 @@ export const OBJETOS: Record<ObjId, Obj> = {
   cafe: { id: 'cafe', name: 'Café solo', text: 'Durante un rato corres más.', tipo: 'consumible', price: 3, level: 0, pila: 4, model: 'cafe', uso: 'Beber', tienda: 'marga' }, bombones: { id: 'bombones', name: 'Botella de reserva', text: 'Un detalle para un cliente. Mejora la relación.', tipo: 'regalo', price: 14, level: 0, pila: 3, model: 'bombones', tienda: 'salva' }, periodico: { id: 'periodico', name: 'El Faro de Villagrís', text: 'Entre líneas se aprende dónde hay controles y quién tiene prisa por vender.', tipo: 'consumible', price: 2, level: 0, pila: 2, model: 'periodico', uso: 'Leer', tienda: 'salva' },
   alijo: { id: 'alijo', name: 'Alijo abandonado', text: 'Alguien lo dejó escondido y no volvió. Dentro hay material.', tipo: 'mercancía', price: 0, level: 0, pila: 1, model: 'alijo', uso: 'Abrir' },
   bulto: { id: 'bulto', name: 'Bulto precintado', text: 'No es tuyo y no se abre. Hay quien lo espera.', tipo: 'mercancía', price: 0, level: 0, pila: 1, model: 'petate' },
+  // lo del supermercado
+  fruta: { id: 'fruta', name: 'Fruta', text: 'Fresca del día. Un bocado y a correr.', tipo: 'consumible', price: 2, level: 0, pila: 6, model: 'o_fruta', uso: 'Comer' }, comida: { id: 'comida', name: 'Comida', text: 'Algo para no pasar la tarde en ayunas.', tipo: 'consumible', price: 4, level: 0, pila: 4, model: 'o_comida', uso: 'Comer' }, bebida: { id: 'bebida', name: 'Bebida fría', text: 'De la cámara del supermercado.', tipo: 'consumible', price: 2, level: 0, pila: 4, model: 'o_bebida', uso: 'Beber' },
 };
 export const OBJ_IDS = Object.keys(OBJETOS) as ObjId[];
 
