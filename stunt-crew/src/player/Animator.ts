@@ -14,7 +14,7 @@ export type GroundProbe = (x: number, y: number, z: number) => number | null;
 export class Animator {
   phase = 0; onFootstep: (side: 0 | 1, speed: number) => void = () => {};
   private loco = pose(); private stand = pose(); private air = pose(); private cur = pose(); private out = pose(); private rec = pose();
-  private move = 0; private airW = 0; private crouch = 0; private crouchV = 0; private lean = 0; private turnLean = 0; private carryW = 0; private pushW = 0; private look = { y: 0, p: 0 }; private t = 0; private lands = 0; private jumps = 0;
+  private move = 0; private airW = 0; private crouch = 0; private crouchV = 0; private lean = 0; private turnLean = 0; private carryW = 0; private pushW = 0; private look = { y: 0, p: 0 }; /** nadie respira al mismo compás que el de al lado */ private t = Math.random() * 60; private lands = 0; private jumps = 0;
   private feet: Foot[] = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, fx: 0, fz: 0, fyaw: 0, t: 1, dur: 0.26 })); private planted = false; private ground = [0, 0]; private hipDrop = 0; private recW = 0; private shoveW = 0; private lastStep = 0;
 
   constructor(private m: CrewModel, private probe: GroundProbe) {}
@@ -39,15 +39,18 @@ export class Animator {
     c[P.hy] -= k; c[P.hz] -= k * 0.22; c[P.hp] += k * 0.9; c[P.sp] += k * 0.9; c[P.np] -= k * 1.3; c[P.laf] += k * 0.7; c[P.raf] += k * 0.7; c[P.laa] += k * 0.6; c[P.raa] += k * 0.6; c[P.lel] += k * 0.9; c[P.rel] += k * 0.9;
     // ------------------------------------------------ agacharse: cadera abajo, un pie adelantado, y hasta la rodilla si hay que llegar al suelo
     const a1 = smooth(Math.min(1, s.agacha)), a2 = smooth(Math.max(0, s.agacha - 1)), quieto = 1 - smooth(this.move); if (a1 > 0.001) { c[P.hy] -= a1 * 0.29 + a2 * 0.17; c[P.hz] -= a1 * 0.1; c[P.hp] += a1 * 0.34 + a2 * 0.16; c[P.sp] += a1 * 0.3 + a2 * 0.16; c[P.np] -= a1 * 0.5 + a2 * 0.12; const f = a1 * quieto; c[P.lfz] += f * 0.14 + a2 * 0.05; c[P.rfz] -= f * 0.2 + a2 * 0.08; c[P.rfp] -= f * 0.55 + a2 * 0.3; c[P.lfx] += f * 0.03; c[P.rfx] -= f * 0.03; c[P.laf] += a1 * 0.35; c[P.raf] += a1 * 0.35; c[P.lel] += a1 * 0.6; c[P.rel] += a1 * 0.6; }
+    // ------------------------------------------------ sentarse: los pies se quedan, el cuerpo se echa adelante y la cadera baja hacia atrás hasta el asiento
+    if (s.porte && !s.carrying) { const q = s.porte[0], w = smooth(this.move), B = s.porte[1]; c[P.sp] += q * 0.8; c[P.hp] += q * 0.3; c[P.np] -= q * 0.9; if (w > 0.01) { c[P.laf] *= 1 + (B - 1) * w; c[P.raf] *= 1 + (B - 1) * w; } }
+    const st = s.sentado ?? 0; if (st > 0.001) { const e = smooth(st), f = Math.sin(Math.PI * st), m = (k: number, v: number) => (c[k] += (v - c[k]) * e); m(P.hy, 0.56 - this.m.hipHeight); m(P.hz, -0.42); m(P.hp, -0.1); m(P.sp, 0.07 + Math.sin(t * 0.4) * 0.02); m(P.np, 0.04); m(P.hyaw, 0); m(P.hr, 0); c[P.hp] += f * 0.42; c[P.sp] += f * 0.42; c[P.np] -= f * 0.5; m(P.lfx, 0.125); m(P.rfx, -0.12); m(P.lfz, 0.06); m(P.rfz, 0.13); m(P.lfp, 0); m(P.rfp, 0); m(P.lfy, 0); m(P.rfy, 0); }
     // ------------------------------------------------ hard landing: drop to a hand, then push back up
     const r = s.mode === 'recover' ? smooth(s.modeTime / 0.12) * (1 - smooth((s.modeTime - 0.5) / 0.55)) : 0; this.recW += (r - this.recW) * damp(24, dt); if (this.recW > 0.002) { this.recoverPose(); mixPose(this.cur, this.cur, this.rec, this.recW); }
     // ------------------------------------------------ hands: carrying, pushing, shoving
     this.upper(s, dt);
     // ------------------------------------------------ gaze follows the camera within a comfortable range
-    const dy = wrap(s.lookYaw - s.yaw), see = Math.abs(dy) < 2.0 ? 1 : 0; const ly = THREE.MathUtils.clamp(dy, -1.05, 1.05) * see * (1 - sat((v - 3) / 4) * 0.6), lp = THREE.MathUtils.clamp(-s.lookPitch, -0.45, 0.4) * see; this.look.y += (ly - this.look.y) * damp(5, dt); this.look.p += (lp - this.look.p) * damp(5, dt);
+    const dy = wrap(s.lookYaw - s.yaw), see = Math.abs(dy) < 2.0 ? 1 : 0; const ly = THREE.MathUtils.clamp(dy, -1.05, 1.05) * see * (1 - sat((v - 3) / 4) * 0.6), lp = THREE.MathUtils.clamp(-s.lookPitch, -0.45, 0.4) * see; this.look.y += (ly - this.look.y) * damp(5, dt); this.look.p += (lp - this.look.p) * damp(5, dt); const cb = s.cab;
     mixPose(this.out, this.out, this.cur, damp(38, dt)); const o = this.out; if (dt > 0.09) o.set(this.cur); const w = this.grounded(s, o, dt);
-    const save = [o[P.nyaw], o[P.np], o[P.syaw], o[P.hy], o[P.lfy], o[P.rfy]]; o[P.nyaw] += this.look.y * 0.8; o[P.np] += this.look.p; o[P.syaw] += this.look.y * 0.2; o[P.hy] += w.hip; o[P.lfy] += w.l; o[P.rfy] += w.r;
-    this.m.apply(o); [o[P.nyaw], o[P.np], o[P.syaw], o[P.hy], o[P.lfy], o[P.rfy]] = save;
+    const save = [o[P.nyaw], o[P.np], o[P.syaw], o[P.hy], o[P.lfy], o[P.rfy]]; const nr = o[P.nr]; if (cb) { o[P.np] += cb[0]; o[P.nyaw] += cb[1]; o[P.nr] += cb[2]; } o[P.nyaw] += this.look.y * 0.8; o[P.np] += this.look.p; o[P.syaw] += this.look.y * 0.2; o[P.hy] += w.hip; o[P.lfy] += w.l; o[P.rfy] += w.r;
+    this.m.apply(o); [o[P.nyaw], o[P.np], o[P.syaw], o[P.hy], o[P.lfy], o[P.rfy]] = save; o[P.nr] = nr;
   }
   /** Andar hacia donde no se mira: los pies van por donde va el cuerpo, la cadera acompaña a medias y el pecho sigue al frente. */
   private sesgo = 0;

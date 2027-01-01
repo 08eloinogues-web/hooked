@@ -14,6 +14,10 @@ import { puñado } from './Dinero';
 import { Ambiente } from '../audio/Ambiente';
 import { Fx } from './Fx';
 import { Gestos, nombreDe } from './Gestos';
+import { VECINOS } from '../gente/Persona';
+import { enchufa, ficha } from '../gente/Vida';
+import * as Contacto from '../gente/Contacto';
+import { Conversa } from './Conversa';
 import { Arma } from './mundo/Arma';
 import { Calle } from './mundo/Calle';
 import { clamp, Stage } from './Stage';
@@ -27,12 +31,12 @@ const CAFE = 1.22;
 /** Lo tumbado que se sujeta el móvil, y lo que mide la pieza. */
 const INCLINA = 0.95, MOVIL_ALTO = 0.152, _qm = new THREE.Quaternion(), _qn = new THREE.Quaternion();
 export class Flow {
-  h!: Stage; fx = new Fx(); cast = {} as Partial<Record<Who | PersonId, Actor>>; base: Base | null = null; mundo: Calle | null = null; arma!: Arma; foco!: THREE.SpotLight; marcha = new Marcha(); phase: Phase = 'base'; place: PlaceId = 'trastienda'; ready = false;
+  h!: Stage; fx = new Fx(); cast = {} as Partial<Record<Who | PersonId, Actor>>; base: Base | null = null; mundo: Calle | null = null; arma!: Arma; foco!: THREE.SpotLight; marcha = new Marcha(); conversa = new Conversa(this); private gente = 0; phase: Phase = 'base'; place: PlaceId = 'trastienda'; ready = false;
   private t = 0; private queue: { who: PersonId; text: string; g?: Gesture; at?: P3 | null }[] = []; private lineT = 0; private lineId = 0; private bannerId = 0; private toastId = 0; private pointer = new THREE.Vector3(); private busy = false; private obra = ''; private agotado = false; private cama: 'base' | 'caseta' = 'base'; private guardado: { planta: string; cells: ReturnType<Stage['hands']['cells']['all']> } | null = null; private ops: Op[] = []; private dialogoId = 0; private vuelvoFP = false; private cafe = 0;
   cine = new Cine(this); historia = new Historia(this);
   private ambiente: Ambiente;
   constructor(public g: Game) {
-    this.ambiente = new Ambiente(g.audio); setAsk((a) => this.pedir(a)); const m = this.marcha; m.alTurno = (id, r) => !!this.base && this.phase === 'base' && this.base.turnos(id, r); m.dormido = (id) => !!this.base?.duerme(id); m.averia = (id) => this.base?.averia(id); m.visita = () => !!this.base && (this.base.visita || !!this.base.alerta); m.suena = () => g.audio.sting('message'); m.alFin = () => (this.agotado = true);
+    this.ambiente = new Ambiente(g.audio); enchufa(); Contacto.reinicia(); Actor.movil = () => { const o = g.studio.make('movil'); g.view.scene.add(o); return o; }; Contacto.linea.timbre = () => (ui.get().llamada ? this.timbra() : g.audio.sting('message')); Contacto.linea.libre = () => !this.busy && !this.cine.on && !ui.get().dialogo && ['base', 'mundo'].includes(this.phase); Contacto.linea.descuelga = (l) => this.conversa.llamada(l); setAsk((a) => this.pedir(a)); const m = this.marcha; m.alTurno = (id, r) => !!this.base && this.phase === 'base' && this.base.turnos(id, r); m.dormido = (id) => !!this.base?.duerme(id); m.averia = (id) => this.base?.averia(id); m.visita = () => !!this.base && (this.base.visita || !!this.base.alerta); m.suena = () => g.audio.sting('message'); m.alFin = () => (this.agotado = true);
   }
   /** Todas las personas presentes, una sola vez cada una. */
   private get todos() { return [...new Set(Object.values(this.cast))] as Actor[]; }
@@ -57,8 +61,9 @@ export class Flow {
   // ------------------------------------------------------------------ hablar
   say(who: PersonId, text: string, g?: Gesture, at?: P3 | null, now = false) { if (!this.cast[who]) return; if (now) { this.queue = []; this.lineT = 0; } if (this.queue.length < 5) this.queue.push({ who, text, g, at }); }
   private talk(dt: number) { this.lineT -= dt; if (this.lineT > 0) return; const q = this.queue.shift(); if (!q) { if (ui.get().line) ui.set({ line: null }); return; } const a = this.cast[q.who]; if (!a) return; const hold = 1.1 + q.text.length * 0.052, N = NAMES[q.who]; this.lineT = hold + 0.25; a.speak(hold * 0.8, q.text); if (q.g) a.gesture(q.g, hold, q.at); ui.set({ line: { id: ++this.lineId, who: N.name, role: N.nick, text: q.text, hold } }); }
+  private timbra() { this.g.audio.sting('tick'); this.g.audio.sting('message'); }
   /** Algo que se oye al pasar. */
-  murmura(text: string, id?: PersonId) { const hold = 1.4 + text.length * 0.05, N = id && NAMES[id]; if (id) this.cast[id]?.speak(hold * 0.8, text); this.queue = []; this.lineT = hold + 0.2; ui.set({ line: { id: ++this.lineId, who: N ? N.name : 'Transeúnte', role: N ? N.nick : 'Alguien que pasaba', text, hold } }); }
+  murmura(text: string, id?: PersonId, habla = true) { const hold = 1.4 + text.length * 0.05, N = id && NAMES[id]; if (id && habla) this.cast[id]?.speak(hold * 0.8, text); const anon = id && VECINOS.includes(id) && !ficha(id).s; this.queue = []; this.lineT = hold + 0.2; ui.set({ line: { id: ++this.lineId, who: N && !anon ? N.name : 'Alguien del pueblo', role: N && !anon ? N.nick : 'Alguien que pasaba', text, hold } }); }
   banner(text: string, hot = false) { ui.set({ banner: { id: ++this.bannerId, text, hot } }); }
   toast(title: string, text: string, top = 'Nuevo rango') { ui.set({ toast: { id: ++this.toastId, top, title, text } }); this.g.audio.sting('good'); }
   private set(p: Phase) { this.phase = p; this.t = 0; ui.set({ phase: p, prompts: [], meter: null, alert: '', arma: null, coche: null, tasks: [] }); }
@@ -68,7 +73,7 @@ export class Flow {
   charla(who: string, role: string, text: string, ops: Op[]) { if (this.busy || this.cine.on) return; if (ui.get().phone) this.phone(false); if (this.h.hands.on) { this.h.hands.leave(true); this.vuelvoFP = true; } this.ops = ops; this.queue = []; this.lineT = 0; ui.set({ line: null, prompts: [], dialogo: { id: ++this.dialogoId, who, role, text, ops: ops.map(({ f: _f, ...o }) => o) } }); this.suave(true); }
   elige(i: number) { const o = this.ops[i]; if (!o || !ui.get().dialogo) return; if (o.off) { this.g.audio.sting('bad'); return; } this.g.audio.ui('select'); o.f(); }
   /** Se acaba la conversación. Sin elegir nada, se queda como estaba. */
-  cierra(seco = false) { if (!ui.get().dialogo) return; this.ops = []; ui.set({ dialogo: null }); this.g.player.face = null; if (!seco) { this.suave(false); if (this.vuelvoFP) this.h.hands.enter(); } this.vuelvoFP = false; }
+  cierra(seco = false) { if (!ui.get().dialogo) return; this.ops = []; this.conversa.suelta(); ui.set({ dialogo: null }); this.g.player.face = null; if (!seco) { this.suave(false); if (this.vuelvoFP) this.h.hands.enter(); } this.vuelvoFP = false; }
   /** El ratón pasa a ser de una pantalla, o vuelve a la mirada. */
   private suave(on: boolean) { const i = this.g.input; if (i.soft === on) return; i.soft = on; if (on) i.release(); else if (i.enabled) i.lock(); }
 
@@ -162,7 +167,7 @@ export class Flow {
   // ------------------------------------------------------------------ teclas y móvil
   key(code: string) {
     if (ui.get().screen !== 'play') return; if (this.cine.on) { if (code === 'Tab' || code === 'Enter') this.cine.salta(); return; } const u = ui.get(), pad = this.g.input.device === 'pad'; if (this.g.coop.friends.size) { const g = ({ Digit7: 'wave', Digit8: 'clap', Digit9: 'shrug', Digit0: 'facepalm' } as Record<string, Gesture>)[code]; if (g) { this.g.coop.gesture(g); return; } }
-    if (u.recibo) { ui.set({ recibo: false }); return; } if (u.dialogo) return; if (code === 'Tab' || code === 'KeyM') { this.phone(!u.phone); return; } if (code === 'KeyI') { this.bolsa(!u.bolsa); return; } if (u.phone || u.bolsa) return;
+    if (u.recibo) { ui.set({ recibo: false }); return; } if (u.llamada && !u.dialogo) { if (code === 'KeyY') return Contacto.contesta(); if (code === 'KeyN') return Contacto.cuelga(true); } if (u.dialogo) return; if (code === 'Tab' || code === 'KeyM') { this.phone(!u.phone); return; } if (code === 'KeyI') { this.bolsa(!u.bolsa); return; } if (u.phone || u.bolsa) return;
     if (code === 'KeyG') { if (this.phase === 'base') { this.base!.embolsa(); return; } if (pad && this.phase === 'mundo') this.otra(); return; } if (code === 'KeyH') { if (this.phase === 'mundo') this.otra(); return; } const n = /^Digit([1-6])$/.exec(code); if (n && (this.phase === 'mundo' || this.phase === 'base')) { const b = org.get().bolsa[+n[1] - 1]; if (b) this.usa(+n[1] - 1); }
   }
   /** Pasa a lo siguiente que se puede llevar en la mano, y luego a nada. */
@@ -198,7 +203,7 @@ export class Flow {
   after(vivo = true) {
     if (!this.ready) return; const dt = 1 / 60, p = this.g.player.s; if (!vivo && this.t > 1.5) { for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.g.coop.on) { this.company(dt); if (this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); } return; }
     this.suena(dt); this.t += dt; this.cine.tick(dt); if (vivo) this.historia.tick(dt); this.mano(dt); this.gestos.tick(dt); this.company(dt); for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.phase !== 'night' && this.phase !== 'travel') this.h.update(dt); if (this.mundo && this.phase === 'mundo') { this.mundo.despues(); this.mundo.tick(dt); this.arma.despues(dt); }
-    if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && !this.cine.on && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && !this.cine.on && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
+    this.conversa.tick(dt); if (vivo && !this.busy && !this.cine.on && ['base', 'mundo'].includes(this.phase) && (this.gente += dt) >= 1) { this.gente -= 1; if (org.get().min < DIA) Contacto.pasa(0.9); if (ui.get().llamada && Math.floor(this.t) % 3 === 0) this.timbra(); } if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && !this.cine.on && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && !this.cine.on && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
     if (this.phase === 'base') this.enBase();
   }
   /** Lo que se oye alrededor. */

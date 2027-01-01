@@ -17,7 +17,7 @@ export interface PlayerState {
   x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; yawRate: number; speed: number; accel: number;
   mode: Mode; modeTime: number; landImpact: number; landCount: number; jumpCount: number; carrying: number; carryHalf: [number, number, number]; pushing: number; shove: number; lookYaw: number; lookPitch: number; airTime: number; softLanding: boolean;
   /** where the hands are working, in world space; null leaves them to the body language */
-  handL: P3 | null; handR: P3 | null; bend: number; /** de pie 0, agachado 1, rodilla a tierra 2 */ agacha: number;
+  handL: P3 | null; handR: P3 | null; bend: number; /** de pie 0, sentado 1 */ sentado?: number; /** cabeza aparte de la mirada: asentir, negar, ladearla */ cab?: [number, number, number]; /** espalda vencida y vuelo de los brazos al andar */ porte?: [number, number]; /** de pie 0, agachado 1, rodilla a tierra 2 */ agacha: number;
 }
 const HALF = 0.59, R = 0.3, FOOT = HALF + R;
 const WALK = 1.65, RUN = 4.3, SPRINT = 6.6, JUMP = 5.35;

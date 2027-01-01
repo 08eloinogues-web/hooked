@@ -8,7 +8,7 @@ import { sea } from './openAir';
 import type { Mover, Place } from './Studio';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
-export interface PuebloData { colliders: WorldCollider[]; bounds: [number, number, number, number]; puntos: Record<string, [number, number, number, number]>; farolas: [number, number, number][]; luz_cielo: number[]; luz_faroles: number[]; paleta: string[]; /** lo construido, visto desde arriba */ plano: { casas: [number, number, number, number, number][]; arboles: [number, number][] } }
+export interface PuebloData { colliders: WorldCollider[]; bounds: [number, number, number, number]; puntos: Record<string, [number, number, number, number]>; farolas: [number, number, number][]; luz_cielo: number[]; luz_faroles: number[]; paleta: string[]; /** lo construido, visto desde arriba */ plano: { casas: [number, number, number, number, number][]; arboles: [number, number][]; portales?: [number, number, number][] } }
 export interface PuebloAssets { world: PuebloData; scene: THREE.Group; cielo: THREE.Texture; faroles: THREE.Texture; rotulos: THREE.Texture; dia: THREE.Texture; noche: THREE.Texture }
 
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
