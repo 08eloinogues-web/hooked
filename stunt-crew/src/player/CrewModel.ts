@@ -10,7 +10,7 @@ export interface HandTarget { pos: THREE.Vector3; w: number }
 type Side = 'L' | 'R';
 
 /** Drives the skeleton from a Pose. All rest rotations are identity, so `world` quaternions are plain character-space rotations. */
-export interface Palma { n: THREE.Vector3; u: THREE.Vector3; curl: number; k: number }
+export interface Palma { n: THREE.Vector3; u: THREE.Vector3; curl: number; k: number; /** hacia dónde apunta el pulgar, en el espacio del cuerpo: la raíz y la punta */ pulgar?: [THREE.Vector3, THREE.Vector3]; /** el índice se cierra menos que los demás */ indice?: number }
 export class CrewModel {
   root = new THREE.Group();
   bones: Record<string, THREE.Bone> = {};
@@ -46,7 +46,7 @@ export class CrewModel {
     const seg = [['spine1', 'hips', 0.3], ['spine2', 'spine1', 0.65], ['chest', 'spine2', 1]] as const;
     for (const [n, par, k] of seg) { ax(_q, p[P.sp] * k, p[P.syaw] * k, p[P.sr] * k); this.set(n, par, _r.copy(hq).multiply(_q)); }
     ax(_q, p[P.np] * 0.45, p[P.nyaw] * 0.45, p[P.nr] * 0.4); this.set('neck', 'chest', _r.copy(this.w.chest).multiply(_q)); ax(_q, p[P.np], p[P.nyaw], p[P.nr]); this.set('head', 'neck', _r.copy(this.w.chest).multiply(_q));
-    this.leg('L', p, P.lfx); this.leg('R', p, P.rfx); this.arm('L', p, P.laf, p[P.lcl], p[P.lcu]); this.arm('R', p, P.raf, p[P.rcl], p[P.rcu]);
+    this.leg('L', p, P.lfx); this.leg('R', p, P.rfx); this.brazo('L', p, P.laf, p[P.lcl], p[P.lcu]); this.brazo('R', p, P.raf, p[P.rcl], p[P.rcu]);
   }
 
   /** Una postura que viene de fuera, como una caída: cadera y giro de cada trozo. `k` es cuánto manda sobre la animación. */
@@ -80,6 +80,11 @@ export class CrewModel {
   palma: { L: Palma | null; R: Palma | null } = { L: null, R: null };
   private was = { L: 1, R: 1 };
   get reach() { return this.rest.upperarmL.distanceTo(this.rest.forearmL) + this.rest.forearmL.distanceTo(this.rest.handL); }
+  /** lo que se lleva en la mano se ve de muy cerca: la muñeca tiene que caer justo donde toca */ exacta = false;
+  private brazo(s: Side, p: Pose, k: number, lift: number, curl: number) {
+    this.arm(s, p, k, lift, curl); const t = this.hands[s]; if (!this.exacta || t.w < 0.995) return; const x = t.pos.x, y = t.pos.y, z = t.pos.z;
+    for (let i = 0; i < 2; i++) { const j = this.joint['hand' + s]; t.pos.set(t.pos.x + x - j.x, t.pos.y + y - j.y, t.pos.z + z - j.z); this.arm(s, p, k, lift, curl); } t.pos.set(x, y, z);
+  }
   private arm(s: Side, p: Pose, k: number, lift: number, curl: number) {
     const m = s === 'L' ? 1 : -1; const U = 'upperarm' + s, F = 'forearm' + s, H = 'hand' + s; ax(_q, 0, 0, m * lift); this.set('clavicle' + s, 'chest', _r.copy(this.w.chest).multiply(_q));
     const flex = p[k], abd = p[k + 1], tw = p[k + 2], el = p[k + 3], wr = p[k + 4]; const base = this.w['clavicle' + s];
@@ -93,7 +98,7 @@ export class CrewModel {
     }
     this.set(U, 'clavicle' + s, _q.copy(up).multiply(this.align[U])); this.set(F, U, _q.copy(fo).multiply(this.align[F])); this.set('twist' + s, F, _r.copy(this.w[F]).slerp(_q.copy(ha).multiply(this.align[H]), 0.35)); const hq = _q.copy(ha).multiply(this.align[H]), pal = this.palma[s]; if (pal && pal.k > 0.001) { const r = this.rest, ab = (o: THREE.Quaternion, n: THREE.Vector3, u: THREE.Vector3) => { const y = u.clone().normalize(), z = n.clone().addScaledVector(y, -n.dot(y)).normalize(); return o.setFromRotationMatrix(_m.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z)); }; const a = V().subVectors(r['f21' + s], r[H]), b = V().subVectors(r['f51' + s], r[H]), nr = V().crossVectors(a, b).multiplyScalar(-m), W = ab(new THREE.Quaternion(), pal.n, pal.u).multiply(ab(new THREE.Quaternion(), nr, V().subVectors(r['f31' + s], r[H])).invert()); hq.slerp(W, pal.k); curl += (pal.curl - curl) * pal.k; } this.set(H, 'twist' + s, hq);
     // fingers curl around their own knuckle axis
-    const hw = this.w[H]; for (let f = 1; f <= 5; f++) { let par = H; const rd = _a.subVectors(this.rest[`f${f}2${s}`], this.rest[`f${f}1${s}`]).normalize(); const palm = _b.crossVectors(_c.subVectors(this.rest['f21' + s], this.rest[H]), _d.subVectors(this.rest['f51' + s], this.rest[H])).normalize().multiplyScalar(m); const axis = f === 1 ? _e.copy(palm).multiplyScalar(0.55).add(_c.crossVectors(palm, rd).normalize()).normalize() : _e.crossVectors(palm, rd).normalize(); const amt = curl * (f === 1 ? 0.45 : 0.9 + (f - 2) * 0.05); let acc = 0; for (let j = 1; j <= 3; j++) { acc += amt * [0.75, 1.05, 0.7][j - 1]; this.set(`f${f}${j}${s}`, par, _q.copy(hw).multiply(_r.setFromAxisAngle(axis, -acc * CURL))); par = `f${f}${j}${s}`; } }
+    const hw = this.w[H]; for (let f = 1; f <= 5; f++) { let par = H; const rd = _a.subVectors(this.rest[`f${f}2${s}`], this.rest[`f${f}1${s}`]).normalize(); const palm = _b.crossVectors(_c.subVectors(this.rest['f21' + s], this.rest[H]), _d.subVectors(this.rest['f51' + s], this.rest[H])).normalize().multiplyScalar(m); const axis = f === 1 ? _e.copy(palm).multiplyScalar(0.55).add(_c.crossVectors(palm, rd).normalize()).normalize() : _e.crossVectors(palm, rd).normalize(); const amt = curl * (f === 1 ? 0.45 : 0.9 + (f - 2) * 0.05) * (f === 2 && pal?.indice !== undefined ? 1 + (pal.indice - 1) * pal.k : 1), gu = f === 1 && pal?.pulgar && pal.k > 0.001 ? pal.pulgar : null, r0 = gu ? _q3.copy(rd).applyQuaternion(hw).normalize() : _q3; let acc = 0; for (let j = 1; j <= 3; j++) { acc += amt * [0.75, 1.05, 0.7][j - 1]; _q.copy(hw).multiply(_r.setFromAxisAngle(axis, -acc * CURL)); if (gu) _q.slerp(_r.setFromUnitVectors(r0, _q4.copy(gu[0]).lerp(gu[1], [0.1, 0.65, 1][j - 1]).normalize()).multiply(hw), pal!.k); this.set(`f${f}${j}${s}`, par, _q); par = `f${f}${j}${s}`; } }
   }
 }
-const _q2 = Q(), _s2 = Q(), V4 = Q(), V5 = Q(), V6 = Q(); const CURL = -1;
+const _q3 = V(), _q4 = V(), _q2 = Q(), _s2 = Q(), V4 = Q(), V5 = Q(), V6 = Q(); const CURL = -1;

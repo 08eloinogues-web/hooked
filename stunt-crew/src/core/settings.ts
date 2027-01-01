@@ -4,10 +4,10 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export interface Settings {
   quality: Quality | 'auto';
   fov: number; sensitivity: number; invertY: boolean; cameraShake: number;
-  volume: number; /** frases dichas en alto con las voces del dispositivo */ voces: boolean; /** lista de tareas y flecha en la base */ indica: boolean; /** contestar con ayuda de Claude a lo que se escribe */ ia: boolean;
+  volume: number; /** frases dichas en alto con las voces del dispositivo */ voces: boolean; /** lista de tareas y flecha en la base */ indica: boolean; /** contestar con ayuda de Claude a lo que se escribe */ ia: boolean; /** desde los ojos o desde detrás, por un hombro o por el otro */ vista: 'primera' | 'tercera';
 }
 const KEY = 'bajo-mano.settings.v1';
-const DEFAULTS: Settings = { quality: 'auto', fov: 58, sensitivity: 1, invertY: false, cameraShake: 1, volume: 0.8, voces: false, indica: true, ia: false };
+const DEFAULTS: Settings = { quality: 'auto', fov: 58, sensitivity: 1, invertY: false, cameraShake: 1, volume: 0.8, voces: false, indica: true, ia: false, vista: 'primera' };
 
 function load(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEFAULTS }; }

@@ -196,7 +196,9 @@ export class Flow {
     const q = _qm.copy(o.quaternion), P = _a.set(-cx * k, cy * k, d + 0.0049 * o.scale.y).applyQuaternion(q).add(o.position); const from = _b.copy(cam.position), qf = _qn.copy(cam.quaternion); cam.position.lerpVectors(from, P, e); cam.quaternion.slerpQuaternions(qf, q, Math.min(1, e * 1.25)); if (cam.near > 0.03) { cam.near = 0.03; cam.updateProjectionMatrix(); } this.enMano(e > 0.985 ? 'lista' : 'sube'); return e;
   }
   private enMano(v: '' | 'sube' | 'lista') { if (ui.get().enMano !== v) { ui.set({ enMano: v }); if (!v && this.g.view.camera.near < 0.08) { this.g.view.camera.near = 0.08; this.g.view.camera.updateProjectionMatrix(); } } }
-  mirar(dx: number) { if (this.mundo?.conduce) this.mundo.mira(dx); }
+  mirar(dx: number, dy = 0) { if (this.mundo?.conduce) this.mundo.mira(dx, dy); }
+  /** Se ha cambiado entre ver con los ojos y ver por detrás. */
+  vista() { this.mundo?.revista(); }
 
   // ------------------------------------------------------------------ simulación
   /** Algo en el suelo más cerca que cualquier otra cosa que hacer. */

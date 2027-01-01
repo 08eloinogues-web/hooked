@@ -33,13 +33,13 @@ export class PlayerController {
   /** tilt of the held object (pouring) and its extra yaw */
   tilt = 0; heldYaw = 0;
   /** first person: the body faces where the eyes do and steps sideways instead of turning */
-  face: number | null = null;
+  face: number | null = null; /** se vive desde los ojos: se anda, se corre y se salta sin dejar de mirar al frente */ pasea = false; /** apuntando se anda más despacio */ cauto = false;
   /** set to veto the usual throw or put-down for special props */
   onUse: (o: Prop, what: 'interact' | 'action') => boolean = () => false;
   prev = { x: 0, y: 0, z: 0, yaw: 0 };
   body: RAPIER.RigidBody; col: RAPIER.Collider; held: Prop | null = null; target: Prop | null = null;
   private cc: RAPIER.KinematicCharacterController;
-  private coyote = 0; private buffer = 0; private shoveT = 0; private softT = 0; private sphere = new RAPIER.Ball(0.45);
+  private vf = 0; private coyote = 0; private buffer = 0; private shoveT = 0; private softT = 0; private sphere = new RAPIER.Ball(0.45);
   private capsule = new RAPIER.Capsule(HALF + 0.05, R + 0.12);
   onEvent: (e: 'jump' | 'land' | 'pickup' | 'drop' | 'throw' | 'shove' | 'boxes', power: number) => void = () => {};
 
@@ -59,16 +59,20 @@ export class PlayerController {
     if (this.s.mode === 'seat') { Object.assign(this.prev, { x: this.s.x, y: this.s.y, z: this.s.z, yaw: this.s.yaw }); return; }
     if (this.dock) c = this.approach(c, this.dock);
     const s = this.s, dt = STEP; Object.assign(this.prev, { x: s.x, y: s.y, z: s.z, yaw: s.yaw }); s.modeTime += dt; s.lookYaw = c.lookYaw; s.lookPitch = c.lookPitch; this.shoveT = Math.max(0, this.shoveT - dt); s.shove = this.shoveT;
-    const grounded = s.mode !== 'air'; const carry = !!this.held; const quiere = Math.max(this.pone, c.baja && s.mode === 'ground' && !carry && this.face === null ? 1 : 0); s.agacha += (quiere - s.agacha) * Math.min(1, dt * (this.pone > 1 ? 11 : 9)); if (s.agacha < 0.002) s.agacha = 0;
+    const grounded = s.mode !== 'air'; const carry = !!this.held; const quiere = Math.max(this.pone, c.baja && s.mode === 'ground' && !carry && (this.face === null || this.pasea) ? 1 : 0); s.agacha += (quiere - s.agacha) * Math.min(1, dt * (this.pone > 1 ? 11 : 9)); if (s.agacha < 0.002) s.agacha = 0;
     // --- desired velocity
     let mag = Math.min(1, Math.hypot(c.x, c.z)); if (s.mode === 'recover') mag *= Math.max(0, (s.modeTime * this.mods.rise - 0.55) / 0.5);
     let top = c.walk ? WALK : c.sprint && !carry ? this.mods.sprint : RUN; if (carry) top = Math.min(top, this.mods.carry); if (s.agacha > 0.3) top = Math.min(top, 1.35); top *= mag; if (this.shoveT > 0.25) top *= 0.35;
     const want = mag > 0.02 ? Math.atan2(c.x, c.z) : s.yaw; const sp = Math.hypot(s.vx, s.vz);
-    if (this.face !== null && grounded) {
+    if (this.face !== null && this.pasea) {
+      // de lado y hacia atrás se va más despacio, y sólo se corre de frente
+      const e = wrap(this.face - s.yaw); s.yawRate += (THREE.MathUtils.clamp(e / dt, -7, 7) - s.yawRate) * 0.3; s.yaw = this.face; const al = Math.cos(wrap(want - s.yaw)); if (c.sprint && al < 0.5) top = Math.min(top, RUN * mag); top *= (al >= 0 ? 0.86 + 0.14 * al : 0.86 + 0.16 * al) * (this.cauto ? 0.62 : 1);
+      const tx = Math.sin(want) * top, tz = Math.cos(want) * top, dx = tx - s.vx, dz = tz - s.vz, l = Math.hypot(dx, dz), acc = (grounded ? (mag > 0.02 ? 13 : 15) : mag > 0.02 ? 5 : 0) * dt, k = l > 1e-4 ? Math.min(1, acc / l + (grounded ? dt * 4 : 0)) : 0; s.vx += dx * k; s.vz += dz * k; const f = s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw); s.accel += ((f - this.vf) / dt - s.accel) * Math.min(1, dt * 12); this.vf = f;
+    } else if (this.face !== null && grounded) {
       const e = wrap(this.face - s.yaw); s.yawRate = e * 14; s.yaw = wrap(s.yaw + e * Math.min(1, dt * 14)); const tx = Math.sin(want) * top * 0.62, tz = Math.cos(want) * top * 0.62, a = Math.min(1, dt * 12); s.vx += (tx - s.vx) * a; s.vz += (tz - s.vz) * a; s.accel = 0;
     }
     // --- turning: quick at rest, wider at speed, and a hard turn bleeds speed instead of snapping
-    const free = this.face === null || !grounded; const err = free && mag > 0.02 ? wrap(want - s.yaw) : 0; const rate = grounded ? THREE.MathUtils.lerp(13, 6.2, Math.min(sp / SPRINT, 1)) : 2.4; const turn = THREE.MathUtils.clamp(err * rate, -rate * 0.95, rate * 0.95);
+    const free = !this.pasea && (this.face === null || !grounded); const err = free && mag > 0.02 ? wrap(want - s.yaw) : 0; const rate = grounded ? THREE.MathUtils.lerp(13, 6.2, Math.min(sp / SPRINT, 1)) : 2.4; const turn = THREE.MathUtils.clamp(err * rate, -rate * 0.95, rate * 0.95);
     if (free) { s.yawRate += (turn - s.yawRate) * Math.min(1, dt * 22); s.yaw = wrap(s.yaw + s.yawRate * dt); } if (Math.abs(err) > 1.9 && sp > 2) top *= 0.25; else if (Math.abs(err) > 0.9) top *= 0.75;
     // --- acceleration along facing on the ground, limited steering in the air
     if (!free) { /* handled above */ } else if (grounded) {

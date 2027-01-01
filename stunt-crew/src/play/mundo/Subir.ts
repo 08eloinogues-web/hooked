@@ -21,6 +21,12 @@ export class Subir {
   private junto(): L3 { const a = this.car!.auto; return [a.M.B - 0.2, 0, -(a.d.W + 0.45)]; }
   private sentado(): L3 { const [x, , z] = this.car!.auto.d.asiento; return [x, 0, -z]; }
   private mano(l: 'L' | 'R', dentro: boolean) { const w = this.at(this.car!.auto.tirador(dentro)), s = this.g.player.s; s[l === 'L' ? 'handL' : 'handR'] = [w.x, w.y, w.z]; }
+  /** Por dónde pasan los ojos: de pie junto a la puerta, agachando la cabeza por debajo del techo, y al asiento. Y hacia dónde se van. */
+  get cruza() { return !this.andando && this.mezcla < 0.6 && (this.mezcla > 0.02 || Math.abs(wrap(this.g.cam.yaw + Math.PI - this.g.player.s.yaw)) > 0.75); }
+  ojo(dt: number): THREE.Vector3 | null {
+    if (!this.car || this.andando) return null; const a = this.car.auto, s = this.g.player.s, [x, y, z] = a.d.asiento, k = this.mezcla, b: L3 = [x - 0.06, Math.min(a.d.H - 0.34, y + 0.7), -(a.d.W + 0.26)], c = this.g.cam, h = 1 - Math.exp(-dt * 4.5); a.root.updateWorldMatrix(true, false); const pie = new THREE.Vector3(s.x - Math.sin(c.yaw) * 0.1, this.suelo + 1.6, s.z - Math.cos(c.yaw) * 0.1), medio = this.at(b), o = k < 0.3 ? pie.lerp(medio, k / 0.3) : medio.lerp(this.at([x + 0.03, y + 0.63, -z]), (k - 0.3) / 0.7);
+    const t = this.at(a.tirador(false)), fr = this.car.yaw + Math.PI, Y = k < 0.05 ? Math.atan2(o.x - t.x, o.z - t.z) : fr, q = k < 0.05 ? 0.42 : 0.1; c.yaw += wrap(Y - c.yaw) * h * (k < 0.05 ? 0.7 : 1); c.pitch += (q - c.pitch) * h; return o;
+  }
   private suelta() { const s = this.g.player.s; s.handL = s.handR = null; }
   /** El cuerpo entre de pie (0) y sentado (1). */
   private cuerpo() { const c = this.g.crew, a = this.car!.auto, o = pose(); c.posa = (p) => { const k = this.mezcla; if (k < 0.002) { c.root.scale.setScalar(1); return p; } const H = c.hands, w = { L: H.L.w, R: H.R.w, l: H.L.pos.clone(), r: H.R.pos.clone() }, q = a.postura(c), e = smooth(k); H.L.pos.lerp(w.l, w.L * (1 - e)); H.R.pos.lerp(w.r, w.R * (1 - e)); H.L.w = Math.max(w.L * (1 - e), e * e); H.R.w = Math.max(w.R * (1 - e), e * e); c.root.scale.setScalar(lerp(1, a.talla, e)); mixPose(o, p, q, e); o[1] = lerp(p[1], q[1], smooth(Math.min(1, k * 1.45))); return o; }; }
@@ -34,7 +40,7 @@ export class Subir {
   manda(c: Command): Command {
     if (!this.car || !this.andando || !this.camino.length) return c; const s = this.g.player.s, w = this.at(this.camino[0]), dx = w.x - s.x, dz = w.z - s.z, l = Math.hypot(dx, dz), ultimo = this.camino.length === 1; if (l < (ultimo ? 0.16 : 0.4)) { this.camino.shift(); if (!this.camino.length) { this.andando = 0; this.abre(); } return c; } // con algo en medio no se queda empujando: un corte y ya está junto a la puerta
     if (this.tramo !== this.camino.length || l < this.cerca - 0.05) { this.tramo = this.camino.length; this.cerca = l; this.quieto = 0; } else if (++this.quieto > 45) { const j = this.at(this.junto()); this.camino = []; this.andando = 0; this.quieto = this.tramo = 0; this.g.funde(0.5); this.g.player.teleport(j.x, j.y + 0.03, j.z, this.car.yaw - D); this.abre(); return { ...c, x: 0, z: 0 }; }
-    const k = ultimo ? Math.min(1, l * 1.8 + 0.25) : 1; return { ...c, x: (dx / l) * k, z: (dz / l) * k, walk: ultimo && l < 1 };
+    if (this.g.primera && l > 0.3) this.g.cam.yaw += wrap(Math.atan2(-dx, -dz) - this.g.cam.yaw) * 0.07; const k = ultimo ? Math.min(1, l * 1.8 + 0.25) : 1; return { ...c, x: (dx / l) * k, z: (dz / l) * k, walk: ultimo && l < 1 };
   }
   private abre() {
     const a = this.car!.auto, s = this.g.player, J = this.junto(), S = this.sentado(), M: L3 = [S[0] - 0.02, 0, -(a.d.W + 0.2)], y = this.car!.yaw, Y = y - D; const de = this.car!.auto.root.worldToLocal(_v.set(s.s.x, s.s.y, s.s.z)).clone(), g0 = s.s.yaw; s.seat(true); this.cuerpo(); this.suelo = s.s.y; const y1 = this.at([0, 0, 0]).y;

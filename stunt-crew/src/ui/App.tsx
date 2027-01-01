@@ -45,6 +45,7 @@ function SettingsSheet({ game, on }: { game: Game; on: boolean }) {
   const backend = useStore(ui, (s) => s.backend), q = useStore(ui, (s) => s.quality), pct = (v: number) => Math.round(v * 100) + '%';
   return <Layer on={on}><div className="sheet"><h2>Ajustes</h2>
     <Choice k="quality" label="Gráficos" options={[['auto', 'Auto'], ['low', 'Bajo'], ['medium', 'Medio'], ['high', 'Alto'], ['ultra', 'Ultra']]} />
+    <Choice k="vista" label="Vista" options={[['primera', 'Primera persona'], ['tercera', 'Por detrás']]} />
     <Range k="fov" label="Campo de visión" min={45} max={80} inc={1} show={(v) => v + '°'} /><Range k="cameraShake" label="Vibración de cámara" min={0} max={1} inc={0.05} show={pct} /><Range k="sensitivity" label="Sensibilidad" min={0.2} max={2.5} inc={0.05} show={(v) => v.toFixed(2)} />
     <Choice k="invertY" label="Mirada vertical" options={[[false, 'Normal'], [true, 'Invertida']]} /><Range k="volume" label="Volumen" min={0} max={1} inc={0.05} show={pct} />
     <Choice k="voces" label="Voces" options={[[false, 'Murmullo'], [true, 'Del dispositivo']]} /><Choice k="ia" label="Respuestas con Claude" options={[[false, 'No'], [true, 'Al escribir']]} /><Choice k="indica" label="Indicaciones" options={[[true, 'El primer día'], [false, 'Ninguna']]} />

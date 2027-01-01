@@ -1,6 +1,7 @@
 import { Vehiculo } from '../Vehiculo';
 import { Miedo } from './Miedo';
 import * as THREE from 'three/webgpu';
+import { settings } from '../../core/settings';
 import { ui } from '../../game/state';
 import { BARRIOS, BarrioId, barrioDe, contact, CONTACTS, NAMES, OBJETOS, ObjId, PersonId, PRODUCT_IDS, ProductId, PRODUCTS, PROPERTIES, PropertyId, QUALITY, RAW_IDS, RAWS, BOX_IDS, BOXES, VEHICLE_IDS, VehicleId, VEHICLES, WORKERS, PROPERTY_IDS } from '../../org/catalog';
 import { cabe, comprometido, deny, euro, fine, gasta, has, heat, hora, knows, levelOf, lleva, llevaPedido, makes, mete, MOCHILA, order, org, owns, pagan, pide, precio, querer, rel, saca, seFia, share, isMirror, tell, trato, util, why, worth, Deny, Act } from '../../org/org';
@@ -121,18 +122,22 @@ export class Calle {
   readonly subir: Subir;
   /** Se acerca a la puerta, la abre y se sienta. Si no hay sitio para abrirla, entra por donde puede. */
   sube(m: MiCoche) { this.cerca = null; this.f.arma.guarda(); this.g.player.drop(0); if (!this.subir.entra(m.car, () => { if (this.vivo) { this.sienta(m); this.g.funde(0.7); } })) { this.sienta(m); this.g.audio.clunk(1); } }
-  private sienta(m: MiCoche) { this.g.player.seat(true); this.conduce = m; this.levanta?.(); this.levanta = m.car.auto.sienta(this.g.crew); this.chase.reset(m.car); this.g.audio.loop('engine', 0.05, 0.2); this.cerca = null; }
+  private sienta(m: MiCoche) { this.g.player.seat(true); this.conduce = m; this.levanta?.(); this.levanta = m.car.auto.sienta(this.g.crew, 1, this.ojos); this.chase.reset(m.car); this.g.audio.loop('engine', 0.05, 0.2); this.cerca = null; }
+  private get ojos() { return settings.get().vista === 'primera'; }
+  /** Al volante, cambiar de vista cambia también si se ve la cabeza de quien conduce. */
+  revista() { const m = this.conduce; if (!m || this.subir.on) return; this.levanta?.(); this.levanta = m.car.auto.sienta(this.g.crew, 1, this.ojos); this.chase.reset(m.car); this.g.funde(0.5); }
   /** Bajarse por donde se pueda. */
   private levanta: (() => void) | null = null;
   baja() {
     const m = this.conduce; if (!m || this.subir.on) return; if (m.prueba) return this.com.devuelveCoche(); const y0 = m.car.yaw; if (!this.subir.libre(m.car)) return this.salta(); this.conduce = null; this.levanta?.(); this.levanta = null; this.guardaCoche(); this.g.audio.loop('engine', 0); this.g.audio.loop('skid', 0); ui.set({ coche: null }); this.g.anim.reset(); this.g.cam.snap(y0 + Math.PI - 0.5); this.g.funde(0.8);
+    if (this.ojos) { this.g.cam.yaw = m.car.yaw + Math.PI + this.chase.mirada; this.g.cam.pitch = 0.08; }
     this.subir.baja(m.car, () => { const s = this.g.player.s, { x, y, z, yaw } = s; this.g.player.seat(false); this.g.player.teleport(x, y + 0.02, z, yaw); });
   }
   private salta() { const m = this.conduce; if (!m) return; const c = m.car, y = c.yaw, w = this.g.ph.world; for (const [l, a] of [[1.45, 0], [-1.45, 0], [0, -3], [0, 3]] as const) { const x = c.pos.x + Math.cos(y) * l + Math.sin(y) * a, z = c.pos.z - Math.sin(y) * l + Math.cos(y) * a, s = this.suelo(x, z); if (w.intersectionWithShape({ x, y: s + 1, z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.5, 0.3), undefined, groups(G.PLAYER, G.WORLD))) continue; this.g.player.seat(false); this.g.player.teleport(x, s + 0.03, z, y + (l > 0 ? D : -D)); break; } if (this.g.player.s.mode === 'seat') return; this.conduce = null; this.levanta?.(); this.levanta = null; this.guardaCoche(); this.g.cam.snap(y + Math.PI); this.g.anim.reset(); this.g.audio.loop('engine', 0); this.g.audio.loop('skid', 0); this.g.audio.clunk(1); ui.set({ coche: null }); }
-  mira(dx: number) { if (this.conduce) this.chase.nudge(dx); }
+  mira(dx: number, dy = 0) { if (this.conduce) this.chase.nudge(dx, dy, this.ojos); }
   camara(cam: THREE.PerspectiveCamera, dt: number) {
     if (this.com.camara(cam, dt)) return true; this.com.centra(cam);
-    if (this.conduce) { this.temblor = Math.max(0, this.temblor - dt * 1.8); this.chase.update(this.conduce.car, dt, cam, this.temblor, (o, d, l) => { const q = this.g.ph.world.castShape(o, { x: 0, y: 0, z: 0, w: 1 }, d, new RAPIER.Ball(0.25), 0, l, true, undefined, groups(G.PLAYER, G.WORLD)); return q ? Math.max(0.6, q.time_of_impact - 0.05) : l; }); return true; }
+    if (this.conduce) { this.temblor = Math.max(0, this.temblor - dt * 1.8); if (this.ojos) { this.chase.dentro(this.conduce.car, dt, cam, this.temblor); return true; } this.chase.update(this.conduce.car, dt, cam, this.temblor, (o, d, l) => { const q = this.g.ph.world.castShape(o, { x: 0, y: 0, z: 0, w: 1 }, d, new RAPIER.Ball(0.25), 0, l, true, undefined, groups(G.PLAYER, G.WORLD)); return q ? Math.max(0.6, q.time_of_impact - 0.05) : l; }); return true; }
     const a = this.plano.a; if (!a || !ui.get().dialogo) { this.plano.t = 0; return false; }
     if (this.f.venta.manos.cruza) { // el intercambio, de lado: las dos manos y las dos caras
       const s = this.s, k = a.s.sentado ?? 0, ax = a.s.x - Math.sin(a.s.yaw) * 0.36 * k, az = a.s.z - Math.cos(a.s.yaw) * 0.36 * k, dx = ax - s.x, dz = az - s.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l, mx = (s.x + ax) / 2, mz = (s.z + az) / 2, y = (s.y + a.s.y) / 2 + 1.34 - k * 0.2; if (!this.lado) { const libre = (q: number) => this.g.ph.world.castRay(new RAPIER.Ray({ x: mx, y, z: mz }, { x: fz * q, y: 0, z: -fx * q }), 2.1, true, undefined, groups(G.PLAYER, G.WORLD | G.PROP))?.timeOfImpact ?? 2.1; const der = libre(1), izq = libre(-1); this.lado = der >= izq - 0.1 ? 1 : -1; this.largo = Math.max(0.95, Math.min(1.75, Math.max(der, izq) - 0.25)); }
