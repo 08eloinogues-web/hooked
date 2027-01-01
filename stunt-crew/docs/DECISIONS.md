@@ -64,13 +64,26 @@
 
 **El salpicadero dice la verdad.** `play/mundo/Cuadro.ts` dibuja velocidad, vueltas, hora y barrio solo en el coche que se conduce, unas catorce veces por segundo. El volante se separa de la malla al sentarse (`Vehiculo.gira`) y los brazos llevan cuatro posturas calculadas de antemano entre las que se mezcla, así que las manos lo acompañan.
 
+**Las bandas son datos con memoria.** `org/hampa.ts` guarda quién es cada casa, su relación contigo y con las demás, su influencia por barrio y lo que recuerda; `org/bandas.ts` decide qué cambia cada día y por qué; `play/mundo/Bandas.ts` lo pone en la calle. Son doce personas del mismo vecindario que las demás, con sus rutinas, no figurantes. Una partida antigua se abre con todo en su sitio.
+
+**La policía no tira dados.** `play/mundo/Policia.ts` ve con línea de visión y distancia. Lo que pasa tras un registro depende de lo que se encuentra y del historial, siempre por las mismas reglas; sustituye a la inspección al azar que tenía Ledesma. El círculo exige cuatro segundos seguidos dentro y se vacía al salir. El registro es una abstracción: no hay nada que esconder ni truco que aprender.
+
+**Los acontecimientos tienen causa.** `play/mundo/Sucesos.ts` los saca de deudas, rivalidades, zona, hora y atención, de uno en uno y con descanso entre ellos.
+
+**Los temporizadores de la calle no se paran al hablar.** `Stage.luego` sigue contando con un diálogo abierto; `after` se congela, como antes.
+
+**Ocultarse es irse del todo.** Cuando alguien sale de la vista, `Actor.hide` se lleva también su cuerpo sólido. Antes podía quedarse invisible en la calzada y un coche salía despedido al tocarlo. Además, la velocidad del coche tiene tope.
+
+**Quien anda no empuja.** Las personas rodean a quien juega. Las manos tienen palma y dedos propios en cada gesto (`MANOS` en `Cast.ts`), iguales para todos, y en un trato se cruzan de verdad.
+
 ## Límites conocidos
 
 - Las caras, el pelo y la ropa salen de una base libre: son personas distintas y sobrias, pero no fotorrealistas. De muy cerca se nota en el pelo y en las costuras.
 - La interpretación con IA del texto escrito no se ha podido probar fuera de Claude; sin ella el juego funciona entero.
 - Nadie dispara al jugador.
 - Los retrovisores no reflejan la calle.
-
+- En cooperativo, bandas, policía y acontecimientos son de cada partida: no se comparten.
+- En calidad baja no sale el coche patrulla.
 - El cooperativo se ha probado con dos partidas en un mismo ordenador. Con tres o cuatro personas, o por internet, no.
 - En cooperativo el tráfico y los peatones se simulan en cada pantalla por separado: no son los mismos para todos.
 - En cooperativo, lo que alguien deja en el suelo solo lo ve esa persona.

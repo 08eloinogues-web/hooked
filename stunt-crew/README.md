@@ -8,7 +8,7 @@ npm run dev         # http://localhost:5173
 npm run build       # comprueba los tipos y escribe dist/
 npm test            # motor, menús y controles, en WebGPU y WebGL 2 (necesita Playwright y Chromium)
 npm run test:org    # economía, producción, muebles, averías, inspecciones, equipo, móvil
-npm run test:mundo  # el pueblo: tiendas, coches, galería de tiro, Ledesma, propiedades, trabajo
+npm run test:mundo  # el pueblo: tiendas, coches, galería de tiro, propiedades, bandas, policía, detención, asaltos
 npm run test:coop   # dos partidas a la vez
 ```
 
@@ -62,6 +62,12 @@ Detrás de cada orden se puede poner el nombre de una prueba, y `LANES=1` las ha
 **Una sola cámara para trabajar.** E entra en un puesto, V sale. Cada familia tiene su mecánica inventada, y salir a medias no gasta ni pierde nada. Las mesas se ensucian y se limpian.
 
 **Un arma, con consecuencias.** Desenfundar, apuntar, retroceso, casquillos y una recarga abstracta. La gente se asusta, se cubre, huye, cae y se levanta, y se acuerda.
+
+**Tres organizaciones.** Los Salitre (el puerto), La Novena (el polígono) y Casa Orvalle (el ensanche), con cuatro personas cada una, jefe, sede, caja, carácter y horario propios. Recuerdan lo que haces, se alían o se enfrentan entre ellas, ganan y pierden barrios, te rondan a los clientes y te ofrecen siete clases de trabajo que puedes rechazar, dejar o romper. Se sigue todo en la aplicación Bandas.
+
+**La ciudad se mueve sola.** Broncas, reuniones, controles, avisos, emisarios, presiones, tirones, atracos y asaltos, siempre con motivo y con salida: pagar, hablar, correr, pelear o dar parte.
+
+**Policía de ronda.** Una pareja a pie, un coche patrulla y Ledesma. Ven de verdad, acuden a lo que oyen y recuerdan caras y barrios. Un registro se hace pieza a pieza delante de ti. Si te persiguen, aparece un círculo en el suelo: cuatro segundos seguidos dentro y te detienen. Se pierde lo que llevas encima; lo guardado, las propiedades y los contactos se quedan.
 
 **Coches** con interior, mejoras y abolladuras. **Alijos** y venta en la calle. **Móvil** con diez aplicaciones. **Cooperativo** de dos a cuatro.
 
