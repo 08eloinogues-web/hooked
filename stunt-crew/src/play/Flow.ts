@@ -57,6 +57,8 @@ export class Flow {
   /** Hace venir a alguien (la primera vez hay que cargarlo). */
   traer(ids: PersonId[]) { return invite(this.g.ph, this.g.view.scene, this.cast, ids); }
   close() { this.abandon(); this.guardado = null; for (const a of this.todos) a.hide(); this.ready = false; watchOther(false); this.g.player.mods = { carry: 3.1, throwing: 1, sprint: 6.6, hard: 9, rise: 1 }; this.g.input.soft = false; if (this.handset) this.handset.visible = false; this.saca = 0; ui.set({ ...IDLE }); }
+  /** La ciudad montada como decorado del menú: sin base, sin partida y sin nadie al mando. */
+  async escenario() { this.ready = false; this.close(); await this.g.fetchPlace('pueblo', () => { this.cine.cuelga(); this.empuña(); }); this.empuña(); this.vacia('pueblo'); this.set(''); }
   private abandon() { this.cierra(true); if (this.base) this.guardado = { planta: this.obra, cells: this.h.hands.cells.all() }; this.mundo?.desmonta(); this.mundo = null; this.arma?.guarda(); this.arma?.restos.limpia(); this.h.strike(); this.base = null; this.set('travel'); this.g.audio.silence(); this.queue = []; this.lineT = 0; this.g.input.capture = false; this.g.player.face = null; if (this.g.player.s.mode === 'seat') this.g.player.seat(false); }
   /** Deja el escenario limpio antes de montar otro. */
   gestos = new Gestos(this);
@@ -95,7 +97,7 @@ export class Flow {
     const E = P.entrada, you = donde === 'quieto' ? pose : donde === 'puerta' ? { x: E.x + Math.sin(E.yaw) * 0.6, z: E.z + Math.cos(E.yaw) * 0.6, yaw: E.yaw } : P.you; this.aqui(you.x, 0.02, you.z, you.yaw); b.acomoda(true); this.set('base'); g.settle(); g.coop.start(this.epoca()); ui.set({ night: null, clock: '', zone: '' }); this.equip();
   }
   /** Al entrar en la partida: la primera vez, la llegada a la ciudad. Después, a lo que se estaba. */
-  saluda() { if (!this.base) return; if (!org.get().met && !isMirror()) void this.historia.llegada(); }
+  saluda() { const P = this.g.portada; if (!this.base && (P.viva || P.montando)) { this.ready = true; this.busy = false; } else if (!this.base) return; if (!org.get().met && !isMirror()) void this.historia.llegada(); }
   /** Mirar lo que se vende, o verse en el espejo. Sin nada, se vuelve a la tienda. */
   escaparate(t: { id: TiendaId | 'autos'; sel: string } | null, p: { mio: boolean; cat: string } | null = null) { const on = !!(t || p); if (on) { if (ui.get().phone) this.phone(false); this.bolsa(false); this.h.leave(); this.g.player.drop(0); this.queue = []; this.lineT = 0; } ui.set({ tienda: t, probador: p && { ...p, n: 0 }, ...(on ? { prompts: [], line: null } : {}) }); this.suave(on); }
   /** Un corte a negro, corto, para llegar a otro sitio de la misma calle. */
@@ -115,11 +117,11 @@ export class Flow {
   sale() { if (this.busy || this.phase !== 'base') return; this.cruza('Villagrís', clock(org.get().min), async () => this.calle(this.donde === 'warehouse' ? 'nave' : 'casa')); }
   /** De la calle a casa. */
   entra() { if (this.busy || this.phase !== 'mundo') return; this.cruza(PLACES[this.donde].name, 'Cierra al entrar', async () => this.local('puerta')); }
-  private cruza(title: string, note: string, f: () => Promise<void>) { this.busy = true; this.phone(false); this.bolsa(false); if (this.g.player.s.mode === 'ground') this.gestos.alcanza([0.1, 1.04, 0.52]); this.g.audio.clunk(1); const lento = !this.g.pueblo; if (lento) ui.set({ card: { top: 'Bajo mano', title, note } }); this.set('travel'); this.g.grab(true); this.g.blackout(async () => { await f(); await this.g.prepara(); this.busy = false; }, lento ? 0.4 : 0); }
+  private cruza(title: string, note: string, f: () => Promise<void>) { this.busy = true; this.phone(false); this.bolsa(false); if (this.g.player.s.mode === 'ground') this.gestos.alcanza([0.1, 1.04, 0.52]); this.g.audio.clunk(1); const lento = !this.g.pueblo; if (lento) ui.set({ card: { top: 'HAMPA', title, note } }); this.set('travel'); this.g.grab(true); this.g.blackout(async () => { await f(); await this.g.prepara(); this.busy = false; }, lento ? 0.4 : 0); }
   private empuña() { const g = this.g; if (this.arma) return; this.foco = g.pueblo!.foco; this.arma = new Arma(g, this.foco); this.arma.onTiro = (i) => this.mundo?.tiro(i); this.arma.gente = () => this.mundo?.cuerpos() ?? []; }
   /** La calle, entera. */
   private async calle(punto: string) {
-    const g = this.g; await g.fetchPlace('pueblo', () => { /* fuera lo del local y dentro las luces de la calle: los materiales se hacen para las luces que hay */ this.abandon(); this.cine.cuelga(); this.empuña(); }); this.empuña(); this.vacia('pueblo'); ui.set({ night: null, clock: '' }); const m = this.mundo = new Calle(this); ui.set({ carga: 0.92 }); await m.monta(punto); ui.set({ carga: 0.97 }); this.set('mundo'); g.settle(); g.coop.start('m'); this.equip();
+    const g = this.g; await g.portada.quita(); ui.set({ ciudad: false }); await g.fetchPlace('pueblo', () => { /* fuera lo del local y dentro las luces de la calle: los materiales se hacen para las luces que hay */ this.abandon(); this.cine.cuelga(); this.empuña(); }); this.empuña(); this.vacia('pueblo'); ui.set({ night: null, clock: '' }); const m = this.mundo = new Calle(this); ui.set({ carga: 0.92 }); await m.monta(punto); ui.set({ carga: 0.97 }); this.set('mundo'); g.settle(); g.coop.start('m'); this.equip();
   }
   /** Una obra pequeña: la compra aparece en su sitio. */
   private reforma(title: string, note: string) { if (this.busy) return; this.busy = true; this.phone(false); ui.set({ card: { top: 'Reforma', title, note } }); this.g.blackout(async () => { await this.local('quieto'); this.busy = false; this.g.grab(true); this.g.audio.clunk(1.6); }, 1.2); }

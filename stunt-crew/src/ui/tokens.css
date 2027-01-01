@@ -1,10 +1,11 @@
-/* BAJO MANO: medidas y colores. Every screen is built from these and nothing else. */
+/* HAMPA: medidas y colores. Every screen is built from these and nothing else. */
 :root {
-  --ink: #0b0b0c; --ink-2: #131314; --paper: #efece6; --mute: rgba(239, 236, 230, .62); --faint: rgba(239, 236, 230, .38); --line: rgba(239, 236, 230, .14); --wash: rgba(239, 236, 230, .06);
-  --tally: #f0502a; --on-tally: #14100e; /* solo para «ahí es» */ --verde: #7ecb7a; --glass: rgba(11, 11, 12, .72);
+  --ink: #0a0a0b; --ink-2: #131212; --paper: #ece6d9; --mute: rgba(236, 230, 217, .62); --faint: rgba(236, 230, 217, .38); --line: rgba(236, 230, 217, .14); --wash: rgba(236, 230, 217, .06);
+  --tally: #e5381c; --on-tally: #14100e; /* solo para «ahí es» */ --verde: #7ecb7a; --glass: rgba(12, 11, 11, .8);
   --u: clamp(7px, .74vh + .1vw, 12px);
   --s1: calc(var(--u) * 1); --s2: calc(var(--u) * 2); --s3: calc(var(--u) * 3); --s4: calc(var(--u) * 4); --s6: calc(var(--u) * 6); --edge: clamp(28px, 6vw, 132px);
   --t-small: max(13px, calc(var(--u) * 1.5)); --t-body: max(15px, calc(var(--u) * 1.75)); --t-nav: max(20px, calc(var(--u) * 3)); --t-title: max(30px, calc(var(--u) * 5)); --t-mark: min(calc(var(--u) * 15.5), 13vw);
   --fast: .14s; --mid: .32s; --slow: .8s; --ease: cubic-bezier(.22, .7, .18, 1);
+  --titular: 'Hampa Titular', 'Archivo Variable', 'Arial Narrow', sans-serif; /* la diagonal de la H: 57,5 grados desde la vertical */ --corte: .64em;
   --face: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
 }

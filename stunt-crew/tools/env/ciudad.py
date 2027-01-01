@@ -1,4 +1,4 @@
-"""BAJO MANO — Villagrís entera: barrio viejo, centro, Alta Vega, el polígono y el muelle, en un solo sitio.
+"""HAMPA — Villagrís entera: barrio viejo, centro, Alta Vega, el polígono y el muelle, en un solo sitio.
 Ejes de Blender (x derecha, y norte). Las calles van centradas en H y V; la línea de fachada queda a 6.6 m del eje.
 Se hornea dos veces, con cielo y con farolas, y el juego mezcla las dos según la hora."""
 import math, random, numpy as np

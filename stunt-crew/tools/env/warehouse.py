@@ -1,4 +1,4 @@
-"""BAJO MANO — La nave. All static geometry, colliders and light definitions.
+"""HAMPA — La nave. All static geometry, colliders and light definitions.
 Room: x -26..26, y -17..17, eaves 9 m, ridge 12 m. +y is the greenhouse end."""
 import math, random
 import numpy as np

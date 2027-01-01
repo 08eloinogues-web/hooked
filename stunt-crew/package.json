@@ -1,9 +1,9 @@
 {
-  "name": "bajo-mano",
+  "name": "hampa",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "BAJO MANO. Monta el negocio. Que nadie se entere.",
+  "description": "HAMPA. Monta el negocio. Que nadie se entere.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

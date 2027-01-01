@@ -7,9 +7,10 @@ interface Gait {
   arm: number; armBias: number; elbow: number; elbowSwing: number; abduct: number; curl: number; clav: number;
 }
 const WALK: Gait = {
-  v: 1.65, f: 0.97, duty: 0.61, ahead: 0.03, width: 0.085, overshoot: 0.25,
-  pitch: [[0, 20], [0.07, 2], [0.12, 0], [0.36, 0], [0.5, -16], [0.61, -50], [0.72, -34], [0.86, 6], [0.95, 20]], lift: [[0, 0], [0.12, 0], [0.5, 0], [0.61, 0.005], [0.7, 0.055], [0.8, 0.045], [0.92, 0.03]],
-  drop: 0.022, bob: 0.02, bobPhase: 0.03, sway: 0.022, yaw: 6, roll: 4, lean: 2.5, hipPitch: 1.5, counter: 1.7, arm: 21, armBias: 1, elbow: 20, elbowSwing: 10, abduct: 6.5, curl: 0.45, clav: 0,
+  // ajustado contra la flexión de rodilla medida en personas: casi recta al apoyar, cede 20 grados al cargar, se estira en el paso medio y llega a 60 en el aire
+  v: 1.65, f: 1.06, duty: 0.61, ahead: -0.065, width: 0.085, overshoot: 0.25,
+  pitch: [[0, 23], [0.07, 4], [0.12, 0], [0.36, 0], [0.5, -8], [0.61, -52], [0.72, -30], [0.86, 4], [0.95, 23]], lift: [[0, 0], [0.12, 0], [0.5, 0], [0.61, 0.037], [0.7, 0.125], [0.8, 0.046], [0.92, 0.018]],
+  drop: 0.0245, bob: 0.027, bobPhase: -0.03, sway: 0.022, yaw: 6, roll: 4, lean: 2.5, hipPitch: 1.5, counter: 1.7, arm: 21, armBias: 1, elbow: 20, elbowSwing: 10, abduct: 6.5, curl: 0.45, clav: 0,
 };
 const RUN: Gait = {
   v: 4.3, f: 1.42, duty: 0.36, ahead: -0.02, width: 0.055, overshoot: 0.12,

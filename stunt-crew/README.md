@@ -1,4 +1,4 @@
-# BAJO MANO
+# HAMPA
 
 **Doce productos. Una ciudad. Ningún testigo.** Simulador criminal de mundo abierto en Villagrís. Acabas de mudarte, no conoces a nadie y Rafa, un amigo de hace años, te presta una trastienda, tres macetas y 120 €. El resto es cosa tuya. Los productos, las máquinas y los procesos son inventados: no se corresponden con nada real.
 

@@ -25,11 +25,11 @@ export interface UiState {
   /** el día que se acaba de cerrar */ night: Night | null; alert: string;
   /** quién más está en la partida */
   /** una escena en marcha: subtítulo y rótulo */ cine: { id: number; who: string; text: string; hold: number; tu: boolean; rotulo: [string, string] | null; skip: boolean } | null;
-  crew: { status: 'off' | 'joining' | 'on'; code: string; reach: string; mates: { id: string; name: string }[] }; coop: boolean;
+  crew: { status: 'off' | 'joining' | 'on'; code: string; reach: string; mates: { id: string; name: string }[] }; coop: boolean; /** ya se ve la ciudad de verdad detrás del menú */ ciudad: boolean; /** qué hoja del menú está abierta */ hoja: '' | 'partidas' | 'creditos';
   /** el trabajo que ocupa la pantalla */ centro: import('../play/hands/Centro').CentroV | null;
   /** primera persona: qué hay bajo el punto de mira y cómo va */
   hand: { label: string; v: number; band: [number, number] | null; kind: string; busy: boolean; mudo?: boolean } | null; pop: { id: number; text: string; good: boolean } | null;
 }
 /** Todo lo que la interfaz sabe del juego. */
 export const IDLE = { phase: '' as Phase, line: null, tasks: [], meter: null, centro: null, clock: '', banner: null, card: null, night: null, alert: '', parte: null, phone: false, enMano: '' as '' | 'sube' | 'lista', pagina: null, meta: '', bolsa: false, recibo: false, tienda: null, probador: null, dialogo: null, llamada: null, escribe: [] as PersonId[], cine: null, arma: null, coche: null, toast: null, hand: null, pop: null };
-export const ui = new Store<UiState>({ screen: 'loading', settings: false, progress: 0, prompts: [], zone: '', zoneId: 0, device: 'keys', backend: '', quality: '', entering: false, error: '', carga: 0, tarda: false, coop: false, crew: { status: 'off', code: '', reach: '', mates: [] }, ...IDLE });
+export const ui = new Store<UiState>({ screen: 'loading', settings: false, progress: 0, prompts: [], zone: '', zoneId: 0, device: 'keys', backend: '', quality: '', entering: false, error: '', carga: 0, tarda: false, coop: false, ciudad: false, hoja: '', crew: { status: 'off', code: '', reach: '', mates: [] }, ...IDLE });

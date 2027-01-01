@@ -57,6 +57,13 @@ export class View {
           void p.catch((e) => console.warn('compile', e)).finally(() => (listo = true)); while (!listo) { await new Promise((f) => setTimeout(f, 40)); if (performance.now() - vivo > 15000) { console.warn('compile: sin noticias, al', Math.round(k * 100), '%'); return; } }
     } finally { r.toneMapping = tm; r.outputColorSpace = cs; }
   }
+  private subido = new WeakSet<object>();
+  /** Sube modelos y texturas a la tarjeta por tandas, con un respiro entre una y otra: si fuese todo en el primer fotograma, el juego se quedaría parado. Solo con algo delante que tape la escena. */
+  async calienta(paso: (p: number) => void = () => {}) {
+    const L: { m: THREE.Mesh; l: number; c: boolean; peso: number }[] = []; this.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.geometry) return; let peso = 0; if (!this.subido.has(m.geometry)) { this.subido.add(m.geometry); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a) peso += ((a as THREE.BufferAttribute).array ?? (a as THREE.InterleavedBufferAttribute).data?.array)?.byteLength ?? 0; } for (const q of Array.isArray(m.material) ? m.material : [m.material]) if (q && !this.subido.has(q)) { this.subido.add(q); peso += 2.5e6; } if (peso > 0) L.push({ m, l: m.layers.mask, c: m.frustumCulled, peso }); });
+    if (!L.length) return; const total = L.reduce((a, q) => a + q.peso, 0); let hecho = 0, tanda = 0; for (const q of L) q.m.layers.mask = 0; try { for (let i = 0; i < L.length; i++) { const q = L[i]; q.m.layers.mask = q.l; q.m.frustumCulled = false; hecho += q.peso; tanda += q.peso; if (tanda > total / 14 || i === L.length - 1) { tanda = 0; if (this.perdida) return; this.render(); paso(hecho / total); /* el motor solo redibuja una vez por refresco de pantalla */ await new Promise<void>((r) => { const k = setTimeout(r, 300); requestAnimationFrame(() => { clearTimeout(k); setTimeout(r); }); }); } } } finally { for (const q of L) { q.m.layers.mask = q.l; q.m.frustumCulled = q.c; } }
+  }
+  private get perdida() { return !!(this.renderer as N)._isDeviceLost; }
   render() { if (this.other?.open) { (this.table ??= this.finish(false, this.other.scene, this.other.camera)).render(); return; } (this.lens && this.blur.value > 0.04 ? this.lens : this.pipe!).render(); }
 
   /** Keeps the frame rate steady by trading resolution first; asks for a lower tier only when that is not enough. */

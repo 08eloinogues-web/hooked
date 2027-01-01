@@ -10,6 +10,8 @@ const BASES: Record<string, Trio> = { trastienda: {
   cover: { pos: [-12.6, 1.55, 9.7], look: [2.4, 2.75, -6.0], fov: 46, focus: 8.6, shift: 0.1 },
   menu: { pos: [-11.2, 1.5, 7.6], look: [1.0, 2.1, -6.4], fov: 40, focus: 6, shift: 0.15 },
   settings: { pos: [-10.0, 2.1, 8.6], look: [4.0, 2.4, -6.0], fov: 38, focus: 6.6, shift: 0.19 },
+}, /* la ciudad al anochecer: primero la calle entera, luego a la espalda de quien juega */ pueblo: {
+  cover: { pos: [-53.5, 3.3, -9.2], look: [-90, 3.9, -11.6], fov: 40, focus: 16, shift: 0 }, menu: { pos: [-59.3, 1.62, -12.9], look: [-76, 2.35, -14.6], fov: 42, focus: 3.9, shift: 0.1 }, settings: { pos: [-60.2, 1.9, -11.4], look: [-78, 3.0, -8.2], fov: 38, focus: 14, shift: 0.14 },
 } };
 export const SHOTS = BASES.warehouse;
 

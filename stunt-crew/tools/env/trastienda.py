@@ -1,4 +1,4 @@
-"""BAJO MANO - La trastienda: the back of a shop that has been "closed for stocktaking" for eleven years. The counter is gone; what is left is a lock-up.
+"""HAMPA - La trastienda: the back of a shop that has been "closed for stocktaking" for eleven years. The counter is gone; what is left is a lock-up.
 Room x -7..7, y -5..5, ceiling 3.5 m. The inner room (x 3..7, y .6..5) has its own doorway and a skylight. +y is the back wall."""
 import math, random
 import numpy as np

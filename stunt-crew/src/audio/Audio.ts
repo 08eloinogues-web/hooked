@@ -191,6 +191,8 @@ export class Audio {
   /** Two notes for a message, a rising figure for a good result, a falling one for a bad one. */
   /** Una máquina avisa: unos pitidos cortos desde donde está. */
   timbrea([x, y, z]: [number, number, number], n: number[]) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus({ x, y, z }); n.forEach((f, i) => { this.mode(b, t + i * 0.16, f, 0.22, 0.05, 'triangle'); this.mode(b, t + i * 0.16, f * 2, 0.1, 0.012); }); }
+  /** La firma de la casa: un golpe grave y dos notas que suben, como el travesaño del logotipo. */
+  firma() { if (!this.ctx) return; const t = this.ctx.currentTime + 0.02, b = this.bus(); this.burst(b, t, 0.5, 'lowpass', 420, 60, 0.7, 0.3); this.mode(b, t, 41, 1.9, 0.34); this.mode(b, t, 82, 0.9, 0.12); for (const [x, f, g] of [[0.22, 220, 0.07], [0.46, 329.6, 0.085]]) { this.mode(b, t + x, f, 2.6, g); this.mode(b, t + x, f * 2.005, 1.5, g * 0.35); this.mode(b, t + x, f * 3.01, 0.7, g * 0.12); } this.burst(b, t + 0.1, 1.1, 'bandpass', 500, 2600, 0.5, 0.02); }
   sting(k: 'message' | 'good' | 'bad' | 'tick' | 'coin') { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); const n = k === 'message' ? [523, 784] : k === 'good' ? [392, 523, 659, 1047] : k === 'bad' ? [330, 262, 196] : k === 'coin' ? [1568] : [2200]; const g = k === 'tick' ? 0.006 : k === 'coin' ? 0.025 : 0.055; n.forEach((f, i) => { this.mode(b, t + i * 0.09, f, k === 'tick' ? 0.02 : 0.5, g); if (k !== 'tick') this.mode(b, t + i * 0.09, f * 2.01, 0.25, g * 0.3); }); }
   duck(on: boolean) { if (this.ctx) this.hum.gain.setTargetAtTime(on ? 0.25 : 0.7, this.ctx.currentTime, 0.4); }
 }

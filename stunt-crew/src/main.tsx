@@ -4,6 +4,7 @@ import { ui } from './game/state';
 import * as rules from './org/org';
 import { App } from './ui/App';
 import './ui/ui.css';
+import './ui/marca.css';
 
 const game = new Game(document.getElementById('view') as HTMLCanvasElement);
 createRoot(document.getElementById('ui')!).render(<App game={game} />);

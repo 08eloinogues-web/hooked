@@ -101,3 +101,10 @@
 - La velocidad en una tarjeta gráfica real no se ha medido: aquí se dibuja por software.
 - El sonido se ha medido (cada lugar suena y suena distinto), pero no se ha escuchado. Tampoco las voces: se han comprobado por duración y energía, no de oído. El mando, sin uno físico.
 - La economía se ha ajustado con un robot, no con personas.
+
+## HAMPA: nombre, entrada y menú
+- El juego pasa a llamarse HAMPA. Las claves de guardado siguen siendo `bajo-mano.*` a propósito: cambiarlas borraría partidas. La partida de siempre es el primero de los tres huecos.
+- El menú es la ciudad de verdad (`game/Portada.ts`), no un vídeo: se monta detrás de una lámina sacada del mismo encuadre y las dos se funden. En el arranque ligero se queda la lámina.
+- Una partida nueva va de esa calle a la llegada sin pasar por la trastienda.
+- `View.calienta` sube modelos y texturas por tandas mientras algo tapa la escena. Antes iban todos en el primer fotograma y el juego se quedaba parado.
+- De pie, las rodillas iban a unos 30 grados y al andar la pierna de apoyo a 35. `gait.ts` se ajustó contra la curva de una marcha humana: 7 al apoyar, 19 al cargar, recta a medio paso, 57 en el aire.

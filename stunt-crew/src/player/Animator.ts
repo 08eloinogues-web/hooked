@@ -71,7 +71,7 @@ export class Animator {
     }
     for (const i of [0, 1]) { const k = i ? P.rfx : P.lfx, f = this.feet[i], h = home(i); const u = this.planted ? smooth(f.t) : 1, wx = this.planted ? f.fx + (f.x - f.fx) * u : h.x, wz = this.planted ? f.fz + (f.z - f.fz) * u : h.z, yw = this.planted ? f.fyaw + wrap(f.yaw - f.fyaw) * u : h.yaw; const dx = wx - s.x, dz = wz - s.z; o[k] = dx * cy - dz * sy; o[k + 2] = dx * sy + dz * cy; const arc = this.planted && f.t > 0 && f.t < 1 ? Math.sin(Math.PI * f.t) : 0; o[k + 1] = arc * 0.055; o[k + 3] = -arc * 0.28; o[k + 4] = wrap(yw - s.yaw); }
     const br = Math.sin(t * 1.55), sh = Math.sin(t * 0.31) + 0.45 * Math.sin(t * 0.73 + 1), sl = Math.sin(t * 0.21 + 2);
-    const mid = (o[P.lfx] + o[P.rfx]) / 2; o[P.hx] = mid + sh * 0.021; o[P.hz] = (o[P.lfz] + o[P.rfz]) / 2 - 0.012; o[P.hy] = -0.019 - Math.abs(sh) * 0.004 + br * 0.0015; o[P.hr] = -sh * 0.026; o[P.hyaw] = 0.05 + sl * 0.03; o[P.hp] = 0.01;
+    const mid = (o[P.lfx] + o[P.rfx]) / 2; o[P.hx] = mid + sh * 0.021; o[P.hz] = (o[P.lfz] + o[P.rfz]) / 2 - 0.012; o[P.hy] = 0.001 - Math.abs(sh) * 0.003 + br * 0.0012; o[P.hr] = -sh * 0.026; o[P.hyaw] = 0.05 + sl * 0.03; o[P.hp] = 0.01;
     o[P.sp] = 0.035 + br * 0.012; o[P.sr] = sh * 0.03; o[P.syaw] = -0.05 + sl * 0.03; o[P.np] = -0.02 - br * 0.008; o[P.nr] = -sh * 0.01; o[P.nyaw] = 0.12 * Math.sin(t * 0.17) + 0.06 * Math.sin(t * 0.43);
     o[P.laf] = 0.03 + br * 0.01 + sl * 0.03; o[P.raf] = -0.02 + br * 0.01 - sl * 0.03; o[P.laa] = 0.1 + br * 0.008; o[P.raa] = 0.11 + br * 0.008; o[P.lat] = 0.22; o[P.rat] = 0.2; o[P.lel] = 0.30 + br * 0.01; o[P.rel] = 0.26 + sl * 0.03; o[P.lwr] = 0.1; o[P.rwr] = 0.08; o[P.lcl] = o[P.rcl] = br * 0.012; o[P.lcu] = 0.34; o[P.rcu] = 0.42;
   }
