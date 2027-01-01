@@ -3,9 +3,13 @@ import { PRODUCTS, ProductId, Quality } from '../org/catalog';
 import { euro } from '../org/org';
 
 export const URL_ = import.meta.env.BASE_URL + 'assets/ui/';
+/** Los iconos de los artículos, todos en un fichero; en desarrollo, cada uno en el suyo. */
+let KIT: Record<string, string> = {};
+export const traeIconos = async () => { if (import.meta.env.PROD) try { KIT = await (await fetch(URL_ + 'kit.json')).json(); } catch { /* se verán sin foto */ } };
+const icono_ = (k: string) => (KIT[k] ? `data:image/webp;base64,${KIT[k]}` : import.meta.env.PROD ? 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' : `${URL_}kit/${k}.webp`);
 /** Modelos cuya foto está guardada con otro nombre. */
 const FOTO: Record<string, string> = { glock_cargador: 'cargador', petate: 'paquete' };
-export const cara = (id: string) => `${URL_}${id}.webp`, foto = (p: string) => `${URL_}place_${p}.webp`, cosa = (id: string) => (id.startsWith('place_') ? `${URL_}${id}.webp` : `${URL_}kit/${id in PRODUCTS ? id + 1 : FOTO[id] ?? id}.webp`), genero = (p: ProductId, q: Quality = 1) => `${URL_}kit/${p}${q}.webp`;
+export const cara = (id: string) => `${URL_}${id}.webp`, foto = (p: string) => `${URL_}place_${p}.webp`, cosa = (id: string) => (id.startsWith('place_') ? `${URL_}${id}.webp` : icono_(id in PRODUCTS ? id + 1 : FOTO[id] ?? id)), genero = (p: ProductId, q: Quality = 1) => icono_(p + q);
 export const Glyph = ({ children }: { children: ReactNode }) => <svg className="mk" viewBox="0 0 24 24" aria-hidden>{children}</svg>;
 /** Trazos sueltos sobre la misma cuadrícula de 24. */
 export const I = {
