@@ -75,7 +75,7 @@ export class Game {
     this.view.onSlow = () => { if (settings.get().quality !== 'auto') return; const i = ORDER.indexOf(this.autoTier); if (i > 0) { this.autoTier = ORDER[i - 1]; this.applyQuality(); } };
     this.props.onImpact = (i) => this.audio.impact(i.sound, i.energy, i);
     this.anim.onFootstep = (_s, v) => { const z = this.at === 'trastienda' ? 'wood' : this.at === 'warehouse' && p.s.y > 0.25 ? 'metal' : this.at === 'pueblo' && this.pueblo ? this.pueblo.piso(p.s.x, p.s.z) : 'concrete'; this.audio.step(v, z, ui.get().screen === 'play' ? 1 : 0.25, this.at === 'pueblo' && z !== 'wood' ? this.pueblo?.mojado ?? 0 : 0); };
-    p.onEvent = (e, k) => { if (e === 'land') this.audio.land(k); else if (e === 'jump' || e === 'pickup' || e === 'drop') this.audio.cloth(1.2); else if (e === 'throw' || e === 'shove') { this.audio.whoosh(1); if (e === 'shove' && k) this.cam.shake(0.14); } };
+    p.onEvent = (e, k) => { if (e === 'land') this.audio.land(k); else if (e === 'jump' || e === 'pickup' || e === 'drop') this.audio.cloth(1.2); else if (e === 'throw' || e === 'shove') { this.audio.whoosh(1); if (e === 'shove') { const b = this.shoot?.mundo?.bandas; if (b) this.shoot!.h.after(0.11, () => b.golpeas()); if (k) this.cam.shake(0.14); } } };
   }
 
   // ------------------------------------------------------------------ flow

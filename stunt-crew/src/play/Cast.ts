@@ -17,8 +17,9 @@ export const PEOPLE: Record<PersonId, { asset: string; hair: number }> = {
   tono: { asset: 'tono', hair: 0.6 }, amparo: { asset: 'amparo', hair: 0.9 }, iker: { asset: 'iker', hair: 0.5 }, yoli: { asset: 'yoli', hair: 0.6 }, bruno: { asset: 'bruno', hair: 0.5 }, salva: { asset: 'salva', hair: 1.1 }, marga: { asset: 'marga', hair: 0.6 }, samir: { asset: 'samir', hair: 0.7 },
   irene: { asset: 'irene', hair: 0.9 }, leandro: { asset: 'leandro', hair: 0.45 }, fermin: { asset: 'fermin', hair: 1.0 }, jacinta: { asset: 'jacinta', hair: 1.2 }, aurora: { asset: 'aurora', hair: 0.5 }, ciro: { asset: 'ciro', hair: 0.7 }, yago: { asset: 'yago', hair: 0.45 }, vera: { asset: 'vera', hair: 0.8 },
   carmela: { asset: 'carmela', hair: 0.9 }, rosa: { asset: 'rosa', hair: 1.2 }, hugo: { asset: 'hugo', hair: 0.8 }, lucia: { asset: 'lucia', hair: 0.8 }, nadia: { asset: 'nadia', hair: 0.6 }, tariq: { asset: 'tariq', hair: 0.6 }, sole: { asset: 'sole', hair: 0.6 }, ines: { asset: 'ines', hair: 0.8 }, omar: { asset: 'omar', hair: 0.6 }, gloria: { asset: 'gloria', hair: 0.6 }, benito: { asset: 'benito', hair: 1.2 }, chen: { asset: 'chen', hair: 0.6 }, dani: { asset: 'dani', hair: 0.6 }, marcos: { asset: 'marcos', hair: 0.6 }, elena: { asset: 'elena', hair: 0.8 }, pablo: { asset: 'pablo', hair: 0.6 }, paseante0: { asset: 'paseante0', hair: 0.6 }, paseante1: { asset: 'paseante1', hair: 0.8 }, paseante2: { asset: 'paseante2', hair: 1.3 }, paseante3: { asset: 'paseante3', hair: 0.35 }, paseante4: { asset: 'paseante4', hair: 0.4 },
+  casilda: { asset: 'casilda', hair: 1.3 }, bastian: { asset: 'bastian', hair: 0.9 }, milo: { asset: 'milo', hair: 0.8 }, noa: { asset: 'noa', hair: 0.45 }, dario: { asset: 'dario', hair: 0.45 }, kira: { asset: 'kira', hair: 0.4 }, tano: { asset: 'tano', hair: 0.5 }, leon: { asset: 'leon', hair: 0.4 }, regina: { asset: 'regina', hair: 0.55 }, victor: { asset: 'victor', hair: 0.9 }, celeste: { asset: 'celeste', hair: 0.8 }, hilario: { asset: 'hilario', hair: 0.5 }, robles: { asset: 'robles', hair: 0.6 }, medina: { asset: 'medina', hair: 0.45 }, ferrer: { asset: 'ferrer', hair: 0.9 }, luque: { asset: 'luque', hair: 0.4 },
 };
-export type Gesture = '' | 'point' | 'facepalm' | 'shrug' | 'hail' | 'cross' | 'clap' | 'wave' | 'cheer' | 'work' | 'llama' | 'da' | 'explica' | 'pecho' | 'rasca' | 'asiente' | 'niega' | 'rie' | 'pantalla' | 'estira' | 'toca' | 'bolsillo' | 'cadera' | 'junta' | 'espera' | 'rechaza';
+export type Gesture = '' | 'point' | 'facepalm' | 'shrug' | 'hail' | 'cross' | 'clap' | 'wave' | 'cheer' | 'work' | 'llama' | 'da' | 'explica' | 'pecho' | 'rasca' | 'asiente' | 'niega' | 'rie' | 'pantalla' | 'estira' | 'toca' | 'bolsillo' | 'cadera' | 'junta' | 'espera' | 'rechaza' | 'arriba' | 'atras' | 'guardia' | 'empuja' | 'agarra';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const blank = (): PlayerState => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, yawRate: 0, speed: 0, accel: 0, mode: 'ground', modeTime: 9, landImpact: 0, landCount: 0, jumpCount: 0, agacha: 0, carrying: 0, carryHalf: [0.3, 0.3, 0.3], pushing: 0, shove: 0, lookYaw: 0, lookPitch: 0, airTime: 0, softLanding: false, handL: null, handR: null, bend: 0 });
 
@@ -47,6 +48,11 @@ export function gesturing(s: PlayerState, g: Gesture | 'talk', k: number, t: num
   else if (g === 'cadera') { s.handL = hand(1, 0.22, 1.02, 0.0); s.handR = hand(-1, 0.22, 1.02, 0.0); }
   else if (g === 'junta') { s.handL = hand(1, 0.03, 0.92, 0.2); s.handR = hand(-1, 0.03, 0.94, 0.22); }
   else if (g === 'rechaza') { s.handR = hand(-1, 0.06 + Math.sin(t * 6.5) * 0.05, 1.24, 0.4); s.handL = hand(1, 0.17, 1.02, 0.24); }
+  else if (g === 'arriba') { const v = Math.sin(t * 3.1) * 0.012; s.handL = hand(1, 0.3, 1.62 + v, 0.1); s.handR = hand(-1, 0.3, 1.62 - v, 0.1); }
+  else if (g === 'atras') { s.handL = hand(1, 0.05, 0.98, -0.21); s.handR = hand(-1, 0.03, 0.95, -0.22); }
+  else if (g === 'guardia') { const v = Math.sin(t * 4.3) * 0.015; s.handL = hand(1, 0.1, 1.34 + v, 0.33); s.handR = hand(-1, 0.13, 1.29 - v, 0.25); }
+  else if (g === 'empuja') { s.handL = hand(1, 0.13, 1.25, 0.56); s.handR = hand(-1, 0.13, 1.25, 0.56); }
+  else if (g === 'agarra' && at) { s.handR = [...at]; s.handL = hand(1, 0.2, 1.05, 0.28); }
   else if (g === 'talk') { s.handR = hand(-1, 0.24 + Math.sin(t * 2.3) * 0.06, 1.1 + Math.sin(t * 3.7) * 0.08, 0.32); }
 }
 

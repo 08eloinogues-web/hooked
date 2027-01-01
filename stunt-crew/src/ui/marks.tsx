@@ -14,6 +14,7 @@ export const I = {
   propiedades: <path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5" />,
   vehiculos: <><path d="M3 15v-3l2.500-1L8 7h7l3.500 4 2.500 1v3h-2.500M9 15h6M3 15h1" /><circle cx="6.500" cy="15.500" r="2" /><circle cx="17" cy="15.500" r="2" /></>,
   contactos: <><path d="M6 3.500h12v17H6ZM4 8h3M4 12h3M4 16h3" /><circle cx="12.500" cy="10" r="2" /><path d="M9.500 16c.3-2 1.500-2.800 3-2.800s2.700.8 3 2.800" /></>,
+  bandas: <><path d="M12 3.500 19 6v5.500c0 4.500-3 7.600-7 9-4-1.400-7-4.500-7-9V6Z" /><path d="M8.500 11.500h7M12 8v7" /></>,
   mapa: <><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11Z" /><circle cx="12" cy="10" r="2.200" /></>,
   mensajes: <path d="M4 5h16v11H10l-4 4v-4H4ZM8 9h8M8 12h5" />,
   agenda: <><path d="M4 6h16v14H4ZM4 10.500h16M8.500 3.500V7M15.500 3.500V7" /><path d="M8 15l2.500 2.500L16 13" /></>,

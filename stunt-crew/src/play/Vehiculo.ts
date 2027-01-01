@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, attribute, float, mix, mx_noise_float, normalView, positionLocal, positionWorld, smoothstep, time, uniform, vec3 } from 'three/tsl';
+import { abs, attribute, float, mix, mx_noise_float, normalView, positionLocal, positionWorld, smoothstep, texture, time, uniform, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Studio } from '../world/Studio';
 import type { CrewModel } from '../player/CrewModel';
@@ -13,7 +13,7 @@ export type Modelo = keyof typeof MEDIDAS;
 export interface Medidas { xf: number; xr: number; y: number; RW: number; L: number; W: number; H: number; xn: number; xt: number; asiento: number[]; volante: number[]; suelo: number }
 export const medidas = (m: Modelo) => MEDIDAS[m] as Medidas;
 /** Pinturas de catálogo, en lineal. */
-export const PINTURA: Record<string, [number, number, number]> = { hueso: [0.44, 0.38, 0.27], blanco: [0.6, 0.6, 0.58], plata: [0.24, 0.25, 0.265], grafito: [0.026, 0.029, 0.034], negro: [0.004, 0.004, 0.005], azul: [0.006, 0.026, 0.1], teja: [0.2, 0.014, 0.006], verde: [0.012, 0.042, 0.026], arena: [0.25, 0.185, 0.1], cielo: [0.07, 0.16, 0.23], tinto: [0.06, 0.003, 0.007] };
+export const PINTURA: Record<string, [number, number, number]> = { hueso: [0.44, 0.38, 0.27], blanco: [0.6, 0.6, 0.58], plata: [0.24, 0.25, 0.265], grafito: [0.026, 0.029, 0.034], negro: [0.004, 0.004, 0.005], azul: [0.006, 0.026, 0.1], teja: [0.2, 0.014, 0.006], verde: [0.012, 0.042, 0.026], arena: [0.25, 0.185, 0.1], cielo: [0.07, 0.16, 0.23], tinto: [0.06, 0.003, 0.007], patrulla: [0.55, 0.56, 0.57] };
 export type Pintura = keyof typeof PINTURA;
 
 /** color, rugosidad, metal; la chapa se pinta aparte */
@@ -36,10 +36,14 @@ function piezas(st: Studio, m: Modelo): Piezas {
   for (const [k, re] of [['luna', /^car_luna$/], ['lente', /^car_lente$/], ['lenter', /^car_lenter$/], ['faro', /^emis_(faro|optica)$/], ['freno', /^emis_freno$/], ['ambar', /^emis_ambar$/]] as const) { const q = A[m].filter((x) => re.test(x.mat)).map((x) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', x.geo.attributes.position); g.setAttribute('normal', x.geo.attributes.normal); g.setIndex(x.geo.index); return g; }); if (q.length) capas.push({ geo: mergeGeometries(q), mat: k }); }
   const cil = (r: number, w: number, y: number) => new THREE.CylinderGeometry(r, r, w, 18).rotateX(Math.PI / 2).translate(0, 0, y); p = { cerca: funde(A[m].filter((x) => !CAPAS.test(x.mat)))!, lejos: funde(A[m + '_l'])!, rueda: funde(A[m + '_r'])!, ruedaL: funde([{ geo: cil(D.RW, 0.2, 0), mat: 'rubber' }, { geo: cil(D.RW * 0.66, 0.012, 0.1), mat: 'llanta' }])!, capas }; T.set(m, p); return p;
 }
+let ROTULO: THREE.CanvasTexture | null = null;
+function rotulo() { if (ROTULO) return ROTULO; const c = document.createElement('canvas'); c.width = 1024; c.height = 205; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 150px "Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif'; x.fillText('POLICÍA', 512, 92, 640); x.font = '600 40px Arial, sans-serif'; x.fillText('VILLAGRÍS', 512, 180, 300); ROTULO = new THREE.CanvasTexture(c); ROTULO.anisotropy = 8; return ROTULO; }
 /** La chapa lleva laca, algo de polvo en los bajos y nunca dos coches igual de limpios. */
 function chapa(p: Pintura): THREE.Material {
   let m = CHAPA.get(p); if (m) return m; const q: N = new THREE.MeshPhysicalNodeMaterial(), t: N = attribute('tono', 'vec4'), a: N = attribute('acabado', 'vec2'), y: N = (positionLocal as N).y, u: N = uniform(new THREE.Color(...PINTURA[p])); const n: N = (mx_noise_float as N)((positionLocal as N).mul(vec3(2.2, 5, 2.2))).mul(0.5).add(0.5), polvo: N = float(1).sub(smoothstep(0.2, 0.78, y.add(n.mul(0.3)))).mul(0.5);
-  const base: N = mix(t.rgb, u, t.a); q.colorNode = mix(base, vec3(0.17, 0.145, 0.115), polvo.mul(mix(float(0.5), float(1), t.a))); q.roughnessNode = mix(a.x, float(0.9), polvo); q.metalnessNode = a.y.mul(float(1).sub(polvo)); q.clearcoatNode = t.a.mul(float(1).sub(polvo)); q.clearcoatRoughness = 0.04; q.name = 'chapa_' + p; CHAPA.set(p, q); return q;
+  const base: N = mix(t.rgb, u, t.a); q.colorNode = mix(base, vec3(0.17, 0.145, 0.115), polvo.mul(mix(float(0.5), float(1), t.a))); if (p === 'patrulla') { // una banda oscura de punta a punta y el letrero en las puertas, pintados en la propia chapa
+    const P: N = positionLocal, lado: N = (smoothstep as N)(0.62, 0.72, P.z.abs()), T: N = texture(rotulo(), vec2(P.x.mul(P.z.sign()).div(1.5).add(0.5).add(P.z.sign().mul(0.02)), P.y.sub(0.6).div(0.3)).clamp(0.001, 0.999)), banda: N = (smoothstep as N)(0.585, 0.59, P.y).mul(float(1).sub((smoothstep as N)(0.905, 0.91, P.y))).mul(lado), az: N = vec3(0.008, 0.022, 0.062), cap: N = (smoothstep as N)(1.2, 1.22, P.x).mul(float(1).sub(lado)).mul((smoothstep as N)(0.6, 0.66, P.y)); const c: N = mix(u, az, banda.max(cap)); q.colorNode = mix(mix(t.rgb, mix(c, vec3(0.72), T.a.mul(banda)), t.a), vec3(0.17, 0.145, 0.115), polvo.mul(t.a.mul(0.5).add(0.5)).mul(0.5)); }
+  q.roughnessNode = mix(a.x, float(0.9), polvo); q.metalnessNode = a.y.mul(float(1).sub(polvo)); q.clearcoatNode = t.a.mul(float(1).sub(polvo)); q.clearcoatRoughness = 0.04; q.name = 'chapa_' + p; CHAPA.set(p, q); return q;
 }
 let CAPA: Record<string, THREE.Material> | null = null;
 function capa(): Record<string, THREE.Material> {

@@ -3,7 +3,7 @@ import { float, mix, normalMap, positionGeometry, texture, uniform, uv, vec2, ve
 import { Aspecto, PELO, prenda, TINTES } from '../org/ropa';
 import { loadPrenda } from '../world/assets';
 import { complemento, Medidas } from './Complementos';
-import { melena, type dressCrew } from './crewMaterials';
+import { melena, pliegues, reposa, type dressCrew } from './crewMaterials';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 /** El orden en que armario.py marcó el cuerpo: cada prenda tapa los puntos que llevan su marca. */
@@ -12,7 +12,7 @@ const BARBA: Record<string, [number, number]> = { '': [0, 0], sombra: [0.34, 0],
 const telas = new Map<string, THREE.MeshStandardNodeMaterial>();
 /** El tejido de una prenda, ya teñido. Se comparte entre todos los que la llevan. */
 function tela(id: string, color: string, tex: Record<string, THREE.Texture>) {
-  const k = id + '/' + color; let m = telas.get(k); if (m) return m; m = new THREE.MeshStandardNodeMaterial(); const c: N = texture(tex.c, uv()), t = new THREE.Color(TINTES[color]?.hex ?? 0x808080), luz: N = c.rgb.div(0.2122); m.colorNode = mix(c.rgb, luz.mul(vec3(t.r, t.g, t.b)), c.a); if (tex.n) m.normalNode = (normalMap as N)((texture(tex.n, uv()) as N).rgb, vec2(1, -1)); const piel = id === 'cuero', zap = prenda(id)?.ranura === 'pies';
+  const k = id + '/' + color; let m = telas.get(k); if (m) return m; m = new THREE.MeshStandardNodeMaterial(); const c: N = texture(tex.c, uv()), t = new THREE.Color(TINTES[color]?.hex ?? 0x808080), luz: N = c.rgb.div(0.2122); m.colorNode = mix(c.rgb, luz.mul(vec3(t.r, t.g, t.b)), c.a); const piel = id === 'cuero', zap = prenda(id)?.ranura === 'pies', n: N = tex.n ? (normalMap as N)((texture(tex.n, uv()) as N).rgb, vec2(1, -1)) : undefined; if (!zap) m.normalNode = pliegues(n, tex.n ? 0.6 : 1); else if (n) m.normalNode = n;
   m.roughnessNode = piel ? float(0.42).add(c.g.mul(0.5)).clamp(0.3, 0.75) : zap ? float(0.58).sub(c.g.mul(0.2)) : float(0.93); m.envMapIntensity = 0.9; m.name = 'ropa_' + id; telas.set(k, m); return m;
 }
 /** Viste un cuerpo: cada prenda es su malla, sobre el mismo esqueleto. */
@@ -34,8 +34,10 @@ export class Vestuario {
   }
   private async hace(r: string, k: string): Promise<THREE.Object3D[]> {
     const [id, color] = k.split('/'); const c = complemento(id, color, this.M); if (c) { const h = this.huesos[c.hueso], p = h.getWorldPosition(new THREE.Vector3()); void p; const q = this.reposo(c.hueso); c.g.position.copy(q).negate(); c.g.visible = false; h.add(c.g); return [c.g]; }
-    const P = await loadPrenda(r === 'cabeza' ? 'gorro_' + id : id), m = new THREE.SkinnedMesh(P.geo, id.startsWith('pelo_') ? melena(P.tex.c, P.geo, PELO[color]?.hex ?? PELO.castano.hex, this.corte) : tela(id, color, P.tex)); m.bind(new THREE.Skeleton(P.huesos.map((n) => this.huesos[n]), P.inv), new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; this.piel.parent!.add(m); return [m];
+    const P = await loadPrenda(r === 'cabeza' ? 'gorro_' + id : id), m = new THREE.SkinnedMesh(P.geo, id.startsWith('pelo_') ? melena(P.tex.c, P.geo, PELO[color]?.hex ?? PELO.castano.hex, this.corte) : tela(id, color, P.tex)); m.bind(new THREE.Skeleton(P.huesos.map((n) => this.huesos[n]), P.inv), new THREE.Matrix4()); if (!id.startsWith('pelo_')) this.reposo_(m); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; this.piel.parent!.add(m); return [m];
   }
+  /** Dónde cae la prenda con el cuerpo en reposo. Si ya está en movimiento, da igual: solo decide dónde nacen las arrugas. */
+  private reposo_(m: THREE.SkinnedMesh) { this.piel.parent!.updateMatrixWorld(true); reposa(m); }
   private reposo(h: string) { const v = new THREE.Vector3(); let o: THREE.Object3D | null = this.huesos[h]; while (o && (o as THREE.Bone).isBone) { v.add(o.position); o = o.parent; } return v; }
   /** Lo que queda debajo de la ropa no se dibuja: así no asoma al moverse. */
   private tapa(L: string[]) {

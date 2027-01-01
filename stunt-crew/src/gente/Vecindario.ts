@@ -10,12 +10,13 @@ import { Corrillo, Hablante } from './Corrillo';
 import { alPasar } from './Charla';
 import { recibe } from './Comercio';
 import { Navega } from './Navega';
+import { bandaDe, esPolicia } from '../org/hampa';
 import { PERSONAS, suerte, VECINOS } from './Persona';
 import * as R from './Rutina';
 import { animo, CARA, citaDe, etapa, ficha, pon, presencia, reloj, seLlevan, sonado } from './Vida';
 
 /** Alguien del pueblo, esté a la vista o no. */
-export interface Vivo { id: PersonId; a: Actor | null; pide: boolean; /** a qué rato del día está yendo, o en cuál está */ t: R.Tramo | null; llego: boolean; /** en la tienda a la que va o en la que está */ tienda?: string; dentro?: boolean; /** ocupado contigo hasta */ hasta: number; /** parado a lo suyo */ charla: number; /** no quiere más conversación hasta */ harto: number; /** le toca cambiar de postura */ pose: number; ojo: number; /** entra o sale por su puerta */ puerta: number; detras: number; /** viene hacia ti */ viene: number; saludado: number; atasco: number; choca: number; /** turnos sin poder aparecer porque se le vería */ espera: number }
+export interface Vivo { id: PersonId; a: Actor | null; pide: boolean; /** a qué rato del día está yendo, o en cuál está */ t: R.Tramo | null; llego: boolean; /** en la tienda a la que va o en la que está */ tienda?: string; dentro?: boolean; /** ocupado contigo hasta */ hasta: number; /** parado a lo suyo */ charla: number; /** no quiere más conversación hasta */ harto: number; /** le toca cambiar de postura */ pose: number; ojo: number; /** entra o sale por su puerta */ puerta: number; detras: number; /** viene hacia ti */ viene: number; saludado: number; atasco: number; choca: number; /** turnos sin poder aparecer porque se le vería */ espera: number; /** otra cosa lleva sus pasos: un encargo, una disputa, una patrulla */ mando?: boolean }
 export const vivo = (id: PersonId): Vivo => ({ id, a: null, pide: false, t: null, llego: false, hasta: 0, charla: 0, harto: 0, pose: 0, ojo: 0, puerta: 0, detras: 0, viene: 0, saludado: -999, atasco: 0, choca: 0, espera: 0 });
 interface Entorno { ph: Physics; scene: THREE.Object3D; grupo: THREE.Object3D; camara: THREE.PerspectiveCamera; cast: CastMap; yo: () => { x: number; y: number; z: number; yaw: number; speed: number }; max: number; /** en mitad de un susto */ susto: (a: Actor) => boolean; hablando: () => boolean; di: (id: PersonId, t: string, sec: number, sub: boolean) => void; coches: () => { x: number; z: number }[] }
 const D = Math.hypot, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -29,7 +30,7 @@ export class Vecindario {
   private lejos(p: P2) { const s = this.e.yo(); return D(p.x - s.x, p.z - s.z); }
   /** ¿Se ve desde donde mira quien juega? */
   visto(x: number, z: number) { const c = this.e.camara, d = this.lejos({ x, z }); if (d < 7) return true; if (d > 74) return false; this.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.m); if (!this.frustum.intersectsSphere(new THREE.Sphere(new THREE.Vector3(x, 1, z), 1.3))) return false; const o = c.position; for (const y of [0.9, 1.6]) { const v = { x: x - o.x, y: y - o.y, z: z - o.z }, l = Math.hypot(v.x, v.y, v.z); const q = this.e.ph.world.castRay(new RAPIER.Ray(o, { x: v.x / l, y: v.y / l, z: v.z / l }), l - 0.4, true, undefined, groups(G.PLAYER, G.WORLD)); if (!q) return true; } return false; }
-  private esVecino(id: PersonId) { return VECINOS.includes(id); }
+  private esVecino(id: PersonId) { return VECINOS.includes(id) || !!bandaDe(id); }
 
   // ------------------------------------------------------------------ aparecer y desaparecer
   async trae(v: Vivo, ya = false) { if (v.pide || v.a) return; v.pide = true; await invite(this.e.ph, this.e.scene, this.e.cast, [v.id]); const a = this.e.cast[v.id]!, p = PERSONAS[v.id]; v.a = a; a.suelo = true; a.paso = p.porte[0]; a.s.porte = [p.porte[1], p.porte[2]]; a.brio = 0.35 + p.r.sociable * 0.6 + p.r.impulsivo * 0.35 - p.r.timido * 0.3; a.hide(); this.situa(v, ya); }
@@ -52,7 +53,7 @@ export class Vecindario {
   private llega(v: Vivo) { const a = v.a!, t = v.t!; v.llego = true; v.pose = 0.5; if (t.casa) return this.entra(v); v.dentro = !!t.dentro; a.watch({ x: t.x + Math.sin(t.yaw) * 4, z: t.z + Math.cos(t.yaw) * 4 }); if (t.en === 'cita') a.watch(null); }
   /** Lo que hay que hacer con alguien ahora mismo. `ya` lo pone en su sitio sin esperar. */
   situa(v: Vivo, ya = false) {
-    const a = v.a; if (!a || v.id === 'ledesma') return; if (a.golpe.activo || this.e.susto(a) || v.puerta) return; const d = R.donde(v.id);
+    const a = v.a; if (!a || esPolicia(v.id) || v.mando) return; if (a.golpe.activo || this.e.susto(a) || v.puerta) return; const d = R.donde(v.id);
     if (!a.visible) { if (!d || (d.t.casa && !d.anda) || this.lejos(d) > 88) return; const u = R.umbral(v.id), deCasa = d.anda && D(d.x - u.x, d.z - u.z) < 2.6 && !d.t.casa; const tras = R.PUESTO[v.id] && d.t.que === 'trabaja' && !d.anda && this.lejos(d) > 4; /* quien atiende ya estaba detrás de su mostrador */ if (!ya && deCasa) return this.sale(v); if (!ya && !tras && this.t - this.brinco > 4 && this.visto(d.x, d.z)) { if ((v.espera += 1) > 7) { v.espera = 0; this.llegaDeLejos(v, d); } return; } v.espera = 0; this.coloca(v, d); return; }
     if (!d) { if (ya || !this.visto(a.s.x, a.s.z)) a.hide(); return; } if (ya) { if (d.t.casa && !d.anda) { a.hide(); return; } return this.coloca(v, d); }
     if (this.pausa) return; if (this.lejos(a.s) > 99) { const s = org.get(); if (v.t && !v.t.casa) pon(v.id, { pos: [Math.round(a.s.x * 10) / 10, Math.round(a.s.z * 10) / 10, s.day, Math.round(s.min * 10) / 10] }); a.hide(); return; }
@@ -96,7 +97,7 @@ export class Vecindario {
   private quiereHablar(v: Vivo, a: Actor, d: number) { const f = ficha(v.id), e = etapa(v.id), s = org.get(); if (e === 'enfrentado' || a.s.sentado || v.harto > 0 || d > 9 || v.t?.que === 'trabaja') return; const c = citaDe(v.id), cita = !!c && c.d === s.day && Math.abs(s.min - c.m) < 110, k = f.com, gana = !!k && (!!k.pide?.ok || (k.int >= 55 && f.ult < s.day) || (k.sat >= 0 && k.sat < 30 && f.ult < s.day)); if (!cita && !gana) return; if (!cita && suerte(v.id, s.day, 'viene') > 0.35 + PERSONAS[v.id].r.sociable * 0.5) return; v.viene = 9; v.harto = 120; }
   /** Quién se pone a hablar con quién. */
   private junta(L: Vivo[]) {
-    const libre = (v: Vivo) => v.hasta < this.t && !v.viene && !v.puerta && v.harto <= 0 && !this.enCorro(v.id) && !v.a!.golpe.activo && !this.e.susto(v.a!) && v.t?.que !== 'trabaja' && v.id !== 'ledesma'; if (this.corrillos.length > 4 || this.pausa) return;
+    const libre = (v: Vivo) => v.hasta < this.t && !v.viene && !v.puerta && v.harto <= 0 && !this.enCorro(v.id) && !v.a!.golpe.activo && !this.e.susto(v.a!) && v.t?.que !== 'trabaja' && !esPolicia(v.id) && !v.mando; if (this.corrillos.length > 4 || this.pausa) return;
     for (const v of L) { if (!libre(v)) continue; const a = v.a!, pareja = this.lider(v); if (pareja && libre(pareja) && Math.random() < 0.12) { this.abre([pareja, v], { anda: true, rondas: 2 }); continue; }
       if (v.t?.vuelta && v.t.con) continue; const cerca = L.filter((o) => o !== v && libre(o) && !(o.t?.vuelta && o.t.con) && D(o.a!.s.x - a.s.x, o.a!.s.z - a.s.z) < (v.llego && o.llego ? 2.3 : 2.6)); if (!cerca.length) continue; const o = cerca[0], q = seLlevan(v.id, o.id), dos = v.llego && o.llego && !a.busy && !o.a!.busy, d = D(o.a!.s.x - a.s.x, o.a!.s.z - a.s.z);
       if (dos) { if (Math.abs(q) < 4 && Math.random() < 0.9) continue; if (Math.random() < 0.3) this.abre([v, ...cerca.filter((p) => p.llego && !p.a!.busy && seLlevan(v.id, p.id) > 0).slice(0, 2), ...(q < 0 ? [o] : [])].filter((p, i, A) => A.indexOf(p) === i).slice(0, 3), { rondas: 2 + Math.floor(Math.random() * 3) }); }

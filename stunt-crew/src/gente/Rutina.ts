@@ -4,7 +4,8 @@ import { contact, PersonId, WORKERS, type Hora } from '../org/catalog';
 import { org } from '../org/org';
 import { camino, type P2 } from '../play/mundo/Grafo';
 import { animo, seLlevan, vida } from './Vida';
-import { Lugar, PERSONAS, Que, suerte, VECINOS } from './Persona';
+import { bandaDe } from '../org/hampa';
+import { conDia, Lugar, PERSONAS, Que, suerte } from './Persona';
 
 type Punto4 = [number, number, number, number];
 interface Hueco { x: number; z: number; yaw: number }
@@ -27,6 +28,8 @@ export function prepara(d: { puntos: Record<string, Punto4>; plano?: { portales?
     bar: { nombre: 'La Gamba', dentro: 'bar', h: [-0.2, 0.75, -1.15, 1.7].map((l) => ({ x: g[0] + l, z: g[2] + 0.2, yaw: Math.PI })) }, mesa: { nombre: 'La Gamba', dentro: 'bar', h: [{ x: P.mesa_bar[0], z: P.mesa_bar[2], yaw: 0 }] }, puerta_bar: C('la puerta de La Gamba', -70.0, -15.05, 4, 0.54),
     bingo: H('la sala de juego', [69.6, -13.9, -0.3], [64.6, -13.8, 0.3]), ensanche: C('el Ensanche', 47.6, -15.0, 3), espigon: H('el espigón', [24.4, 79.4, 0.2], [22.6, 78.4, -0.6], [25.6, 77.2, 1.3]), muelle: H('el muelle', [3.2, 74.6, -0.6], [15.4, 75.6, 0.3], [-3.6, 74.8, 0.1], [9.0, 76.6, 0.2]), taller: H('el taller de Tono', [-26.9, 0.9, 0.3], [-31.6, 1.4, 0.8]), glorieta: H('la glorieta', [-130.2, -17.6, 0], [-131.8, -17.2, 0.4]),
     norte: H('la ronda norte', [-20, -58.9, 3.14], [-27, -58.9, 3.14]), poligono: H('el polígono', [1.6, -4.5, 3.14], [-12.4, -4.5, 3.14], [3.8, -4.4, 3.0]),
+    darsena: C('la dársena', -14, 79.4, 5, 0.72), patio9: C('el patio de la Nueve', 3.6, 14.6, 5, 0.72), notaria: C('la antigua notaría', 59.8, -67.9, 5, 0.66),
+    ronda_salitre: { nombre: 'el muelle', h: [], vuelta: [{ x: 16.5, z: 57.4 }, { x: -5, z: 57.4 }, { x: -5, z: 78.9 }, { x: 16.5, z: 78.9 }, { x: 16.5, z: 57.4 }] }, ronda_novena: { nombre: 'el polígono', h: [], vuelta: [{ x: 24.65, z: -4.65 }, { x: 24.65, z: 44.65 }, { x: -34.65, z: 44.65 }, { x: -34.65, z: -4.65 }, { x: 24.65, z: -4.65 }] }, ronda_orvalle: { nombre: 'el Ensanche', h: [], vuelta: [{ x: 35.35, z: -15.35 }, { x: 86.65, z: -15.35 }, { x: 86.65, z: -58.65 }, { x: 35.35, z: -58.65 }, { x: 35.35, z: -15.35 }] },
     vega: { nombre: 'la plaza', h: [], vuelta: [{ x: 24.65, z: -15.35 }, { x: 24.65, z: -58.65 }, { x: -34.65, z: -58.65 }, { x: -34.65, z: -15.35 }, { x: 24.65, z: -15.35 }] }, paseo: { nombre: 'el paseo del Muelle', h: [], vuelta: [{ x: -34.65, z: 44.65 }, { x: 24.65, z: 44.65 }, { x: 35.35, z: 44.65 }, { x: 86.65, z: 44.65 }, { x: 35.35, z: 44.65 }, { x: 24.65, z: 44.65 }, { x: -34.65, z: 44.65 }] },
   };
 }
@@ -49,7 +52,7 @@ let planes = new Map<PersonId, Tramo[]>(), firma = '';
 /** Lo que cambia el plan de alguien hoy: las ganas, el miedo y las peleas. */
 function paradas(id: PersonId) {
   const s = org.get(), d = s.day, a = animo(id), F = vida().p[id]; const miedo = new Set((F?.mem ?? []).filter((r) => r.k === 'vio' && r.q === 'tiro' && d - r.d < 2 && r.l).map((r) => r.l!)); const L = PERSONAS[id].plan.map((p, i) => { const r = suerte(id, d, i); let { en, que, con } = p; // los ratos sueltos no caen siempre en el mismo sitio: cuanto más curiosidad, más cambian
-    if (!con && !['casa', 'taller', 'poligono'].includes(en) && !['trabaja', 'paseo'].includes(que) && suerte(id, d, 'cambia', i) < 0.16 + PERSONAS[id].r.curioso * 0.3) { const O = (['plaza2', 'plaza3', 'plaza4', 'fuente', 'kiosco', 'puerta_bar', 'bar', 'mesa', ...PERSONAS[id].plan.map((q) => q.en)] as Lugar[]).filter((q) => q !== en && q !== 'casa' && SITIOS[q] && !SITIOS[q].vuelta); const n = O[Math.floor(suerte(id, d, 'donde', i) * O.length)]; if (n) { en = n; if (que === 'copa' && n !== 'bar' && n !== 'mesa') que = 'mira'; } }
+    if (!con && !bandaDe(id) && !['casa', 'taller', 'poligono'].includes(en) && !['trabaja', 'paseo'].includes(que) && suerte(id, d, 'cambia', i) < 0.16 + PERSONAS[id].r.curioso * 0.3) { const O = (['plaza2', 'plaza3', 'plaza4', 'fuente', 'kiosco', 'puerta_bar', 'bar', 'mesa', ...PERSONAS[id].plan.map((q) => q.en)] as Lugar[]).filter((q) => q !== en && q !== 'casa' && SITIOS[q] && !SITIOS[q].vuelta); const n = O[Math.floor(suerte(id, d, 'donde', i) * O.length)]; if (n) { en = n; if (que === 'copa' && n !== 'bar' && n !== 'mesa') que = 'mira'; } }
     const de = i ? p.de + (r - 0.5) * 0.55 : 8;
     if (con && seLlevan(id, con) < 0) { con = undefined; if (que === 'sentado') en = en === 'plaza1' ? 'plaza3' : 'plaza4'; if (que === 'charla') que = 'movil'; } if (miedo.has(SITIOS[en]?.nombre ?? '')) { en = 'casa'; que = 'casa'; con = undefined; } else if (!con && en !== 'casa' && a.k === 'cansado' && suerte(id, d, 'sofa', i) < 0.45) { en = 'casa'; que = 'casa'; } else if (!con && a.k === 'triste' && que === 'copa' && r < 0.5) { en = 'casa'; que = 'casa'; } return { de, en, que, con }; });
   return L;
@@ -57,7 +60,7 @@ function paradas(id: PersonId) {
 function reparte() {
   const s = org.get(), d = s.day; const F = `${d}|${lista}|${vida().citas.filter((c) => c.d === d).map((c) => c.n + c.e).join()}|${s.staff.map((w) => w.id + w.task).join()}|${Object.entries(vida().p).map(([, f]) => f!.mem.filter((r) => r.k === 'vio' && d - r.d < 2).length).join('')}`; if (F === firma) return; firma = F; planes = new Map(); rutas.clear();
   // primero, quién quiere ir a dónde; luego se reparten los huecos por orden de llegada, y las parejas juntas
-  const T: { id: PersonId; i: number; de: number; a: number; en: Lugar; que: Que; con?: PersonId }[] = []; for (const id of VECINOS) { const L = paradas(id); L.forEach((p, i) => T.push({ id, i, ...p, a: L[i + 1]?.de ?? 28 })); } T.sort((a, b) => a.de - b.de || (a.id < b.id ? -1 : 1)); const ocupa = new Map<string, { a: number; id: PersonId }>();
+  const T: { id: PersonId; i: number; de: number; a: number; en: Lugar; que: Que; con?: PersonId }[] = []; for (const id of conDia()) { const L = paradas(id); L.forEach((p, i) => T.push({ id, i, ...p, a: L[i + 1]?.de ?? 28 })); } T.sort((a, b) => a.de - b.de || (a.id < b.id ? -1 : 1)); const ocupa = new Map<string, { a: number; id: PersonId }>();
   for (const t of T) {
     const L = planes.get(t.id) ?? []; planes.set(t.id, L); const S = SITIOS[t.en]; if (t.en === 'casa' || !S) { L.push(casa(t.id, t.de)); continue; }
     if (S.vuelta) { const o = S.vuelta[0]; L.push({ de: t.de, en: t.en, que: 'paseo', x: o.x, z: o.z, yaw: 0, sienta: false, dentro: '', con: t.con, vuelta: S.vuelta, casa: false, nombre: S.nombre, lado: t.con ? (t.id < t.con ? -1 : 1) : 0 }); continue; }

@@ -13,6 +13,8 @@ import { ETAPAS, etapa, ficha } from '../gente/Vida';
 import { Layer } from './App';
 import { CLASES } from './Hud';
 import { Mapa } from './Mapa';
+import { Casa, Hampa } from './Hampa';
+import type { BandaId } from '../org/hampa';
 import { FichaLocal, FichaNegocio, FichaTienda, Negocios, Propiedades, Tiendas } from './Locales';
 import type { TiendaId } from '../org/tiendas';
 import { Mochila } from './Bolsa';
@@ -21,11 +23,11 @@ import { cara, cosa, Cuenta, euro, foto, genero, Glyph, I, URL_ } from './marks'
 
 /** Escape y el botón de atrás del mando retroceden una pantalla antes de guardar el móvil. */
 export const phoneBack: { current: (() => boolean) | null } = { current: null };
-type App = 'negocio' | 'produccion' | 'trabajadores' | 'finanzas' | 'propiedades' | 'vehiculos' | 'contactos' | 'mapa' | 'mensajes' | 'agenda' | 'inventario' | 'tiendas' | 'negocios';
+type App = 'negocio' | 'produccion' | 'trabajadores' | 'finanzas' | 'propiedades' | 'vehiculos' | 'contactos' | 'mapa' | 'mensajes' | 'agenda' | 'inventario' | 'tiendas' | 'negocios' | 'bandas';
 interface Page { app: App; id?: string }
 export interface Nav { game: Game; go: (p: Page) => void; back: () => void; act: (a: Act) => boolean }
-const APPS: { id: App; name: string }[] = [{ id: 'negocio', name: 'Resumen' }, { id: 'inventario', name: 'Inventario' }, { id: 'tiendas', name: 'Tiendas' }, { id: 'agenda', name: 'Agenda' }, { id: 'propiedades', name: 'Propiedades' }, { id: 'negocios', name: 'Negocios' }, { id: 'vehiculos', name: 'Vehículos' }, { id: 'trabajadores', name: 'Equipo' }, { id: 'mensajes', name: 'Mensajes' }, { id: 'contactos', name: 'Contactos' }, { id: 'mapa', name: 'Mapa' }, { id: 'finanzas', name: 'Finanzas' }];
-const TITULO: Partial<Record<App, string>> = { trabajadores: 'Trabajadores', produccion: 'Producción' };
+const APPS: { id: App; name: string }[] = [{ id: 'negocio', name: 'Resumen' }, { id: 'inventario', name: 'Inventario' }, { id: 'tiendas', name: 'Tiendas' }, { id: 'agenda', name: 'Agenda' }, { id: 'propiedades', name: 'Propiedades' }, { id: 'negocios', name: 'Negocios' }, { id: 'vehiculos', name: 'Vehículos' }, { id: 'trabajadores', name: 'Equipo' }, { id: 'bandas', name: 'Bandas' }, { id: 'mensajes', name: 'Mensajes' }, { id: 'contactos', name: 'Contactos' }, { id: 'mapa', name: 'Mapa' }, { id: 'finanzas', name: 'Finanzas' }];
+const TITULO: Partial<Record<App, string>> = { trabajadores: 'Trabajadores', bandas: 'Organizaciones', produccion: 'Producción' };
 const useOrg = () => useStore(org, (s) => s); const dias = (n: number) => (n < 0 ? 'atrasado' : n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`);
 
 export function Phone({ game }: { game: Game }) {
@@ -40,7 +42,7 @@ export function Phone({ game }: { game: Game }) {
   useEffect(() => { if (!thing) { game.shoot && game.hideTable(); return; } { const m = MACHINES[thing as MachineId], i = ITEMS.find((q) => q.id === thing); if (m) game.table.show(thing, m.model); else if (i) game.table.show(i.id, i.model); } }, [thing, game]);
   useEffect(() => () => game.hideTable(), [game]);
   const nav: Nav = { game, go, back, act }; const P = page?.app, id = page?.id;
-  const body = !page ? null : P === 'negocio' ? (id === 'tienda' ? <Tienda nav={nav} /> : id ? <Producto nav={nav} id={id} /> : <Negocio nav={nav} />) : P === 'produccion' ? (id ? <Maquina nav={nav} id={id as MachineId} /> : <Produccion nav={nav} />) : P === 'trabajadores' ? <Trabajadores nav={nav} /> : P === 'inventario' ? <Inventario nav={nav} /> : P === 'finanzas' ? <Finanzas nav={nav} /> : P === 'propiedades' ? (id ? <FichaLocal nav={nav} id={id as PropertyId} /> : <Propiedades nav={nav} />) : P === 'negocios' ? (id ? <FichaNegocio nav={nav} id={id as PropertyId} /> : <Negocios nav={nav} />) : P === 'tiendas' ? (id ? <FichaTienda nav={nav} id={id as TiendaId} /> : <Tiendas nav={nav} />) : P === 'vehiculos' ? (id ? <Producto nav={nav} id={id} /> : <Vehiculos nav={nav} />) : P === 'contactos' ? (id ? CONTACTS.some((c) => c.id === id) ? <Contacto nav={nav} id={id as PersonId} /> : <Vecino nav={nav} id={id as PersonId} /> : <Contactos nav={nav} />) : P === 'mapa' ? <Mapa nav={nav} /> : P === 'mensajes' ? (id ? <Chat nav={nav} id={id as PersonId} /> : <Mensajes nav={nav} />) : <Agenda nav={nav} />;
+  const body = !page ? null : P === 'negocio' ? (id === 'tienda' ? <Tienda nav={nav} /> : id ? <Producto nav={nav} id={id} /> : <Negocio nav={nav} />) : P === 'produccion' ? (id ? <Maquina nav={nav} id={id as MachineId} /> : <Produccion nav={nav} />) : P === 'trabajadores' ? <Trabajadores nav={nav} /> : P === 'inventario' ? <Inventario nav={nav} /> : P === 'finanzas' ? <Finanzas nav={nav} /> : P === 'propiedades' ? (id ? <FichaLocal nav={nav} id={id as PropertyId} /> : <Propiedades nav={nav} />) : P === 'negocios' ? (id ? <FichaNegocio nav={nav} id={id as PropertyId} /> : <Negocios nav={nav} />) : P === 'tiendas' ? (id ? <FichaTienda nav={nav} id={id as TiendaId} /> : <Tiendas nav={nav} />) : P === 'vehiculos' ? (id ? <Producto nav={nav} id={id} /> : <Vehiculos nav={nav} />) : P === 'contactos' ? (id ? CONTACTS.some((c) => c.id === id) ? <Contacto nav={nav} id={id as PersonId} /> : <Vecino nav={nav} id={id as PersonId} /> : <Contactos nav={nav} />) : P === 'bandas' ? (id ? <Casa nav={nav} id={id as BandaId} /> : <Hampa nav={nav} />) : P === 'mapa' ? <Mapa nav={nav} /> : P === 'mensajes' ? (id ? <Chat nav={nav} id={id as PersonId} /> : <Mensajes nav={nav} />) : <Agenda nav={nav} />;
   const chat = P === 'mensajes' && id ? (id as PersonId) : null;
   return <Layer on={on} className={'phone' + (thing ? ' showing' : mano ? ' mano ' + mano : '')}>{thing && <Turntable game={game} />}
     <div className="device"><div className="glass"><Status dark={!page} />{!page && <Home open={(a, e) => { const r = e.getBoundingClientRect(), g = e.closest('.glass')!.getBoundingClientRect(); setFrom([`${((r.left + r.width / 2 - g.left) / g.width) * 100}%`, `${((r.top + r.height / 2 - g.top) / g.height) * 100}%`]); go({ app: a }); }} />}
@@ -58,7 +60,7 @@ function Home({ open }: { open: (a: App, e: HTMLElement) => void }) {
   return <div className="home" style={{ backgroundImage: `url(${URL_}wall.webp)` }}>
     <button className="widget" onClick={(e) => open('finanzas', e.currentTarget)}><b>{euro(s.money)}</b><span>Día {s.day}</span><i><u style={{ width: k * 100 + '%' }} /></i><small>{LEVELS[l].name}</small></button>
     {next && <button className="ficha" onClick={(e) => open('agenda', e.currentTarget)}><img src={cara(next.who)} alt="" /><span><b>{next.n} de {PRODUCTS[next.p].name}</b><small>{NAMES[next.who].nick}, {dias(next.due - s.day)}</small></span></button>}
-    <div className="abajo"><div className="icons">{APPS.slice(0, 8).map((a, i) => icono(a, i))}</div><div className="icons dock">{APPS.slice(8).map((a, i) => icono(a, i + 8))}</div></div></div>;
+    <div className="abajo"><div className="icons">{APPS.slice(0, 9).map((a, i) => icono(a, i))}</div><div className="icons dock">{APPS.slice(9).map((a, i) => icono(a, i + 9))}</div></div></div>;
 }
 
 // ------------------------------------------------------------------ piezas comunes
