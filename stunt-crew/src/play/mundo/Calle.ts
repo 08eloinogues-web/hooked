@@ -57,6 +57,8 @@ export class Calle {
   constructor(private f: Flow) { this.com = new Comercios(f, this); this.salas = new Salas(f, this); this.subir = new Subir(f.g); this.miedo = new Miedo(f.g); this.P = f.g.pueblo!.data.puntos; }
   private get h() { return this.f.h; } private get g() { return this.f.g; } private get s() { return this.g.player.s; }
   /** En qué tienda se está, o nada en la acera. */
+  /** Quién anda a un paso de una puerta. */
+  cerca3(x: number, z: number) { const L: { x: number; z: number }[] = []; for (const v of this.vec.vivos.values()) if (v.a?.visible && Math.abs(v.a.s.x - x) < 2.5 && Math.abs(v.a.s.z - z) < 2.5) L.push(v.a.s); return L; }
   get dentro() { return this.salas.ficha?.id ?? this.tienda(this.s); }
   private lejos(p: P2) { return Math.hypot(p.x - this.s.x, p.z - this.s.z); }
 

@@ -11,12 +11,14 @@ import { puntero } from '../hands/Centro';
 import type { Hint, Meter, Stage } from '../Stage';
 import type { Command, P3 } from '../../player/PlayerController';
 import type { PersonId } from '../../org/catalog';
+import { interior } from './Interior';
 import { Obra } from './Obra';
 import type { Salas } from './Salas';
+import type { Cosa } from '../mundo/Calle';
 
 const _a = new THREE.Vector3(), _ray = new THREE.Raycaster(), _p = new THREE.Vector2(), wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Lo que se sabe de un local desde la calle. */
-export interface Ficha { id: string; nombre: string; rotulo: string; que: string; /** horas de apertura; si cierra antes de abrir, cierra de madrugada */ abre: [number, number]; /** centro de la fachada y hacia dónde mira */ x: number; z: number; yaw: number; ancho: number; /** color de la portada, del marco y de la luz */ tinte: [number, number, number]; icono: string; musica: string; /** cuánta gente se oye */ rumor: number; /** no tiene puerta a la calle: se llega desde otro local */ oculta?: boolean; hace: (S: Salas) => Sala }
+export interface Ficha { id: string; nombre: string; rotulo: string; que: string; /** horas de apertura; si cierra antes de abrir, cierra de madrugada */ abre: [number, number]; /** centro de la fachada y hacia dónde mira */ x: number; z: number; yaw: number; ancho: number; /** a cuánto de su pared izquierda queda la puerta, por dentro */ umbral?: number; /** en las fachadas estrechas, a qué lado queda la puerta */ lado?: number; /** color de la portada, del marco y de la luz */ tinte: [number, number, number]; icono: string; musica: string; /** cuánta gente se oye */ rumor: number; /** no tiene puerta a la calle: se llega desde otro local */ oculta?: boolean; hace: (S: Salas) => Sala }
 
 /** Un sitio en el que alguien puede estar un rato. */
 export interface Hueco { u: number; v: number; yaw: number; sienta?: boolean; /** altura a la que se sienta, si no es una silla */ y?: number; postura?: Gesture; gestos?: Gesture[]; de?: Persona | null; /** baila ahí */ baila?: boolean; mira?: [number, number] }
@@ -47,24 +49,24 @@ export abstract class Mesa {
 const MODELOS = new Map<string, Promise<{ scene: THREE.Group; tex: Record<string, THREE.Texture> }>>();
 /** Un interior al que se entra por una puerta de la calle: su obra, su gente y lo que se puede hacer dentro. */
 export abstract class Sala {
-  k: Obra; group = new THREE.Group(); gente: Persona[] = []; huecos: Hueco[] = []; mesas: Mesa[] = []; mesa: Mesa | null = null; /** donde se aparece al entrar */ entrada: [number, number, number] = [0, 0, Math.PI]; t = 0; protected viva = true; /** cómo se oye */ eco: 'tienda' | 'nave' | 'cuarto' = 'tienda';
+  k: Obra; group = new THREE.Group(); gente: Persona[] = []; huecos: Hueco[] = []; mesas: Mesa[] = []; mesa: Mesa | null = null; /** donde se aparece al entrar */ entrada: [number, number, number] = [0, 0, Math.PI]; t = 0; protected viva = true; /** se ve y se mueve */ despierta = true; /** ya ha llegado su gente */ poblada = false; va: Promise<void> | null = null; /** lo que se puede tocar dentro */ suyas: Cosa[] = []; /** cómo se oye */ eco: 'tienda' | 'nave' | 'cuarto' = 'tienda';
   constructor(public S: Salas, L: Omit<Marco3, 'x' | 'z' | 'yaw'>) { this.k = new Obra({ ...L, ...S.solar(), yaw: 0 }); }
   /** lo que se lleva en la cartera */ get plata() { return Math.max(0, Math.floor(org.get().money)); }
   get g() { return this.S.f.g; } get h(): Stage { return this.S.f.h; } get audio() { return this.g.audio; } get yo() { return this.g.player.s; }
-  /** Levantar el local. */ abstract obra(): void;
+  /** Levantar el local. */ abstract obra(): Generator<void>;
   /** Quién hay dentro. */ abstract puebla(): Promise<void>;
   /** el pulso de la música, para quien baila */ get compas() { return this.audio.compas(60 / 128) ?? (this.t * 128) / 60; }
   tick(_dt: number) {} pinta(_dt: number) {} /** lo que pasa al entrar quien juega */ llega() {} sale() {}
   xz(u: number, v: number) { const [x, z] = this.k.a(u, v); return { x, z }; }
-  pon(u: number, v: number, r: number, label: string | (() => string), f: () => void) { const p = this.xz(u, v); this.S.cosas.push({ at: () => (this.mesa ? null : p), r, label: typeof label === 'string' ? () => label : label, f }); }
-  dice(p: Persona | null, text: string, ops: Op[]) { this.S.c.dice(p?.nombre ?? this.S.ficha!.nombre, p?.oficio ?? '', text, ops, p?.a ?? null); }
+  pon(u: number, v: number, r: number, label: string | (() => string), f: () => void) { const p = this.xz(u, v); this.suyas.push({ at: () => (this.mesa ? null : p), r, label: typeof label === 'string' ? () => label : label, f }); }
+  dice(p: Persona | null, text: string, ops: Op[]) { this.S.c.dice(p?.nombre ?? this.S.nombre, p?.oficio ?? '', text, ops, p?.a ?? null); }
   cierra() { this.S.f.cierra(); } pop(t: string, bien = true) { this.h.hands.pop(t, bien); }
   /** Sentarse a una actividad. */
   sienta(m: Mesa) { if (this.mesa || !m.disponible()) return; this.S.sienta(m); }
 
   // ------------------------------------------------------------------ gente
   async trae(asset: string, nombre: string, oficio: string, u: number, v: number, yaw: number, fija = true, o: { tinte?: number; pelo?: number; gestos?: Gesture[]; postura?: Gesture; barba?: number } = {}) {
-    let p = MODELOS.get(asset); if (!p) MODELOS.set(asset, (p = loadCast(asset))); const { scene, tex } = await p; if (!this.viva) return null; const a = new Actor(asset, clone(scene) as THREE.Group, tex, this.g.ph, o.pelo ?? PEOPLE[asset as PersonId]?.hair ?? 0.6); if (o.tinte !== undefined) { const c = new THREE.Color(o.tinte); a.fx.dye(c.r, c.g, c.b, true); } if (o.barba) a.fx.vello(new THREE.Color(0x1c1410), 0, o.barba, 0); a.suelo = false; const q = this.xz(u, v); a.put(q.x, 0, q.z, yaw); this.g.view.scene.add(a.model.root); const P: Persona = { a, nombre, oficio, fija, h: null, t: 1 + Math.random() * 6, va: false, ritmo: 0.85 + Math.random() * 0.3 }; a.paso = P.ritmo; if (fija) { P.h = { u, v, yaw, gestos: o.gestos ?? ['asiente', 'explica', 'junta'] }; a.postura = o.postura ?? 'junta'; a.watch({ x: q.x + Math.sin(yaw) * 3, z: q.z + Math.cos(yaw) * 3 }); } this.gente.push(P); return P;
+    let p = MODELOS.get(asset); if (!p) MODELOS.set(asset, (p = loadCast(asset))); const { scene, tex } = await p; if (!this.viva) return null; const a = new Actor(asset, clone(scene) as THREE.Group, tex, this.g.ph, o.pelo ?? PEOPLE[asset as PersonId]?.hair ?? 0.6); if (o.tinte !== undefined) { const c = new THREE.Color(o.tinte); a.fx.dye(c.r, c.g, c.b, true); } if (o.barba) a.fx.vello(new THREE.Color(0x1c1410), 0, o.barba, 0); a.suelo = false; a.model.root.visible = this.despierta; const q = this.xz(u, v); a.put(q.x, 0, q.z, yaw); interior.viste(a.model.root); this.g.view.scene.add(a.model.root); const P: Persona = { a, nombre, oficio, fija, h: null, t: 1 + Math.random() * 6, va: false, ritmo: 0.85 + Math.random() * 0.3 }; a.paso = P.ritmo; if (fija) { P.h = { u, v, yaw, gestos: o.gestos ?? ['asiente', 'explica', 'junta'] }; a.postura = o.postura ?? 'junta'; a.watch({ x: q.x + Math.sin(yaw) * 3, z: q.z + Math.cos(yaw) * 3 }); } this.gente.push(P); return P;
   }
   /** Alguien del local va a un sitio a hacer algo y avisa al llegar. Si el camino se le hace largo, llega igual: nada se queda esperando. */
   recado(p: Persona | null, u: number, v: number, al: () => void, mira?: [number, number]) { if (!p) { al(); return; } const q = this.xz(u, v); p.a.sentado = false; p.a.postura = ''; p.a.watch(null); let hecho = false; const d = Math.hypot(q.x - p.a.s.x, q.z - p.a.s.z), fin = () => { if (hecho || !this.viva) return; hecho = true; p.a.para(); if (Math.hypot(q.x - p.a.s.x, q.z - p.a.s.z) > 0.6) { p.a.s.x = q.x; p.a.s.z = q.z; } if (mira) p.a.watch(this.xz(...mira)); al(); }; this.plazos.push({ t: 3 + d * 1.5, f: fin }); if (d < 0.35) { fin(); return; } p.a.ruta(this.S.nav.ruta(p.a.s, q), false, fin); }
@@ -87,6 +89,8 @@ export abstract class Sala {
     }
   }
   dibuja(dt: number) { const c = this.g.view.camera.position; for (const p of this.gente) { { const o = p.manos, s = p.a.s; if (o && !p.a.golpe.activo) { const q = Math.sin(s.yaw), e = Math.cos(s.yaw); if (!o.parent) this.group.add(o); o.position.set(s.x + q * 0.36 - e * 0.1, s.y + 1.13, s.z + e * 0.36 + q * 0.1); o.rotation.y = s.yaw; s.handR = [o.position.x - e * 0.04, o.position.y - 0.03, o.position.z + q * 0.04]; } } p.a.draw(dt, 1); /* nadie tapa la mesa en la que se juega */ if (this.mesa && Math.hypot(p.a.s.x - c.x, p.a.s.z - c.z) < 0.8) p.a.model.root.visible = false; } this.pinta(dt); }
+  /** Cuando nadie mira, el local se queda como está y no gasta nada; al volver, sigue por donde iba. */
+  duerme(si: boolean) { this.despierta = !si; this.group.visible = !si; for (const p of this.gente) { p.a.model.root.visible = !si; if (p.a.prop && si) p.a.prop.visible = false; p.a.cuerpo.setEnabled(!si); } }
   quita() { this.viva = false; for (const p of this.gente) { p.a.hide(); p.a.model.root.visible = false; p.a.model.root.removeFromParent(); p.a.prop?.removeFromParent(); this.g.ph.world.removeRigidBody(p.a.cuerpo); } this.gente = []; this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.propia !== false) m.geometry.dispose(); }); }
   /** Hay algo encima de la pantalla y no se puede tocar nada. */ get tapado() { const u = ui.get(); return !!u.dialogo || u.phone || u.bolsa; }
 }

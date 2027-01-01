@@ -18,9 +18,11 @@ export function pulidoNodo(polvoso = 1) {
   return { color: (mix as N)(c, vec3(0.1, 0.088, 0.072), polvo).mul(uso.max(0.2)), crudo, c, uso, rough: pu.x.add(uso.sub(0.97).mul(0.75)).clamp(0.1, 1), metal: pu.y.max(0) };
 }
 let PZ: THREE.MeshStandardNodeMaterial | null = null, PC: THREE.Material | null = null, PL: THREE.Material | null = null;
+/** El cuerpo de las piezas, con lo que les llega del alumbrado general. */
+export function acabadoPieza(alumbra: N) { const n = pulidoNodo(0), m = new THREE.MeshStandardNodeMaterial(); m.colorNode = n.color; m.roughnessNode = n.rough; m.metalnessNode = n.metal; m.emissiveNode = n.c.mul(n.uso).mul(vec3(1, 0.93, 0.82)).mul(alumbra.mul(0.17)).mul(float(1).sub(n.metal.mul(0.45))); m.name = 'pieza'; m.envMapIntensity = 0.8; return m; }
 /** Los tres acabados de las piezas sueltas: cuerpo, cristal y lo que alumbra. */
 export function acabados() {
-  if (!PZ) { const n = pulidoNodo(0), m = (PZ = new THREE.MeshStandardNodeMaterial()); m.colorNode = n.color; m.roughnessNode = n.rough; m.metalnessNode = n.metal; m.emissiveNode = n.c.mul(n.uso).mul(vec3(1, 0.93, 0.82)).mul((fluor as N).mul(0.17)).mul(float(1).sub(n.metal.mul(0.45))); m.name = 'pieza'; m.envMapIntensity = 0.8; PC = new THREE.MeshPhysicalNodeMaterial({ color: 0xb8c6c4, roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 }); PC.name = 'pieza_cristal'; const l = new THREE.MeshBasicNodeMaterial(); l.colorNode = (attribute as N)('color', 'vec3').mul(1.15); l.name = 'emis_pieza'; PL = l; }
+  if (!PZ) { PZ = acabadoPieza(fluor as N); PC = new THREE.MeshPhysicalNodeMaterial({ color: 0xb8c6c4, roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 }); PC.name = 'pieza_cristal'; const l = new THREE.MeshBasicNodeMaterial(); l.colorNode = (attribute as N)('color', 'vec3').mul(1.15); l.name = 'emis_pieza'; PL = l; }
   return { cuerpo: PZ!, cristal: PC!, luz: PL! };
 }
 

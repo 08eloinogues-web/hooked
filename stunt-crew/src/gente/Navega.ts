@@ -6,6 +6,7 @@ const PASO = 0.4, R = 0.27, F = groups(G.PLAYER, G.WORLD), Q0 = { x: 0, y: 0, z:
 export class Navega {
   private bola = new RAPIER.Ball(R); private cuerpo = new RAPIER.Capsule(0.3, R); private casilla = new Map<number, boolean>(); private hechos = new Map<string, P2[]>(); /** rodeos buscados y fallidos, para las pruebas */ cuenta = { rodeos: 0, sin: 0 };
   constructor(private ph: Physics) {}
+  /** Ha cambiado lo que hay: se vuelve a mirar. */ olvida() { this.casilla.clear(); this.hechos.clear(); }
   /** ¿Cabe una persona aquí? */
   libre = (x: number, z: number) => !this.ph.world.intersectionWithShape({ x, y: 0.92, z }, Q0, this.cuerpo, undefined, F);
   private cabe(i: number, j: number) { const k = (i + 4096) * 8192 + j + 4096; let v = this.casilla.get(k); if (v === undefined) { v = this.libre(i * PASO, j * PASO); if (this.casilla.size > 90000) this.casilla.clear(); this.casilla.set(k, v); } return v; }

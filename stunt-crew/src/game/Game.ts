@@ -1,3 +1,4 @@
+import { huecaLocales } from '../play/salas/Salas';
 import { Showroom } from '../render/Showroom';
 import { LOOKS } from '../world/places';
 import * as THREE from 'three/webgpu';
@@ -42,7 +43,7 @@ export class Game {
   /** dónde está quien juega; `studio` stays the warehouse, which also owns the shared prop models */
   studioNow!: Place; /** la calle, una vez cargada */ pueblo: Pueblo | null = null; coop = new Coop(this); private spare!: THREE.Object3D; shoot: Flow | null = null; private places = new Map<PlaceId, { studio: Place; colliders: PlaceAssets['world']['colliders'] }>(); private assets!: Assets; at: PlaceId = 'warehouse'; private light = 1;
   /** la cara de quien juega */ cara!: Cara; /** velo negro de las escenas: 1 se ve, 0 no */ velo = 1;
-  crewFx!: ReturnType<typeof dressCrew>; private last = 0; private acc = 0; enter = 1; private enterFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 46, focus: 8, shift: 0 }; yaw = 0; private ambient = 1; private fadeV = 0; private fadeTo = 1; private autoTier: Quality = 'high'; private manual = false; private shift = -1; 
+  crewFx!: ReturnType<typeof dressCrew>; private last = 0; private acc = 0; enter = 1; private enterFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 46, focus: 8, shift: 0 }; yaw = 0; private ambient = 1; private fadeV = 0; private fadeTo = 1; private autoTier: Quality = 'high'; manual = false; private shift = -1; 
   /** test hook: replaces device input when set */
   script: ((s: PlayerController['s']) => Partial<Command>) | null = null;
 
@@ -110,6 +111,7 @@ export class Game {
   quit() { this.coop.leave(); this.blackout(async () => { this.player.drop(0); this.shoot!.close(); this.audio.duck(false); this.input.enabled = false; this.audio.musica('menu'); const c = this.conCiudad && !ligero(); if (!c) await this.shoot!.open(); ui.set({ screen: 'menu', settings: false, prompts: [], zone: '', ciudad: false }); this.shots.at = this.at; this.shots.cut('menu'); if (c) void this.ciudad(); }); }
   /** ¿Hay ciudad en el menú? En las pruebas a mano, solo si se pide. */ get conCiudad() { return !this.manual || /[?&]portada/.test(location.search); }
   /** Lo que acaba de entrar en escena, listo antes de abrir el ojo. */
+  /** el reflejo de serie, para lo que no tiene el suyo */ get reflejo() { return this.assets.probe; }
   async prepara() { if (!this.manual) await this.view.compile(() => {}, true); }
   settle() { for (let i = 0; i < 45; i++) this.tick(idleCommand()); }
   private pending: (() => void) | null = null;
@@ -123,7 +125,7 @@ export class Game {
   precarga() { return (this.pre ??= loadPueblo(() => {}).then((p) => { this.mapa = p.world.plano; return p; })); }
   /** El plano del pueblo, en cuanto baja: el mapa del móvil no tiene que esperar a que salgas. */
   mapa: import('../play/mundo/Plano').Datos | null = null;
-  async fetchPlace(id: PlaceId, antes: () => void = () => {}) { if (this.places.has(id)) return; if (id === 'pueblo') { ui.set({ carga: 0.05 }); const p = await this.precarga(); ui.set({ carga: 0.2 }); await new Promise((r) => setTimeout(r, 30)); const s = this.pueblo = new Pueblo(this.assets, this.view.scene, p, this.studio); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); antes(); s.refreshShadows([{ x: -74, y: 0, z: -4 }]); if (!this.manual) { await this.view.compile((k) => ui.set({ carga: 0.3 + k * 0.45 }), true); await this.view.calienta((k) => ui.set({ carga: 0.75 + k * 0.15 })); } this.goTo(old); return; } const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
+  async fetchPlace(id: PlaceId, antes: () => void = () => {}) { if (this.places.has(id)) return; if (id === 'pueblo') { ui.set({ carga: 0.05 }); const p = await this.precarga(); ui.set({ carga: 0.2 }); await new Promise((r) => setTimeout(r, 30)); const s = this.pueblo = new Pueblo(this.assets, this.view.scene, p, this.studio); huecaLocales(s); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: s.data.colliders }); const old = this.at; this.goTo(id); antes(); s.refreshShadows([{ x: -74, y: 0, z: -4 }]); if (!this.manual) { await this.view.compile((k) => ui.set({ carga: 0.3 + k * 0.45 }), true); await this.view.calienta((k) => ui.set({ carga: 0.75 + k * 0.15 })); } this.goTo(old); return; } const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
   /** The turntable, made the first time something is looked at. */
   get table() { return (this.table_ ??= (this.view.other = new Showroom(this.studio, this.assets.probe))); } private table_: Showroom | null = null;
   hideTable() { this.table_?.hide(); }
@@ -141,7 +143,7 @@ export class Game {
   private oido = 0;
   /** El ojo se hace a la luz: abre en la sombra y cierra al sol, sin prisa. */
   private abre = 1; private mide = 0;
-  private diafragma(dt: number, x: number, z: number) { const fuera = this.at === 'pueblo' && x < 600 && !!this.pueblo; if (!fuera) this.abre = 1; else if (this.mide-- <= 0) { this.mide = 14; const w = this.ph.world, c = this.view.camera, d = c.getWorldDirection(this.haz); this.abre = this.pueblo!.abre(c.position.x, c.position.z, Math.atan2(d.x, d.z), (px, y, pz, v) => !w.castRay(new RAPIER.Ray({ x: px, y, z: pz }, v), 60, true, undefined, groups(G.PLAYER, G.WORLD))); } const o = this.view.ojo; o.value += (this.abre - o.value) * (this.view.exposure.value < 0.05 ? 1 : 1 - Math.exp(-dt * (this.abre < o.value ? 2.6 : 1.5))); }
+  private diafragma(dt: number, x: number, z: number) { const fuera = this.at === 'pueblo' && x < 600 && !!this.pueblo && !this.pueblo.enSala; if (!fuera) this.abre = 1; else if (this.mide-- <= 0) { this.mide = 14; const w = this.ph.world, c = this.view.camera, d = c.getWorldDirection(this.haz); this.abre = this.pueblo!.abre(c.position.x, c.position.z, Math.atan2(d.x, d.z), (px, y, pz, v) => !w.castRay(new RAPIER.Ray({ x: px, y, z: pz }, v), 60, true, undefined, groups(G.PLAYER, G.WORLD))); } const o = this.view.ojo; o.value += (this.abre - o.value) * (this.view.exposure.value < 0.05 ? 1 : 1 - Math.exp(-dt * (this.abre < o.value ? 2.6 : 1.5))); }
   private haz = new THREE.Vector3();
   private escucha() {
     if ((this.oido = (this.oido + 1) % 24)) return; const s = this.player.s, w = this.ph.world, o = { x: s.x, y: s.y + 1.6, z: s.z }, R = (x: number, y: number, z: number, l: number) => w.castRay(new RAPIER.Ray(o, { x, y, z }), l, true, undefined, groups(G.PLAYER, G.WORLD))?.timeOfImpact ?? l; const alto = R(0, 1, 0, 14); let d = 0; for (let i = 0; i < 8; i++) d += R(Math.cos(i * 0.785), 0, Math.sin(i * 0.785), 26); d /= 8; const techo = alto < 13 && (d < 14 || this.at !== 'pueblo');

@@ -18,6 +18,7 @@ export class View {
 
   constructor(private canvas: HTMLCanvasElement) {}
   async init(forceWebGL: boolean) {
+    this.camera.layers.enable(2); /* lo de los locales */
     const mk = (gl: boolean) => new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: gl, powerPreference: 'high-performance' });
     this.renderer = mk(forceWebGL); await this.renderer.init(); const rr = this.renderer as N, pierde = rr.onDeviceLost; rr.onDeviceLost = (i: N) => { pierde.call(rr, i); if (i?.reason !== 'destroyed') this.onLost(); }; this.backend = (this.renderer.backend as N).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
     const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.5; r.outputColorSpace = THREE.SRGBColorSpace; addEventListener('resize', () => this.resize());
@@ -48,14 +49,14 @@ export class View {
     return p;
    
   }
-  /** Prepara lo que hay en escena para el mismo destino en que se va a dibujar, a trozos y sin parar la página. Si la tarjeta deja de dar señales, sigue: lo que falte se prepara al dibujarlo. */
-  async compile(paso: (p: number) => void = () => {}, todo = false) {
-    const r = this.renderer as N, orig = r.compileAsync, mio = Object.prototype.hasOwnProperty.call(r, 'compileAsync'), suelta: THREE.Object3D[] = []; if (r._isDeviceLost) return; let vivo = performance.now(), k = 0;
-    if (todo) this.scene.traverse((o) => { if (o.frustumCulled && (o as THREE.Mesh).isMesh) { o.frustumCulled = false; suelta.push(o); } });
-    /* así está el renderizador cuando dibuja la escena dentro de su cadena: con otro tono saldrían otros sombreadores y habría que hacerlos dos veces */ const tm = r.toneMapping, cs = r.outputColorSpace; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.ColorManagement.workingColorSpace; let listo = false; r.compileAsync = (s: N, c: N) => orig.call(r, s, c, null, (e: ProgressEvent) => { vivo = performance.now(); k = e.loaded / Math.max(1, e.total); paso(k); }); let p: Promise<void>; try { p = this.escena.compileAsync(r); } finally { if (mio) r.compileAsync = orig; else delete r.compileAsync; for (const o of suelta) o.frustumCulled = true; }
-    try {
-          void p.catch((e) => console.warn('compile', e)).finally(() => (listo = true)); while (!listo) { await new Promise((f) => setTimeout(f, 40)); if (performance.now() - vivo > 15000) { console.warn('compile: sin noticias, al', Math.round(k * 100), '%'); return; } }
-    } finally { r.toneMapping = tm; r.outputColorSpace = cs; }
+  /** Cada pieza se prepara con el tono con el que luego se dibuja, y fuera de eso no se toca: así la imagen puede seguir en marcha mientras tanto. */
+  private tono() { const r = this.renderer as N; if (r.tonoPropio) return; r.tonoPropio = true; const a = r._beginPreCompile, b = r._finishPreCompile, P: [N, N][] = []; r._beginPreCompile = (q: N) => { P.push([r.toneMapping, r.outputColorSpace]); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.ColorManagement.workingColorSpace; a.call(r, q); }; r._finishPreCompile = () => { b.call(r); const t = P.pop(); if (t) [r.toneMapping, r.outputColorSpace] = t; }; }
+  /** Prepara lo que hay en escena para el mismo destino en que se va a dibujar, a trozos y sin parar la página. Si la tarjeta deja de dar señales, sigue: lo que falte se prepara al dibujarlo. Con `solo`, nada más que lo que cuelga de ahí, aunque esté escondido. */
+  async compile(paso: (p: number) => void = () => {}, todo = false, solo: THREE.Object3D | null = null) {
+    const r = this.renderer as N, orig = r.compileAsync, mio = Object.prototype.hasOwnProperty.call(r, 'compileAsync'), suelta: THREE.Object3D[] = []; if (r._isDeviceLost || !this.escena) return; this.tono(); let vivo = performance.now(), k = 0, listo = false;
+    if (todo || solo) (solo ?? this.scene).traverse((o) => { if (o.frustumCulled && (o as THREE.Mesh).isMesh) { o.frustumCulled = false; suelta.push(o); } }); const ve = solo?.visible; if (solo) solo.visible = true;
+    r.compileAsync = (s: N, c: N) => orig.call(r, solo ?? s, c, solo ? s : null, (e: ProgressEvent) => { vivo = performance.now(); k = e.loaded / Math.max(1, e.total); paso(k); }); let p: Promise<void>; try { p = this.escena.compileAsync(r); } finally { if (mio) r.compileAsync = orig; else delete r.compileAsync; for (const o of suelta) o.frustumCulled = true; if (solo) solo.visible = ve!; }
+    void p.catch((e) => console.warn('compile', e)).finally(() => (listo = true)); while (!listo) { await new Promise((f) => setTimeout(f, 40)); if (performance.now() - vivo > 15000) { console.warn('compile: sin noticias, al', Math.round(k * 100), '%'); return; } }
   }
   private subido = new WeakSet<object>();
   /** Sube modelos y texturas a la tarjeta por tandas, con un respiro entre una y otra: si fuese todo en el primer fotograma, el juego se quedaría parado. Solo con algo delante que tape la escena. */

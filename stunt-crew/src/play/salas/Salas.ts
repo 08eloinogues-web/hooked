@@ -3,60 +3,92 @@ import { G, RAPIER, groups } from '../../physics/Physics';
 import { Navega } from '../../gente/Navega';
 import { ui } from '../../game/state';
 import { euro, hora, org, why } from '../../org/org';
-import { fluor } from '../../world/taller';
+import type { Pueblo } from '../../world/Pueblo';
 import type { Flow } from '../Flow';
 import type { Calle, Cosa } from '../mundo/Calle';
 import { puntero } from '../hands/Centro';
 import { FICHAS } from './fichas';
+import { interior } from './Interior';
 import { portada } from './Portadas';
+import { ALTURA, PASO, Puerta, vano } from './Puerta';
 import type { Ficha, Mesa, Sala } from './Sala';
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type N = any;
 
-/** Los locales van lejos del pueblo, cada uno en su solar: dentro no se ve nada de fuera y la calle sigue su vida. */
-const LEJOS = 900, PASO = 90;
+/** Las plantas altas y los sótanos no dan a la calle: cada uno va en su solar, lejos. Los demás están detrás de su fachada. */
+const LEJOS = 900, PASO_ = 90;
+/** Un local ya levantado se guarda: volver a la calle no lo construye otra vez. */
+const HECHAS = new Map<string, { S: Sala; dia: number; listo: boolean; va: Promise<void> | null }>();
 /** «Abre de 17:00 a 04:00» */
 export const horario = (f: Ficha) => `de ${reloj(f.abre[0])} a ${reloj(f.abre[1])}`;
 export const abierto = (f: Ficha, h = hora()) => (f.abre[0] < f.abre[1] ? h >= f.abre[0] && h < f.abre[1] : h >= f.abre[0] || h < f.abre[1]);
 const reloj = (h: number) => `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
+/** El pueblo se levanta con el hueco de los locales ya hecho. */
+export function huecaLocales(p: Pueblo) { const L = FICHAS.filter((f) => !f.oculta), z = L[0].z - 0.11; p.hueca([6.5, 86, -0.3, 5.75, z - 24.5, z], L.map((f) => [f.x + vano(f) - 1, f.x + vano(f) + 1])); }
+
 /** Las puertas nuevas de Villagrís y lo que hay detrás. */
 export class Salas {
-  sala: Sala | null = null; ficha: Ficha | null = null; cosas: Cosa[] = []; nav: Navega; private solidos: RAPIER.RigidBody[] = []; private luces = new THREE.Group(); private env: THREE.Texture | null = null; private vuelta: [number, number, number] | null = null; private fachadas = new THREE.Group(); private neones: ((h: number, t: number) => void)[] = []; private cuerpos: RAPIER.RigidBody[] = [];
+  /** el local en el que está quien juega */ sala: Sala | null = null; ficha: Ficha | null = null; cosas: Cosa[] = []; nav: Navega; private solidos: RAPIER.RigidBody[] = []; /** para las plantas sin puerta: dónde se dejó la calle */ private vuelta: [number, number, number] | null = null; private fachadas = new THREE.Group(); private neones: ((h: number, t: number) => void)[] = []; private cuerpos: RAPIER.RigidBody[] = []; private haciendo: Ficha | null = null;
+  /** el local que está a la vista, se haya entrado o no */ viva: Sala | null = null; private deViva: Ficha | null = null; puertas = new Map<string, { F: Ficha; p: Puerta; telon: THREE.Object3D }>(); private vivo = true; private fuera_: THREE.Object3D[] = []; private tapado = false;
   constructor(public f: Flow, public c: Calle) { this.nav = new Navega(f.g.ph); }
   /** todos los locales, por su nombre corto */ fichas = Object.fromEntries(FICHAS.map((f) => [f.id, f])) as Record<string, Ficha>;
   get g() { return this.f.g; }
-  solar() { const i = FICHAS.indexOf(this.ficha!); return { x: LEJOS, z: i * PASO }; }
+  solar() { const F = this.haciendo!; return F.oculta ? { x: LEJOS, z: FICHAS.indexOf(F) * PASO_ } : { x: F.x + vano(F) - F.umbral!, z: F.z - 0.2 }; }
 
   // ------------------------------------------------------------------ desde la calle
-  monta() { this.portales(); for (const F of FICHAS) { if (F.oculta) continue; const o = portada(F); this.fachadas.add(o.g); if (o.pinta) this.neones.push(o.pinta); for (const q of o.col) this.cuerpos.push(this.f.h.solid(q[0], q[1], q[2], q[3], q[4], q[5], F.yaw)); const dx = Math.sin(F.yaw), dz = Math.cos(F.yaw); this.c.pon(o.puerta[0] + dx * 0.75, o.puerta[1] + dz * 0.75, 1.7, () => (this.sala ? '' : abierto(F) ? `Entrar en ${F.nombre}` : `${F.nombre}, abre a las ${reloj(F.abre[0])}`), () => void this.entra(F)); } this.g.pueblo!.group.add(this.fachadas); }
+  monta() {
+    this.portales(); interior.prepara(this.g.reflejo); for (const F of FICHAS) { if (F.oculta) continue; const o = portada(F); this.fachadas.add(o.g, ...o.hojas); if (o.pinta) this.neones.push(o.pinta); for (const q of o.col) this.cuerpos.push(this.f.h.solid(q[0], q[1], q[2], q[3], q[4], q[5], F.yaw)); const p = new Puerta(this.g, o.paso[0], o.paso[1], PASO, ALTURA, o.hojas, 0.19); this.puertas.set(F.id, { F, p, telon: o.telon }); const d = { x: 0, z: 0 }; this.c.cosas.push({ at: () => { const s = this.g.player.s; d.x = p.x; d.z = p.z + (s.z > p.z ? 0.5 : -0.5); return p.quiere ? null : d; }, r: 1.9, label: () => (this.sala || abierto(F) ? `Abrir la puerta · ${this.sala ? 'Calle' : F.nombre}` : `${F.nombre}, abre a las ${reloj(F.abre[0])}`), f: () => this.llama(F) }); }
+    this.g.view.scene.add(this.fachadas); void this.construye();
+  }
+  /** Una mano en la puerta. */
+  private llama(F: Ficha) { const q = this.puertas.get(F.id)!, s = this.g.player.s; if (!this.sala && !abierto(F) && !this.fuerza) { q.p.tantea(); this.f.h.hands.pop(`Cerrado. Abre de ${reloj(F.abre[0])} a ${reloj(F.abre[1])}`, false); return; } this.f.gestos.alcanza([0.12, 1.1, 0.5]); this.acerca(F); q.p.abre(s); }
   /** Un portal que queda detrás de una fachada nueva pasa a ser el más cercano que sigue a la vista. */
   private portales() { const P = this.g.pueblo!.data.plano?.portales as [number, number, number][] | undefined; if (!P) return; const tapa = (q: number[]) => FICHAS.some((f) => !f.oculta && Math.abs(q[0] - f.x) < (f.yaw ? 1.5 : f.ancho / 2 + 0.6) && Math.abs(q[1] - f.z) < (f.yaw ? f.ancho / 2 + 0.6 : 1.5)), L = P.filter((q) => !tapa(q)).map((q) => [...q] as [number, number, number]); for (const q of P) if (tapa(q)) { let m = 1e9, b = q; for (const o of L) { const d = Math.hypot(o[0] - q[0], o[1] - q[1]); if (d < m) { m = d; b = o; } } q[0] = b[0]; q[1] = b[1]; q[2] = b[2]; } }
   get nombre() { return this.ficha?.nombre ?? ''; }
   /** Dónde está de verdad quien juega, para el mapa y el minimapa. */
-  get puerta() { return this.sala && this.vuelta ? { x: this.vuelta[0], z: this.vuelta[1], yaw: this.vuelta[2], speed: 0 } : null; }
-  desmonta() { this.sueltaSala(); this.fachadas.removeFromParent(); for (const m of this.fachadas.children) m.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); this.cuerpos = []; }
+  get puerta() { return this.sala && this.ficha?.oculta && this.vuelta ? { x: this.vuelta[0], z: this.vuelta[1], yaw: this.vuelta[2], speed: 0 } : null; }
+  desmonta() { this.vivo = false; if (this.sala) this.sale(); this.aleja(); for (const q of this.puertas.values()) q.p.quita(); this.puertas.clear(); this.fachadas.removeFromParent(); this.fachadas.traverse((o) => { (o as THREE.Mesh).geometry?.dispose(); }); this.cuerpos = []; }
 
-  entra(F: Ficha, ya = false) { if (this.sala || this.f.ocupado) return; if (!abierto(F) && !ya) { this.g.audio.clunk(0.6); this.f.h.hands.pop(`Cerrado. Abre de ${reloj(F.abre[0])} a ${reloj(F.abre[1])}`, false); return; } const s = this.g.player.s; this.vuelta = [s.x, s.z, s.yaw]; this.g.audio.puerta(true); return this.f.pasaje(() => this.pasa(F)); }
-  private async pasa(F: Ficha) {
-    const g = this.g; this.ficha = F; const S = (this.sala = F.hace(this)); S.obra(); S.group.add(S.k.cierra(g.studio)); g.view.scene.add(S.group);
+  // ------------------------------------------------------------------ levantar los locales sin que se note
+  /** Todos, uno detrás de otro, a ratos de pocos milisegundos mientras el juego sigue. Primero el que pille más cerca. */
+  private async construye() { const L = FICHAS.filter((f) => !f.oculta); while (this.vivo && L.length) { const s = this.g.player.s; L.sort((a, b) => Math.hypot(b.x - s.x, b.z - s.z) - Math.hypot(a.x - s.x, a.z - s.z)); await this.levanta_(L.pop()!); } }
+  private levanta_(F: Ficha): Promise<void> {
+    const dia = org.get().day, ya = HECHAS.get(F.id); if (ya && ya.dia === dia) { ya.S.S = this; return ya.va ?? Promise.resolve(); } if (ya && ya.S === this.viva) return Promise.resolve(); if (ya) { HECHAS.delete(F.id); ya.S.group.removeFromParent(); ya.S.quita(); }
+    this.haciendo = F; const S = F.hace(this), e = { S, dia, listo: false, va: null as Promise<void> | null }; this.haciendo = null; HECHAS.set(F.id, e); S.despierta = false; S.group.visible = false; const g = this.g;
+    return (e.va = (async () => {
+      const pausa = () => new Promise<void>((r) => setTimeout(r, 4)); let t = performance.now(); const gasta = async <T>(q: Generator<void, T>) => { for (;;) { const n = q.next(); if (n.done) return n.value; if (performance.now() - t > 5) { await pausa(); t = performance.now(); } } };
+      await gasta(S.obra()); const G = await gasta(S.k.vaCerrando(g.studio)); await pausa(); interior.viste(G); S.group.add(G); interior.viste(S.group); g.view.scene.add(S.group); e.listo = true; e.va = null; if (!g.manual) await g.view.compile(() => {}, false, S.group);
+    })());
+  }
+  /** Termina ya un local que corre prisa: solo cuando no hay otro remedio. */
+  private async corre(F: Ficha) { const p = this.levanta_(F); await p; return HECHAS.get(F.id)!; }
+
+  // ------------------------------------------------------------------ acercarse, entrar y salir
+  /** El local pasa a estar ahí: se ve por la puerta, se puede pisar y llega su gente. */
+  private acerca(F: Ficha) {
+    const e = HECHAS.get(F.id); if (this.deViva === F || !e?.listo) { if (!e) void this.levanta_(F); return; } this.aleja(); const S = e.S, g = this.g; S.S = this; this.viva = S; this.deViva = F; S.duerme(false); interior.enciende(S); this.cosas = S.suyas;
     for (const c of S.k.col) { const b = g.ph.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...c.p).setRotation({ x: c.q[0], y: c.q[1], z: c.q[2], w: c.q[3] })); g.ph.world.createCollider(RAPIER.ColliderDesc.cuboid(...c.h).setFriction(0.9).setCollisionGroups(groups(G.WORLD, 0xffff)), b); this.solidos.push(b); }
-    this.enciende(S); const [u, v, yaw] = S.entrada, p = S.xz(u, v); g.player.teleport(p.x, 0.03, p.z, yaw); g.cam.snap(yaw + Math.PI); g.anim.reset(); g.settle(); if (!F.oculta) S.pon(u, v - 0.5, 1.5, 'Salir a la calle', () => this.sal());
-    await S.puebla(); for (let i = 0; i < 30; i++) S.vive(1 / 60); g.audio.acustica(S.eco); ui.set({ zone: F.nombre, zoneId: ui.get().zoneId + 1 }); await g.prepara(); S.llega();
+    const q = this.puertas.get(F.id); if (q) q.telon.visible = false; if (!F.oculta) g.pueblo!.aparta(true); this.nav.olvida(); if (!S.poblada) { S.poblada = true; S.va = S.puebla().then(() => { for (let i = 0; i < 30; i++) S.vive(1 / 60); }); }
   }
-  /** De un local a otro sin pisar la calle: un ascensor, una escalera. */
-  pasaA(id: string) { const F = this.fichas[id]; if (!F || !this.sala || this.f.ocupado) return; return this.f.pasaje(async () => { this.levanta(); this.sueltaSala(false); await this.pasa(F); }); }
+  /** Y deja de estar cuando ya no hay quien lo mire. */
+  private aleja() { const S = this.viva; if (!S) return; for (const q of this.puertas.values()) q.telon.visible = true; S.duerme(true); interior.suelta(S); for (const b of this.solidos) this.g.ph.world.removeRigidBody(b); this.solidos = []; this.cosas = []; this.viva = null; this.deViva = null; this.g.pueblo?.aparta(false); }
+  /** Se ha cruzado el umbral hacia dentro. */
+  private pasa(F: Ficha) { const S = this.viva!, g = this.g; this.sala = S; this.ficha = F; g.pueblo!.enSala = true; interior.cambia(g.crew.root, true); g.audio.acustica(S.eco); ui.set({ zone: F.nombre, zoneId: ui.get().zoneId + 1 }); void (S.va ?? Promise.resolve()).then(() => { if (this.sala === S) S.llega(); }); }
+  /** Y hacia fuera. */
+  private sale() { const S = this.sala; if (!S) return; this.levanta(); S.sale(); this.sala = null; this.ficha = null; const g = this.g; if (g.pueblo) g.pueblo.enSala = false; interior.cambia(g.crew.root, false); this.destapa(); this.c.barrio = ''; }
+  private destapa() { for (const o of this.fuera_) o.visible = true; this.fuera_ = []; this.tapado = false; }
+  /** Con la puerta cerrada, de la calle no se ve nada: no se dibuja. */
+  private tapa(si: boolean) { if (si === this.tapado) return; if (!si) { this.destapa(); return; } this.tapado = true; for (const o of [...this.g.pueblo!.group.children, this.c.vestido.group]) if (o.visible && !(o as THREE.Light).isLight && !(o as any).isObject3DTarget && (o as THREE.Mesh).children.length + ((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite ? 1 : 0)) { o.visible = false; this.fuera_.push(o); } }
+
+  /** Dentro sin pasar por la puerta: al despertar, al cambiar de planta y en las pruebas. */
+  async entra(F: Ficha, ya = false) { if (this.sala || this.f.ocupado || (!abierto(F) && !ya)) return; await this.mete(F); }
+  private async mete(F: Ficha) { const e = await this.corre(F); this.acerca(F); const g = this.g, S = e.S; await S.va; const [u, v, yaw] = S.entrada, p = S.xz(u, v); g.player.teleport(p.x, 0.03, p.z, yaw); g.cam.snap(yaw + Math.PI); g.anim.reset(); g.settle(); this.pasa(F); }
+  /** De una planta a otra, en el ascensor. */
+  pasaA(id: string) { const F = this.fichas[id]; if (!F || !this.sala || this.f.ocupado) return; const S0 = this.sala; void S0; return this.f.pasaje(async () => { this.levanta(); const v = this.ficha!.oculta ? this.vuelta : ([this.g.player.s.x, this.g.player.s.z, this.g.player.s.yaw] as [number, number, number]); this.sale(); this.aleja(); this.vuelta = v; await this.mete(F); }); }
   /** Despertar en un local. */
-  async amanece(id: string, puerta: string) { const P = this.fichas[puerta]; this.vuelta = [P.x + Math.sin(P.yaw) * 1.6, P.z + Math.cos(P.yaw) * 1.6, P.yaw + Math.PI]; await this.pasa(this.fichas[id]); }
-  /** Las luces del local y el reflejo de su propio interior, sin nada del pueblo. */
-  private enciende(S: Sala) {
-    const g = this.g, L = S.k.L, scene = g.view.scene as N; fluor.value = 0.16; g.pueblo!.group.visible = false; this.luces = new THREE.Group(); const cx = L.x + L.w / 2, cz = L.z - L.d / 2;
-    for (const q of S.k.luces) { const l = q.foco ? new THREE.SpotLight(q.c, q.i, q.d, q.foco, 0.7, 1.6) : new THREE.PointLight(q.c, q.i, q.d, 1.6); l.position.set(...q.p); if (q.foco) { const t = (l as THREE.SpotLight).target; t.position.set(...(q.aim ?? [q.p[0], 0, q.p[2]])); this.luces.add(t); } this.luces.add(l); }
-    const sol = new THREE.DirectionalLight(0xfff0dc, 0.55); sol.position.set(cx + 2.5, 20, cz + 3.5); sol.target.position.set(cx, 0, cz); sol.castShadow = true; const q = sol.shadow, r = Math.hypot(L.w, L.d) / 2 + 1; q.mapSize.set(2048, 2048); q.camera.left = q.camera.bottom = -r; q.camera.right = q.camera.top = r; q.camera.near = 5; q.camera.far = 34; q.bias = -0.0004; q.normalBias = 0.03; q.radius = 5; this.luces.add(sol, sol.target, new THREE.HemisphereLight(0xffe8cc, 0x40302a, 0.5)); S.group.add(this.luces);
-    scene.fog = null; scene.fogNode = null; scene.background = new THREE.Color(0x020203); scene.environmentNode = null; try { const pm = new THREE.PMREMGenerator(g.view.renderer as N), sola = new THREE.Scene(); const padre = S.group.parent; sola.add(S.group); this.env = pm.fromScene(sola, 0.02, 0.1, 60, { position: new THREE.Vector3(cx, 1.7, cz) } as N).texture; pm.dispose(); padre?.add(S.group); scene.environment = this.env; scene.environmentIntensity = 0.9; } catch (e) { console.warn('reflejo', e); scene.environment = null; }
-  }
-  sal() { if (!this.sala || this.f.ocupado) return; this.g.audio.puerta(true); void this.f.pasaje(async () => { const v = this.vuelta!; this.sueltaSala(); const g = this.g; g.player.teleport(v[0], 0.25, v[1], v[2] + Math.PI); g.cam.snap(v[2]); g.anim.reset(); g.settle(); await g.prepara(); }); }
-  private sueltaSala(calle = true) { const S = this.sala; if (!S) return; this.levanta(); S.sale(); S.quita(); S.group.removeFromParent(); for (const b of this.solidos) this.g.ph.world.removeRigidBody(b); this.solidos = []; this.cosas = []; this.sala = null; this.ficha = null; const s = this.g.view.scene as N; s.environment = null; s.environmentIntensity = 1; this.env?.dispose(); this.env = null; fluor.value = 1; if (calle && this.g.at === 'pueblo') { this.g.pueblo!.enter(); } }
+  async amanece(id: string, puerta: string) { const P = this.fichas[puerta]; this.vuelta = [P.x + vano(P), P.z + 1.6, P.yaw + Math.PI]; await this.mete(this.fichas[id]); }
+  /** A la acera, sin más. */
+  sal() { if (!this.sala || this.f.ocupado) return; const F = this.ficha!.oculta ? this.fichas.hotel : this.ficha!, g = this.g; this.sale(); g.player.teleport(F.x + vano(F), 0.2, F.z + 1.9, 0); g.cam.snap(Math.PI); g.anim.reset(); g.settle(); }
 
   // ------------------------------------------------------------------ una actividad centrada
   sienta(m: Mesa) {
@@ -67,8 +99,14 @@ export class Salas {
   get vista() { const m = this.sala?.mesa; return m && this.g.player.docked ? m.vista() : null; }
 
   // ------------------------------------------------------------------ el tiempo
-  tick(dt: number) { const S = this.sala; if (!S) return; S.t += dt; if (!this.f.ocupado) S.vive(dt); for (const m of S.mesas) { m.t += dt; m.tick(dt); } S.tick(dt); if (!abierto(this.ficha!) && !S.mesa && !ui.get().dialogo && !this.f.ocupado && !this.fuerza) { this.f.h.hands.pop('Cierran. Hasta mañana', true); this.sal(); } }
+  tick(dt: number) {
+    const s = this.g.player.s, yo = { x: s.x, z: s.z }; let m: Ficha | null = null, l = 15; for (const q of this.puertas.values()) { const d = Math.hypot(q.p.x - s.x, q.p.z - s.z); if (d < l && s.z > q.p.z - 0.5) { l = d; m = q.F; } }
+    const P = this.deViva && this.puertas.get(this.deViva.id); if (!this.sala) { const d = P ? Math.hypot(P.p.x - s.x, P.p.z - s.z) : 99; if (m && m !== this.deViva && (!P || (P.p.cerrada && l < d - 1.5))) this.acerca(m); else if (P && d > 22 && P.p.cerrada) this.aleja(); if (this.deViva && P && s.mode !== 'seat' && s.z < P.p.z - 0.45 && Math.abs(s.x - P.p.x) < 1.6) this.pasa(this.deViva); } else if (P && s.z > P.p.z - 0.25) this.sale();
+    const S = this.viva; for (const q of this.puertas.values()) { const d = Math.hypot(q.p.x - s.x, q.p.z - s.z); if (!q.p.cerrada || d < 20) q.p.paso(dt, q.F === this.deViva && S ? [...S.gente.map((p) => ({ x: p.a.s.x, z: p.a.s.z, va: p.va })), ...this.c.cerca3(q.p.x, q.p.z)] : this.c.cerca3(q.p.x, q.p.z), yo); }
+    if (this.sala) this.tapa(!P || P.p.cerrada); if (!S) return; S.t += dt; if (!this.f.ocupado) S.vive(dt); for (const q of S.mesas) { q.t += dt; q.tick(dt); } S.tick(dt); if (this.sala && !this.avisa && !abierto(this.ficha!) && !this.fuerza) { this.avisa = true; this.f.h.hands.pop('Están cerrando. La puerta queda abierta para salir', true); } else if (!this.sala) this.avisa = false;
+  }
+  private avisa = false;
   /** para las pruebas: no mirar el horario */ fuerza = false;
-  pinta(dt: number) { const S = this.sala; if (S) S.dibuja(dt); else { const h = hora(), t = performance.now() / 1000; for (const n of this.neones) n(h, t); } }
+  pinta(dt: number) { const S = this.viva; if (S) { S.dibuja(dt); interior.viste(S.group); for (const p of S.gente) interior.viste(p.a.model.root); } if (!this.tapado) { const h = hora(), t = performance.now() / 1000; for (const n of this.neones) n(h, t); } }
 }
 void euro; void org; void why;

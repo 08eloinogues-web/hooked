@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { acabado, letra, lienzo, Obra } from './Obra';
+import { ALTURA, PASO, vano } from './Puerta';
 import type { Ficha } from './Sala';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
@@ -27,13 +28,13 @@ function fondo(F: Ficha) {
 
 /** La fachada de cada local, montada sobre la planta baja que ya había. */
 export function portada(F: Ficha) {
-  const [base, marco, luz] = F.tinte, w = F.ancho, cy = Math.cos(F.yaw), sy = Math.sin(F.yaw), k = new Obra({ x: F.x, z: F.z, yaw: F.yaw, w: 1, d: 1, h: ALTO, y: 0.14 }), lujo = ['casino', 'hotel', 'discoteca', 'joyeria', 'lujo'].includes(F.id), pu = lujo ? 1.9 : 1.1, px = w > 9 ? 0 : w / 2 - 1.15, piedra = lujo ? acabado('marmol', base, base, 1.6) : acabado('yeso', base); const on = uniform(1) as N, neon: THREE.MeshBasicMaterial[] = [];
+  const [base, marco, luz] = F.tinte, w = F.ancho, cy = Math.cos(F.yaw), sy = Math.sin(F.yaw), k = new Obra({ x: F.x, z: F.z, yaw: F.yaw, w: 1, d: 1, h: ALTO, y: 0.14 }), lujo = ['casino', 'hotel', 'discoteca', 'joyeria', 'lujo'].includes(F.id), pu = PASO, px = vano(F), piedra = lujo ? acabado('marmol', base, base, 1.6) : acabado('yeso', base); const on = uniform(1) as N, neon: THREE.MeshBasicMaterial[] = []; let telon: THREE.Material | null = null;
   k.en(0, 0, 0, () => {
     const pa = (x: number, y: number, a: number, b: number, z = 0.16, g = 0.34) => k.pano(piedra, [x, y, z], [a, b, g]), x0 = -w / 2, x1 = w / 2, top = 2.62;
     pa(0, (ALTO + top) / 2, w, ALTO - top); for (const x of [x0 + 0.2, x1 - 0.2]) pa(x, top / 2, 0.4, top, 0.18, 0.42); pa(px - pu / 2 - 0.16, top / 2, 0.32, top, 0.18, 0.4); pa(px + pu / 2 + 0.16, top / 2, 0.32, top, 0.18, 0.4); k.caja(marco, [0, ALTO + 0.03, 0.24], [w + 0.12, 0.09, 0.6], [0, 0, 0], 0.6, 0.6); k.caja(marco, [0, top, 0.36], [w, 0.05, 0.06], [0, 0, 0], 0.6, 0.6);
     const t = fondo(F); for (const [a, b] of [[x0 + 0.4, px - pu / 2 - 0.32], [px + pu / 2 + 0.32, x1 - 0.4]]) { const l = b - a; if (l < 0.5) continue; const m = (a + b) / 2; pa(m, 0.22, l, 0.44); k.dibujo(t, [m, (0.44 + top) / 2, 0.03], l, top - 0.44, { brilla: 0.85 }); k.vidrio([m, (0.44 + top) / 2, 0.27], [l, top - 0.44, 0.012]); k.caja(marco, [m, 0.46, 0.3], [l, 0.06, 0.12], [0, 0, 0], 0.6, 0.6); const n = Math.max(1, Math.round(l / 1.6)); for (let i = 0; i <= n; i++) k.caja(marco, [a + (i / n) * l, (0.44 + top) / 2, 0.28], [0.05, top - 0.44, 0.07], [0, 0, 0], 0.6, 0.6); k.brilla(luz, [m, top - 0.05, 0.2], [l - 0.1, 0.03, 0.03]); }
-    // la puerta: dos hojas de cristal o de madera, retranqueadas
-    k.dibujo(t, [px, top / 2, 0.03], pu, top, { brilla: 1.1 }); const hojas = lujo ? 2 : 1; for (let i = 0; i < hojas; i++) { const a = pu / hojas, x = px - pu / 2 + a * (i + 0.5); k.vidrio([x, 1.2, 0.12], [a, 2.3, 0.02]); for (const s of [-1, 1]) k.caja(marco, [x + s * (a / 2 - 0.035), 1.2, 0.13], [0.07, 2.36, 0.06], [0, 0, 0], 0.6, 0.7); for (const y of [0.09, 2.34]) k.caja(marco, [x, y, 0.13], [a, 0.14, 0.06], [0, 0, 0], 0.6, 0.7); k.tubo(0xb89a58, [x + (hojas > 1 ? (i ? -1 : 1) : 1) * (a / 2 - 0.14), 1.15, 0.2], 0.018, 0.7, [0, 0, 0], 0.018, 10, 0.8, 0.95); } k.caja(0x1c1a18, [px, 0.02, 0.62], [pu + 0.3, 0.03, 0.9], [0, 0, 0], 0.05);
+    // el paso: la puerta va aparte, con sus bisagras. Un travesaño por arriba y el felpudo
+    k.caja(marco, [px, (ALTURA + 0.05 + top) / 2, 0.13], [pu, top - ALTURA - 0.05, 0.08], [0, 0, 0], 0.6, 0.6); k.caja(0x1c1a18, [px, 0.02, 0.62], [pu + 0.3, 0.03, 0.9], [0, 0, 0], 0.05); telon = k.dibujo(t, [px, top / 2, 0.02], pu + 0.1, top, { brilla: 1.1 });
     // el rótulo
     const rw = Math.min(w - 0.7, F.rotulo.length * 0.52 + 1), rh = ALTO - top - 0.09; const R = k.dibujo(rotulo(F.rotulo, base, luz, rw, rh), [0, (ALTO + top) / 2, 0.345], rw, rh, { brilla: 1 }) as N; R.emissiveNode = R.emissiveNode.mul(on.mul(2.1).add(0.25)); for (let i = 0; i < 3; i++) { const x = (i - 1) * w * 0.3; k.tubo(marco, [x, ALTO + 0.06, 0.7], 0.012, 0.5, [Math.PI / 2, 0, 0]); k.caja(marco, [x, ALTO + 0.03, 0.95], [0.16, 0.05, 0.1], [0.5, 0, 0], 0.6, 0.6); k.brilla(luz, [x, ALTO - 0.0, 0.94], [0.12, 0.01, 0.07]); }
     if (lujo) { /* marquesina con bombillas, alfombra y banderola vertical */
@@ -44,6 +45,7 @@ export function portada(F: Ficha) {
     else if (['supermercado', 'pub', 'restaurante', 'cafeteria', 'gimnasio'].includes(F.id)) { /* toldo */ const a = 0.55; for (let i = 0; i < Math.round(w / 0.32); i++) k.caja(i % 2 ? base : luz, [x0 + 0.16 + i * 0.32, ALTO - 0.44, 0.9], [0.318, 0.012, 1.15], [a, 0, 0], 0.1); k.caja(marco, [0, ALTO - 0.73, 1.38], [w, 0.03, 0.03]); }
   });
   const g = k.cierra(null as never); g.userData.sala = F.id; void neon; void cy; void sy;
-  const at = (x: number, z: number): [number, number] => [F.x + x * cy + z * sy, F.z - x * sy + z * cy], col: [number, number, number, number, number, number][] = []; { const [x, z] = at(0, 0.16); col.push([x, 1.6, z, w / 2, 1.6, 0.2]); }
-  return { g, col, puerta: at(px, 0.35), pinta: (h: number, t: number) => { const n = h > 18.5 || h < 7.5 ? 1 : 0.12; on.value = n * (F.id === 'discoteca' ? 0.85 + 0.15 * Math.sin(t * 7) : 1); } };
+  const at = (x: number, z: number): [number, number] => [F.x + x * cy + z * sy, F.z - x * sy + z * cy], col: [number, number, number, number, number, number][] = []; for (const [a, b] of [[-w / 2, px - pu / 2 - 0.02], [px + pu / 2 + 0.02, w / 2]]) { const [x, z] = at((a + b) / 2, 0.16); col.push([x, 1.6, z, (b - a) / 2, 1.6, 0.2]); }
+  /* las dos hojas: cristal con su marco y un tirador por cada lado */ const A = (pu - 0.02) / 2, hojas = [-1, 1].map((s) => { const q = new Obra({ x: 0, z: 0, yaw: 0, w: 1, d: 1, h: ALTURA, y: 0 }), c = -s * A / 2; q.vidrio([c, ALTURA / 2, 0], [A - 0.1, ALTURA - 0.2, 0.014]); for (const e of [-1, 1]) q.caja(marco, [c + e * (A / 2 - 0.04), ALTURA / 2, 0], [0.08, ALTURA, 0.055], [0, 0, 0], 0.6, 0.7); for (const [y, a] of [[0.13, 0.26], [ALTURA - 0.06, 0.12]]) q.caja(marco, [c, y, 0], [A, a, 0.052], [0, 0, 0], 0.6, 0.7); for (const z of [-1, 1]) { const x = c - s * (A / 2 - 0.13); q.tubo(0xb89a58, [x, 1.15, z * 0.075], 0.016, 0.62, [0, 0, 0], 0.016, 12, 0.8, 0.95); for (const y of [0.9, 1.4]) q.tubo(0xb89a58, [x, y, z * 0.045], 0.01, 0.07, [Math.PI / 2, 0, 0], 0.01, 8, 0.8, 0.95); } for (const y of [0.3, 2.0]) q.tubo(0x8a8a86, [0, y, 0], 0.014, 0.16, [0, 0, 0], 0.014, 10, 0.8, 0.9); const h = q.cierra(null as never), [x, z] = at(px + s * pu / 2, 0.12); h.position.set(x, 0.19, z); return h; });
+  return { g, hojas, paso: at(px, 0.12), telon: g.children.find((o) => (o as THREE.Mesh).material === telon)!, col, puerta: at(px, 0.35), pinta: (h: number, t: number) => { const n = h > 18.5 || h < 7.5 ? 1 : 0.12; on.value = n * (F.id === 'discoteca' ? 0.85 + 0.15 * Math.sin(t * 7) : 1); } };
 }

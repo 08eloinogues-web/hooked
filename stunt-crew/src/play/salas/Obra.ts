@@ -57,16 +57,23 @@ export class Obra extends Taller {
     const [x0, z0] = this.a(u0, v0), [x1, z1] = this.a(u1, v1), l = Math.hypot(x1 - x0, z1 - z0), r = Math.atan2(-(z1 - z0), x1 - x0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, q = this.M; this.M = new THREE.Matrix4(); const pon = (w: THREE.Material, a: number, c: number, gr: number) => this.pano(w, [cx, (a + c) / 2, cz], [l, c - a, gr], [0, r, 0]);
     if (b && y0 < hb) { pon(b, y0, hb, g + 0.03); pon(m, hb, y1, g); } else pon(m, y0, y1, g); this.M = q; if (y0 < 1.9) this.col.push({ p: [cx, (y0 + y1) / 2, cz], h: [l / 2, (y1 - y0) / 2, g / 2], q: [0, Math.sin(r / 2), 0, Math.cos(r / 2)] });
   }
+  /** El paso a la calle: las jambas que lo cierran por los lados y una rampa corta hasta la acera, que queda más alta. */
+  umbral(u: number, c: number, alto: number) {
+    this.en(u, 0, 0, () => { for (const s of [-1, 1]) this.caja(c, [s * 1.03, alto / 2, 0.06], [0.16, alto, 0.36], [0, 0, 0], 0.6, 0.5); this.caja(c, [0, (2.5 + alto) / 2 + 0.01, 0.06], [2.2, Math.max(0.04, alto - 2.48), 0.36], [0, 0, 0], 0.6, 0.5); });
+    const a = Math.atan2(0.16, 0.8), [x, z] = this.a(u, 0.3), n = 0.03, y = 0.08 - Math.cos(a) * n, zz = z - Math.sin(a) * n; this.en(u, 0.3, 0, () => this.caja(0x1c1a18, [0, y, zz - z], [1.94, n * 2, 0.83], [-a, 0, 0], 0.03)); this.col.push({ p: [x, y, zz], h: [1.02, n, 0.43], q: [Math.sin(-a / 2), 0, 0, Math.cos(-a / 2)] });
+  }
   /** Un rectángulo de paredes, con huecos en las que se digan. */
   caja4(m: THREE.Material, b: THREE.Material | null = null, hb = 1, hueco: [number, number, number] | null = null) { const { w, d, h } = this.L; if (hueco) { this.muro(0, 0, hueco[0], 0, m, 0, h, b, hb); this.muro(hueco[1], 0, w, 0, m, 0, h, b, hb); this.muro(hueco[0], 0, hueco[1], 0, m, hueco[2], h); } else this.muro(0, 0, w, 0, m, 0, h, b, hb); this.muro(w, 0, w, d, m, 0, h, b, hb); this.muro(w, d, 0, d, m, 0, h, b, hb); this.muro(0, d, 0, 0, m, 0, h, b, hb); }
   luz_(u: number, v: number, y: number, c: number, i: number, d = 12, foco = 0, aim?: [number, number, number]) { const [x, z] = this.a(u, v); this.luces.push({ p: [x, y, z], c, i, d, foco, aim: aim && [this.a(aim[0], aim[1])[0], aim[2], this.a(aim[0], aim[1])[1]] }); }
   /** Algo dibujado, puesto en el sitio en que se está trabajando. Plano, mirando hacia +z; con `tumbado`, hacia arriba. */
   dibujo(t: THREE.Texture, p: V3, w: number, h: number, o: { brilla?: number; tumbado?: boolean; r?: number; rx?: number; marco?: number | null } = {}) { if (o.marco !== undefined && o.marco !== null) this.caja(o.marco, [p[0], p[1], p[2] - 0.016], [w + 0.07, h + 0.07, 0.03]); const g = new THREE.PlaneGeometry(w, h); if (o.tumbado) g.rotateX(-Math.PI / 2); else if (o.rx) g.rotateX(o.rx); g.translate(...p).applyMatrix4(this.M); const m = estampa(t, o.brilla, o.r); this.pintadas.push({ g, m }); return m; }
   /** Ya está todo puesto: una malla por material. */
-  cierra(studio: Studio) {
+  cierra(studio: Studio) { const g = this.vaCerrando(studio); let q = g.next(); while (!q.done) q = g.next(); return q.value; }
+  /** Lo mismo, pero por partes, para no parar la imagen. */
+  *vaCerrando(studio: Studio): Generator<void, THREE.Group> {
     const G = new THREE.Group(), A = acabados(), mesh = (g: THREE.BufferGeometry, m: THREE.Material, sombra: boolean, recibe: boolean, o = 0) => { const q = new THREE.Mesh(g, m); q.castShadow = sombra; q.receiveShadow = recibe; q.renderOrder = o; q.matrixAutoUpdate = false; G.add(q); return q; };
-    for (const [m, L] of this.panos) mesh(mergeGeometries(L)!, m, false, true); if (this.solido.length) mesh(mergeGeometries(this.solido.map(limpia))!, A.cuerpo, true, true); if (this.luz.length) mesh(mergeGeometries(this.luz.map(limpia))!, A.luz, false, false); if (this.cristal.length) mesh(mergeGeometries(this.cristal.map(limpia))!, A.cristal, false, false, 5);
-    for (const q of this.pintadas) mesh(q.g, q.m, false, true); for (const m of this.modelos) { const o = studio.make(...m.k); o.matrixAutoUpdate = false; o.matrix.copy(m.m); G.add(o); }
+    for (const [m, L] of this.panos) { mesh(mergeGeometries(L)!, m, false, true); yield; } if (this.solido.length) { const P: THREE.BufferGeometry[] = []; for (let i = 0; i < this.solido.length; i++) { P.push(limpia(this.solido[i])); if (i % 60 === 59) yield; } const Q: THREE.BufferGeometry[] = []; for (let i = 0; i < P.length; i += 260) { Q.push(mergeGeometries(P.slice(i, i + 260))!); yield; } for (const q of Q) { mesh(q, A.cuerpo, true, true); } yield; } if (this.luz.length) mesh(mergeGeometries(this.luz.map(limpia))!, A.luz, false, false); if (this.cristal.length) mesh(mergeGeometries(this.cristal.map(limpia))!, A.cristal, false, false, 5);
+    for (const q of this.pintadas) mesh(q.g, q.m, false, true); let n = 0; for (const m of this.modelos) { if (++n % 12 === 0) yield; const o = studio.make(...m.k); o.matrixAutoUpdate = false; o.matrix.copy(m.m); G.add(o); }
     if (this.sombra.length) { const m: N = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0, polygonOffset: true, polygonOffsetFactor: -2 }), q: N = (uv as N)().sub(0.5).abs().mul(2); m.opacityNode = (smoothstep as N)(1, 0.4, q.x.max(q.y)).mul(0.34); mesh(mergeGeometries(this.sombra)!, m, false, false, 2); } return G;
   }
 
