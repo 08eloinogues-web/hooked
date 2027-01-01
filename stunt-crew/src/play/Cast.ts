@@ -92,7 +92,8 @@ export class Actor {
   put(x: number, y: number, z: number, yaw: number) { Object.assign(this.s, { x, y, z, yaw, speed: 0 }); this.path = null; this.cola = []; this.look = null; this.gest = ''; this.pieY = y; this.golpe.reinicia(); this.agacha = this.miedo = this.temor = 0; this.s.agacha = 0; this.s.sentado = 0; this.sentado = false; this.ojos = null; this.atasco = 0; this.tiende = this.tiendeL = null; this.baja = 0; this.cara.duerme = false; this.cara.animo = ''; this.s.mode = 'ground'; this.s.handL = this.s.handR = null; this.anim.reset(); this.visible = true; }
   /** en el suelo, o levantándose */ get caido() { return this.golpe.fase === 'suelo' || this.golpe.fase === 'levanta' ? 1 : 0; }
   /** el móvil que saca quien no lleva otro */ static movil: (() => THREE.Object3D) | null = null;
-  hide() { this.visible = false; if (this.prop) this.prop.visible = false; this.golpe.reinicia(); this.cara.duerme = false; this.path = null; this.cola = []; }
+  /** se va de verdad: ni se ve ni se choca con su cuerpo, aunque nadie vuelva a moverlo */
+  hide() { this.visible = false; this.body.setTranslation({ x: this.s.x, y: -40, z: this.s.z }, false); this.body.setNextKinematicTranslation({ x: this.s.x, y: -40, z: this.s.z }); if (this.prop) this.prop.visible = false; this.golpe.reinicia(); this.cara.duerme = false; this.path = null; this.cola = []; }
   get cuerpo() { return this.body; }
   private cola: { x: number; z: number }[] = [];
   /** Una ruta entera, esquina a esquina. */
