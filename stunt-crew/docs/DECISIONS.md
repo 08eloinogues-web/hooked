@@ -76,6 +76,15 @@
 
 **Quien anda no empuja.** Las personas rodean a quien juega. Las manos tienen palma y dedos propios en cada gesto (`MANOS` en `Cast.ts`), iguales para todos, y en un trato se cruzan de verdad.
 
+## Voces, música y nitidez
+- **Voces grabadas con un sintetizador local**, no con el del dispositivo: suenan igual en todos los equipos y no dependen de la red. Ocho timbres, cada persona con el suyo y su propio ritmo. El jugador también tiene voz.
+- `tools/voces/frases.mjs` saca del código todo lo que se dice; `graba.py` lo graba; `junta.py` lo empaqueta. Si se cambia un texto hay que volver a pasar los tres.
+- Las cifras, los nombres y los sitios se graban sueltos y se enlazan. Lo que no esté grabado suena con el murmullo de antes, que sigue en Ajustes.
+- La respuesta espera a que el jugador termine de hablar; una frase nueva de la misma persona corta la anterior. La música baja mientras alguien habla.
+- **La música va por ratos**: menú, calle de día, calle de noche, trabajo y persecución. Entre medias hay silencio, para que se oiga el sitio.
+- **Realce final** después del suavizado de bordes: devuelve el detalle que el suavizado ablanda, sin salirse de los tonos de alrededor para no hacer halos.
+- **Semáforo en cada puesto**: se ve desde lejos si está libre, a medias, listo o averiado, sin abrir nada.
+
 ## Límites conocidos
 
 - Las caras, el pelo y la ropa salen de una base libre: son personas distintas y sobrias, pero no fotorrealistas. De muy cerca se nota en el pelo y en las costuras.
@@ -90,5 +99,5 @@
 - Pasar cosas al maletero no tiene gesto de manos.
 - En las persecuciones no se ven los coches de los demás.
 - La velocidad en una tarjeta gráfica real no se ha medido: aquí se dibuja por software.
-- El sonido se ha medido (cada lugar suena y suena distinto), pero no se ha escuchado. Las voces son un murmullo sintetizado; la voz del dispositivo es opcional. El mando, sin uno físico.
+- El sonido se ha medido (cada lugar suena y suena distinto), pero no se ha escuchado. Tampoco las voces: se han comprobado por duración y energía, no de oído. El mando, sin uno físico.
 - La economía se ha ajustado con un robot, no con personas.
