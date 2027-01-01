@@ -22,7 +22,7 @@
 
 **Dos luces horneadas.** Cielo y farolas se calculan por separado y se mezclan según la hora. Los detalles pequeños solo se dibujan cerca.
 
-**Un único reparto.** `tools/character/reparto.sh` viste a las 48 personas con cuerpo, ropa y pelo distintos; el rapado y la barba de días van pintados en la piel, que aguanta mejor el primer plano que una peluca de tarjetas.
+**Un único reparto.** `tools/character/reparto.sh` viste a las 47 personas con cuerpo, ropa y pelo distintos; el rapado y la barba de días van pintados en la piel, que aguanta mejor el primer plano que una peluca de tarjetas.
 
 **Los coches comparten malla.** Cada modelo se funde en una sola pieza con el acabado en los vértices; la pintura es un material.
 

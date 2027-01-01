@@ -1,6 +1,6 @@
 # BAJO MANO
 
-**Tres productos. Una ciudad. Ningún testigo.** Simulador criminal de mundo abierto en Villagrís. Acabas de mudarte, no conoces a nadie y Rafa, un amigo de hace años, te presta una trastienda, tres macetas y 120 €. El resto es cosa tuya. Los productos, las máquinas y los procesos son inventados: no se corresponden con nada real.
+**Doce productos. Una ciudad. Ningún testigo.** Simulador criminal de mundo abierto en Villagrís. Acabas de mudarte, no conoces a nadie y Rafa, un amigo de hace años, te presta una trastienda, tres macetas y 120 €. El resto es cosa tuya. Los productos, las máquinas y los procesos son inventados: no se corresponden con nada real.
 
 ```
 npm install
@@ -48,7 +48,7 @@ Detrás de cada orden se puede poner el nombre de una prueba, y `LANES=1` las ha
 
 **Tu local**, una trastienda al principio. Se amueblan, se abren armarios y cajones, se guarda dentro, y cada máquina trae su toma y su cable. Después, cuarto trasero, garaje, puesto, caseta, lavandería y una nave a la que mudarse.
 
-**Tres familias, nueve productos.** Vegetal (Rescoldo, Escarcha, Duermevela), polvo (Bruma, Óxido, Cobalto) y cristal (Noctis, Ámbar, Glaciar), cada uno en tres calidades. Se cultiva, se clasifica pieza a pieza, se trabaja en máquinas inventadas y se envasa a mano, en primera persona.
+**Cuatro familias, doce productos.** Vegetal (Rescoldo, Escarcha, Duermevela), resina (Brea, Laca, Bronce), polvo (Bruma, Óxido, Cobalto) y cristal (Noctis, Ámbar, Glaciar), cada uno en tres calidades. Se cultiva, se clasifica pieza a pieza, se trabaja en máquinas inventadas y se envasa a mano, en primera persona.
 
 **Pedidos, personal y territorio.** Clientes con historial que regatean y cambian de trato, contactos que aparecen solos, trabajadores que se equivocan a la vista, averías, inspecciones, reputación por barrio y un balance cada noche.
 
