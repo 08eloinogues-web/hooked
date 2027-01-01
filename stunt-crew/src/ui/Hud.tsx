@@ -8,6 +8,7 @@ import { ui, type RegistroV, type Trato } from '../game/state';
 import { settings } from '../core/settings';
 import { CONTACTS, NAMES, PersonId, PRODUCTS } from '../org/catalog';
 import { euro, Kind, org } from '../org/org';
+import { objetivo } from '../org/objetivo';
 import { Layer } from './App';
 import { CentroHud } from './Centro';
 import { Minimapa } from './Mapa';
@@ -15,7 +16,16 @@ import { cara, cosa, Cuenta, Glyph, I, Typed } from './marks';
 
 const quien = (name: string) => (Object.keys(NAMES) as PersonId[]).find((k) => NAMES[k].name === name) ?? 'rafa';
 function Speech() { const l = useStore(ui, (s) => (s.phone || s.bolsa || s.dialogo || s.tienda || s.probador ? null : s.line)); return l && <div className="speech" key={l.id} style={{ ['--hold' as string]: l.hold + 's' }}><img src={cara(quien(l.who))} alt="" /><div><b>{l.who}<small>{l.role}</small></b><p><Typed text={l.text} /></p></div></div>; }
-function Tasks() { const t = useStore(ui, (s) => s.tasks), p = useStore(ui, (s) => s.phase), hide = useStore(ui, (s) => s.bolsa || !!s.dialogo || s.phone); const guia = useStore(org, (s) => s.day === 1), quiere = useStore(settings, (s) => s.indica); if (p !== 'base' || hide || !t.length || !guia || !quiere) return null; const now = t.findIndex((q) => !q.done), short = t.length > 5, all = t.map((q, i) => [q, i] as const), list = short ? all.filter(([q]) => !q.done).slice(0, 3) : all; return <div className="tasks"><b>Ahora{short && <small>{t.filter((q) => q.done).length} de {t.length}</small>}</b><ol>{list.map(([q, i]) => <li key={q.id + q.text} className={q.done ? 'done' : i === now ? 'now' : ''}><span>{q.text}</span>{q.count && <em>{q.count}</em>}</li>)}</ol></div>; }
+/** El objetivo de ahora: qué es y para quién, qué hace falta, por dónde vas, qué se gana y para cuándo. A los pocos segundos se queda en lo justo, y vuelve entero cuando cambia algo. */
+function Tasks() {
+  const t = useStore(ui, (s) => s.tasks), p = useStore(ui, (s) => s.phase), hide = useStore(ui, (s) => s.bolsa || !!s.dialogo || s.phone || !!s.coche || !!s.arma?.apunta), quiere = useStore(settings, (s) => s.indica), s = useStore(org, (v) => v), o = quiere ? objetivo(s) : null;
+  const pasos = o?.pasos ?? [], ya = pasos.findIndex((q) => !q.hecho), base = p === 'base', aqui = base ? t.filter((q) => !/^(o\d|tel$)/.test(q.id)).slice(0, 2) : [], firma = o ? o.id + ya + (pasos[ya]?.n ?? '') + p : '', [visto, setVisto] = useState(''), lleno = visto !== firma; useEffect(() => { if (hide || !firma) return; const k = setTimeout(() => setVisto(firma), 9000); return () => clearTimeout(k); }, [firma, hide]);
+  if ((!base && p !== 'mundo') || hide || !quiere || (!o && !aqui.length)) return null; const largo = lleno || s.day === 1;
+  return <div className={'tasks' + (largo ? '' : ' corto')}>{o && <><header>{o.quien && <img src={cara(o.quien)} alt="" />}<div><b>{o.titulo}</b><p><span>{o.premio}</span>{o.plazo && <em className={o.urge ? 'urge' : ''}>{o.plazo}</em>}</p></div></header>
+    {pasos.length > 1 && <i className="tramos" aria-hidden>{pasos.map((q, i) => <u key={i} className={q.hecho ? 'si' : i === ya ? 'va' : ''} />)}</i>}<ol>{pasos.map((q, i) => (i === ya || (largo && i < ya + 2) ? <li key={q.t} className={q.hecho ? 'done' : i === ya ? 'now' : ''}><span>{q.t}</span>{q.n && !q.hecho && <em>{q.n}</em>}</li> : null))}</ol>
+    {largo && !!o.falta.length && <ul className="falta">{o.falta.map((f) => <li key={f.k} className={f.tengo >= f.pide ? 'si' : ''}><img src={cosa(f.k)} alt="" /><span>{f.name}<small>{f.pide === 1 && f.tengo ? `${f.tengo} en casa` : `${f.tengo} de ${f.pide}`}</small></span></li>)}</ul>}</>}
+    {!!aqui.length && largo && <ol className="aqui">{aqui.map((q) => <li key={q.id + q.text} className={o ? '' : 'now'}><span>{q.text}</span>{q.count && <em>{q.count}</em>}</li>)}</ol>}</div>;
+}
 function MeterBar() { const m = useStore(ui, (s) => s.meter); if (!m) return null; const good = m.lo === undefined || (m.v >= m.lo && m.v <= (m.hi ?? 1)); return <div className={'meter' + (good && m.lo !== undefined ? ' good' : '')}><span>{m.label}</span><div>{m.lo !== undefined && <u style={{ left: m.lo * 100 + '%', width: ((m.hi ?? 1) - m.lo) * 100 + '%' }} />}<i style={{ width: Math.max(0, Math.min(1, m.v)) * 100 + '%' }} /></div></div>; }
 /** Primera persona: un punto por el que mirar, el nombre de la cosa y cómo va el trabajo. Nada más. */
 function Reticle() {

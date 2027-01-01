@@ -12,7 +12,7 @@ export interface Assets {
   world: WorldData; studio: THREE.Group; gear: THREE.Group; coches: THREE.Group; gearTex: THREE.Texture; crew: THREE.Group; sets: Record<string, TextureSet>; decals: THREE.Texture; floorMask: THREE.Texture; lightmap: THREE.Texture; probe: THREE.DataTexture; crewTex: Record<string, THREE.Texture>;
 }
 const BASE = './assets/';
-const SETS: Record<string, string> = { concrete: 'd', asphalt: 'd', card: 'd', brick: 'c', brickset: 'c', linen: 'd', plaster: 'd', paint: 'd', brushed: 'd', grain: 'd' };
+const SETS: Record<string, string> = { concrete: 'd', asphalt: 'd', card: 'd', brick: 'c', brickset: 'c', linen: 'd', plaster: 'd', yeso: 'd', paint: 'd', brushed: 'd', grain: 'd' };
 
 export async function loadAssets(onProgress: (p: number) => void): Promise<Assets> {
   let done = 0, total = 0; const track = <T>(p: Promise<T>, w = 1) => { total += w; return p.then((v) => { done += w; onProgress(done / total); return v; }); };

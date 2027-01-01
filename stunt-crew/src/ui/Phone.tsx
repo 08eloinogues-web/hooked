@@ -4,6 +4,7 @@ import { useStore } from '../core/store';
 import type { Game } from '../game/Game';
 import { ui } from '../game/state';
 import { BARRIO_IDS, BARRIOS, BOX_IDS, BOXES, contact, CONTACTS, deFamilia, FAMILIA_IDS, FAMILIAS, FamiliaId, Group, Item, ITEMS, ItemId, LEVELS, MACHINE_IDS, MachineId, MACHINES, NAMES, NECESITA, PersonId, PRODUCT_IDS, PRODUCTS, PROPERTIES, PropertyId, QUALITY, RAW_IDS, RAWS, TaskId, TASKS, upPrice, VEHICLE_IDS, VEHICLES, WORKERS } from '../org/catalog';
+import { estadoFamilia, objetivo, retosAbiertos } from '../org/objetivo';
 import { Act, clock, dayBooks, deny, Entry, isMirror, knows, levelOf, llevaPedido, makes, MANDO, MOOD, Order, org, OrgState, precio, rel, rent, room, seats, seFia, patrimonio, balance, stockOf, stored, trato, TRATO, unread, wages, why, worth } from '../org/org';
 import { entiende, manda, respuestas, trata } from '../gente/Contacto';
 import { cuentaDe, esCliente, ESTILO, estadoDe, interesT, perfil, sabesDe, valoraT } from '../gente/Comercio';
@@ -70,10 +71,18 @@ const Puntos = ({ n, of = 3 }: { n: number; of?: number }) => <span className="t
 const Cierre = ({ level }: { level: number }) => <span className="cierre"><Glyph>{I.candado}</Glyph>{LEVELS[level].name}</span>;
 
 // ------------------------------------------------------------------ negocio y tienda
+/** Lo que hay entre manos, lo que se puede ir ganando de paso y lo que queda por abrir. */
+function Objetivos({ nav }: { nav: Nav }) {
+  const s = useOrg(), o = objetivo(s), R = retosAbiertos(s).slice(0, 3), l = levelOf(s.rep), ya = o ? o.pasos.findIndex((q) => !q.hecho) : 0;
+  return <>{o && <><h4>Objetivo</h4><section className="objetivo"><header>{o.cosa && <img src={cosa(o.cosa)} alt="" />}<div><b>{o.titulo}</b>{o.plazo && <small className={o.urge ? 'hot' : ''}>{o.plazo}</small>}</div></header><ol>{o.pasos.map((q, i) => <li key={q.t} className={q.hecho ? 'done' : i === ya ? 'now' : ''}><i>{q.hecho ? <Glyph>{I.bien}</Glyph> : i + 1}</i><span>{q.t}</span>{q.n && !q.hecho && <em>{q.n}</em>}</li>)}</ol>{!!o.falta.length && <ul>{o.falta.map((f) => <li key={f.k} className={f.tengo >= f.pide ? 'si' : ''}><img src={cosa(f.k)} alt="" /><b>{f.tengo} / {f.pide}</b><small>{f.name}</small></li>)}</ul>}<p><span>Ganas</span><b>{o.premio}</b></p>{o.riesgo && <small>{o.riesgo}</small>}</section></>}
+    {!!R.length && <><h4>Secundarios</h4><ul className="retos">{R.map(({ r, v, n }) => <li key={r.id}><img src={cosa(r.k)} alt="" /><div><b>{r.name}<em>{euro(r.paga)}</em></b><small>{r.text}</small><i className="barra"><u style={{ width: (v / n) * 100 + '%' }} /></i></div></li>)}</ul></>}
+    <h4>Familias</h4><div className="fams">{FAMILIA_IDS.map((f) => { const e = estadoFamilia(f, s), shut = l < FAMILIAS[f].level; return <button key={f} className={shut ? 'shut' : e === 'Abierta' ? 'on' : ''} onClick={() => nav.go({ app: 'produccion' })}><Glyph>{shut ? I.candado : I[f]}</Glyph><b>{FAMILIAS[f].name}</b><small>{e}</small></button>; })}</div></>;
+}
 function Negocio({ nav }: { nav: Nav }) {
   const s = useOrg(), { l, n, k } = progreso(s), h = s.heat; const datos: [ReactNode, ReactNode, string][] = [[I.caja, s.done, 'entregas'], [I.produccion, Object.values(s.made).reduce((a, n) => a + n, 0), 'productos'], [I.gente, `${s.staff.length}/${seats(s)}`, 'equipo']];
   return <><section className="rango"><Glyph>{I.estrella}</Glyph><h3>{LEVELS[l].name}</h3><i className="barra"><u style={{ width: k * 100 + '%' }} /></i><p>{n ? <>Faltan {n.rep - s.rep} de reputación. Luego: {n.opens.replace(/^./, (c) => c.toLowerCase())}.</> : 'No hay nadie por encima de ti.'}</p></section>
     <dl className="trio">{datos.map(([i, v, t]) => <div key={t}><Glyph>{i}</Glyph><dt>{v}</dt><dd>{t}</dd></div>)}</dl>
+    <Objetivos nav={nav} /><h4>Policía</h4>
     <section className={'ojo' + (h > 55 ? ' hot' : '')}><Glyph>{I.ojo}</Glyph><div><b>{h > 75 ? 'Te están buscando' : h > 55 ? 'Ledesma sospecha' : h > 22 ? 'La policía pregunta' : 'Sin sospechas'}</b><i className="barra"><u style={{ width: h + '%' }} /></i></div></section>
     <button className="tarjeta" onClick={() => nav.go({ app: 'negocio', id: 'tienda' })}><img src={cosa('bolsa')} alt="" /><span><b>Tienda</b><small>Material, envases y equipo</small></span></button>
     <button className="tarjeta" onClick={() => nav.go({ app: 'propiedades' })}><img src={foto('trastienda')} alt="" /><span><b>Propiedades</b><small>{s.places.length ? `${s.places.length + 1} sitios, ${euro(rent(s))} al día` : 'Solo la trastienda'}</small></span></button>

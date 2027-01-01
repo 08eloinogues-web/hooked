@@ -92,8 +92,8 @@ def cristal(k, p, m, s=1., seed=5, limpio=True, n=None):
         rad *= gordo*s; h *= alto*s; R = rotz(a)@roty(t)@rotz(r.uniform(0,1)); k.push((x*s,y*s,-.052*s),R=R); q = r.uniform(.60,.80); V = []; 
         for z,w in ((-.006*s,.80),(.004*s,.96),(h*q*.5,1.0),(h*q,.94)): V.append([np.array((math.cos(i*2*PI/caras)*rad*w*(1.12 if i%2 else .92),math.sin(i*2*PI/caras)*rad*w*(1 if i%3 else 1.14),z)) for i in range(caras)])
         punta = np.array((r.uniform(-.3,.3)*rad,r.uniform(-.3,.3)*rad,h)); T, N, U, F = [], [], [], []
-        def cara(P):
-            nn = norm(np.cross(P[1]-P[0],P[2]-P[0])); b = len(T); T.extend(P); N.extend([nn]*len(P)); U.extend([(q2[0]+q2[1],q2[2]) for q2 in P]); F.append(tuple(range(b,b+len(P))))
+        def cara(P):                                              # u y v marcan la arista: el material la enciende
+            nn = norm(np.cross(P[1]-P[0],P[2]-P[0])); b = len(T); T.extend(P); N.extend([nn]*len(P)); U.extend(((0,0),(1,0),(1,0),(0,0)) if len(P) == 4 else ((0,0),(1,0),(.5,1))); F.append(tuple(range(b,b+len(P))))
         for j in range(3): [cara([V[j][i],V[j][(i+1)%caras],V[j+1][(i+1)%caras],V[j+1][i]]) for i in range(caras)]
         [cara([V[3][i],V[3][(i+1)%caras],punta]) for i in range(caras)]; k.emit(m,T,N,U,F); k.pop()
 def prisma(new, label):
@@ -111,7 +111,7 @@ def prisma(new, label):
     k = new('campana'); k.lathe('vidrio_cupula',[(.196,.012),(.200,.03),(.200,.30),(.180,.40),(.120,.468),(0,.492)],46,crease=1.2); k.lathe('steel_alu',[(.190,0),(.212,0),(.212,.026),(.203,.030),(.190,.030)],46); k.lathe('steel_alu',[(0,.486),(.045,.486),(.045,.500),(.018,.505),(.018,.53),(0,.53)],24); [k.box('steel_alu',(s*.075,-.208,.34),(.016,.036,.020),b=.003) for s in (-1,1)]; k.cyl('case_black',(-.09,-.232,.34),(.09,-.232,.34),.012,14,bev=.003); k.sweep('steel_alu',plano(.2025,40,.34),.004,6,closed=True)
     k = new('espejo_m')                                           # un bloque de vidrio en su horquilla; gira alrededor de x
     V = [np.array((x,y,z)) for x in (-.17,.17) for y,z in ((0,.085),(-.082,-.052),(.082,-.052))]; T, N, U, F = [], [], [], []
-    for q in ((0,1,4,3),(1,2,5,4),(2,0,3,5),(0,2,1),(3,4,5)): P = [V[i] for i in q]; nn = norm(np.cross(P[1]-P[0],P[2]-P[0])); c = sum(P)/len(P); P, nn = (P,nn) if np.dot(nn,c) > 0 else (P[::-1],-nn); b = len(T); T += P; N += [nn]*len(P); U += [(p[0],p[2]) for p in P]; F.append(tuple(range(b,b+len(P))))
+    for q in ((0,1,4,3),(1,2,5,4),(2,0,3,5),(0,2,1),(3,4,5)): P = [V[i] for i in q]; nn = norm(np.cross(P[1]-P[0],P[2]-P[0])); c = sum(P)/len(P); P, nn = (P,nn) if np.dot(nn,c) > 0 else (P[::-1],-nn); b = len(T); T += P; N += [nn]*len(P); U += ((0,0),(1,0),(1,0),(0,0)) if len(P) == 4 else ((0,0),(1,0),(.5,1)); F.append(tuple(range(b,b+len(P))))
     k.emit('cristal_glaciar2',T,N,U,F); [k.box('steel_alu',(s*.182,0,0),(.022,.20,.19),b=.006) for s in (-1,1)]; [k.cyl('steel_dark',(s*.19,0,0),(s*.235,0,0),.016,14) for s in (-1,1)]; [k.box('steel_alu',(0,s*.093,-.060),(.36,.010,.014),b=.002) for s in (-1,1)]
     k = new('manivela'); k.lathe('steel_alu',[(0,-.030),(.026,-.030),(.026,.050),(0,.050)],20,axis=1); k.sweep('case_black',aro(.115,40),.0125,12,closed=True); [k.cyl('steel_alu',(math.cos(a)*.02,0,math.sin(a)*.02),(math.cos(a)*.11,0,math.sin(a)*.11),.0075,8) for a in (PI/2,PI/2+2.094,PI/2-2.094)]; k.cyl('case_black',(0,-.012,.115),(0,-.085,.115),.0135,14,bev=.004)
     for i in range(4): k = new(f'tecla{i}'); k.lathe('steel_alu',[(.034,-.006),(.040,-.004),(.040,.004),(.034,.004)],26,axis=1); k.lathe('case_black',[(0,-.018),(.030,-.018),(.034,-.014),(.034,0),(0,0)],26,axis=1); label(k,f'rom{i}',(0,-.0185,0),.034,off=.0004)

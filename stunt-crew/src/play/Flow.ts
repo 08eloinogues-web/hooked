@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import type { Game } from '../game/Game';
 import { IDLE, Night, Opcion, Phase, Prompt, ui } from '../game/state';
 import { LEVELS, NAMES, OBJETOS, PersonId, PlaceId, PLACES, ProductId, Quality } from '../org/catalog';
-import { Act, act, cabe, clock, closeNight, crecen, dayBooks, DIA, has, isMirror, lleva, mete, org, OrgState, owns, pide, saca, setAsk, share, stockOf, hora, watchOther } from '../org/org';
+import { cobraReto } from '../org/objetivo';
+import { Act, act, cabe, clock, closeNight, crecen, dayBooks, DIA, euro, has, isMirror, lleva, mete, org, OrgState, owns, pide, saca, setAsk, share, stockOf, hora, watchOther } from '../org/org';
 import { settings } from '../core/settings';
 import { Marcha } from '../org/marcha';
 import type { Command, P3 } from '../player/PlayerController';
@@ -213,7 +214,7 @@ export class Flow {
   after(vivo = true) {
     if (!this.ready) return; const dt = 1 / 60, p = this.g.player.s; if (!vivo && this.t > 1.5) { for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.g.coop.on) { this.company(dt); if (this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); } return; }
     this.suena(dt); this.t += dt; this.cine.tick(dt); if (vivo) this.historia.tick(dt); this.mano(dt); this.gestos.tick(dt); this.company(dt); for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.phase !== 'night' && this.phase !== 'travel') this.h.update(dt); if (this.mundo && this.phase === 'mundo') { this.mundo.despues(); this.mundo.tick(dt); this.arma.despues(dt); }
-    this.conversa.tick(dt); this.venta.tick(dt); if (vivo && !this.busy && !this.cine.on && ['base', 'mundo'].includes(this.phase) && (this.gente += dt) >= 1) { this.gente -= 1; if (org.get().min < DIA) Contacto.pasa(0.9); if (ui.get().llamada && Math.floor(this.t) % 3 === 0) this.timbra(); } if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && !this.cine.on && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && !this.cine.on && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
+    this.conversa.tick(dt); this.venta.tick(dt); if (vivo && !this.busy && !this.cine.on && ['base', 'mundo'].includes(this.phase) && (this.gente += dt) >= 1) { this.gente -= 1; if (org.get().min < DIA) Contacto.pasa(0.9); if (this.manda && !ui.get().dialogo && !ui.get().toast) { const r = cobraReto(); if (r) this.toast(r.name, `${euro(r.paga)} y ${r.rep} de reputación`, 'Objetivo cumplido'); } if (ui.get().llamada && Math.floor(this.t) % 3 === 0) this.timbra(); } if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && !this.cine.on && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && !this.cine.on && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
     if (this.phase === 'base') this.enBase();
   }
   /** Lo que se oye alrededor. */

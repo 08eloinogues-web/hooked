@@ -31,11 +31,11 @@ def brasa(k, o, d, s, abre=.8, n=90, r=None):
 def copo(k, o, s, n=46, r=None):
     """Racimo de Escarcha: agujas translúcidas que salen de bolitas apretadas."""
     r = r or random.Random(2); o = np.array(o,float)
-    for j in range(7):
-        A = j*GA; z = -.45+j*.16; c = o+np.array([math.cos(A)*s*.17,math.sin(A)*s*.17,z*s*.8]); m = n//7
-        k.lathe('flor_e',[(0,-s*.10),(s*.075,-s*.07),(s*.105,0),(s*.075,s*.07),(0,s*.10)],8,c,crease=2)
+    for j in range(13):
+        A = j*GA; z = -.48+j*.083; g = .21*math.sin(PI*(j+.9)/14.5)**.6; c = o+np.array([math.cos(A)*s*g,math.sin(A)*s*g,z*s*.86]); m = max(6,n//13); R0 = s*r.uniform(.066,.088)
+        k.lathe('flor_e',[(0,-R0),(R0*.72,-R0*.68),(R0,0),(R0*.72,R0*.68),(0,R0)],8,c,crease=2)
         for i in range(m):
-            z2 = 1-2*(i+.5)/m; R = math.sqrt(1-z2*z2); q = norm(np.array([math.cos(i*GA+j)*R,math.sin(i*GA+j)*R,z2])+(c-o)/s*1.3); u, e, f = base(q); L = s*r.uniform(.17,.30); w = s*.034; p = c+q*s*.07; V = [p+e*w,p+f*w,p-e*w,p-f*w,p+q*L]; F = [(i2,(i2+1)%4,4) for i2 in range(4)]; k.emit('flor_e',V,[e,f,-e,-f,q],[(0,.1),(.3,.1),(.6,.1),(.9,.1),(.5,1)],F,raw=True)
+            z2 = 1-2*(i+.5)/m; R = math.sqrt(1-z2*z2); q = norm(np.array([math.cos(i*GA+j)*R,math.sin(i*GA+j)*R,z2])+(c-o)/s*1.5); u, e, f = base(q); L = s*r.uniform(.09,.19); w = s*.019; p = c+q*R0*.8; V = [p+e*w,p+f*w,p-e*w,p-f*w,p+q*L]; F = [(i2,(i2+1)%4,4) for i2 in range(4)]; k.emit('flor_e',V,[e,f,-e,-f,q],[(0,.1),(.3,.1),(.6,.1),(.9,.1),(.5,1)],F,raw=True)
 def pluma(k, o, L, r=None, n=15, d=(0,0,-1.), lado=(0,0)):
     """Colgante de Duermevela: cuentas que menguan entre barbas finas."""
     r = r or random.Random(3); o = np.array(o,float); P = [o+np.array([lado[0]*L*.35*math.sin(t*1.6),lado[1]*L*.35*math.sin(t*1.6),0])+np.array(d,float)*L*t for t in np.linspace(0,1,n+1)]; k.sweep('tallo_d',P,[L*.014*(1-.7*i/n) for i in range(n+1)],5)
@@ -88,7 +88,7 @@ def add(out, new, label):
     # el género: la misma flor en tres calidades. La mala es pequeña, abierta y seca; la buena, grande, prieta y viva (el material lleva la calidad al final)
     for q,(e,ab,n) in enumerate(((.80,1.15,62),(.92,.80,104),(1.04,.52,150))):
         k = new(f'rescoldo{q}'); brasa(k,(0,0,-.040*e),(0,0,1),.092*e,ab,n,r); [hoja(k,'hoja_r',(0,0,-.036*e),j*2.1,.05,.012,-.1,.5,'lanza',5) for j in range(3 if q else 1)]; k.sweep('tallo_p',[(0,0,-.062*e),(0,0,-.036*e)],.0045,7); tinta(k,q)
-        k = new(f'escarcha{q}'); copo(k,(0,0,.004),(.100,.114,.128)[q],(35,70,98)[q],r); [hoja(k,'hoja_e',(0,0,-.05),j*1.7,.055,.010,.2,.4,'gorda',5) for j in range((1,2,3)[q])]; k.sweep('tallo_e',[(0,.004,-.080*e),(0,0,-.04)],.004,7); tinta(k,q)
+        k = new(f'escarcha{q}'); copo(k,(0,0,.004),(.100,.114,.128)[q],(91,182,286)[q],r); [hoja(k,'hoja_e',(0,0,-.05),j*1.7,.055,.010,.2,.4,'gorda',5) for j in range((1,2,3)[q])]; k.sweep('tallo_e',[(0,.004,-.080*e),(0,0,-.04)],.004,7); tinta(k,q)
         k = new(f'duermevela{q}'); pluma(k,(0,0,.092*e),.185*e,r,(10,15,19)[q],lado=(.25,0)); k.sweep('tallo_d',smooth([(0,0,.09*e),(-.012,0,.104*e),(-.03,0,.104*e)],4),.003,6); tinta(k,q)
     # macetas, con la tierra a z = 0: plástico negro, geotextil gris y medio bidón
     k = new('mac0'); k.lathe('plastic_black',[(0,-.150),(.080,-.150),(.108,.026),(.118,.028),(.118,.046),(.108,.046),(.101,-.008),(0,-.008)],36); [k.lathe('plastic_black',[(r0,z),(r0+.003,z+.003),(r0,z+.006)],36) for r0,z in ((.084,-.12),(.100,-.02))]; k.lathe('plastic_grey',[(0,-.158),(.108,-.158),(.122,-.132),(.118,-.132),(.106,-.152),(0,-.152)],34)
