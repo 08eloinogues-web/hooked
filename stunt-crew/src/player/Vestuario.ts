@@ -15,6 +15,8 @@ function tela(id: string, color: string, tex: Record<string, THREE.Texture>) {
   const k = id + '/' + color; let m = telas.get(k); if (m) return m; m = new THREE.MeshStandardNodeMaterial(); const c: N = texture(tex.c, uv()), t = new THREE.Color(TINTES[color]?.hex ?? 0x808080), luz: N = c.rgb.div(0.2122); m.colorNode = mix(c.rgb, luz.mul(vec3(t.r, t.g, t.b)), c.a); const piel = id === 'cuero', zap = prenda(id)?.ranura === 'pies', n: N = tex.n ? (normalMap as N)((texture(tex.n, uv()) as N).rgb, vec2(1, -1)) : undefined; if (!zap) m.normalNode = pliegues(n, tex.n ? 0.6 : 1); else if (n) m.normalNode = n;
   m.roughnessNode = piel ? float(0.42).add(c.g.mul(0.5)).clamp(0.3, 0.75) : zap ? float(0.58).sub(c.g.mul(0.2)) : float(0.93); m.envMapIntensity = 0.9; m.name = 'ropa_' + id; telas.set(k, m); return m;
 }
+/** Cada malla, recortada a los brazos. */
+const recortes = new WeakMap<THREE.BufferGeometry, { n: number; g: THREE.BufferGeometry }>();
 /** Viste un cuerpo: cada prenda es su malla, sobre el mismo esqueleto. */
 export class Vestuario {
   private puesto = new Map<string, { k: string; o: THREE.Object3D[] }>(); private piel!: THREE.SkinnedMesh; private indice!: ArrayLike<number>; private marcas!: THREE.BufferAttribute; private huesos: Record<string, THREE.Bone> = {}; private corte = uniform(9); private turno = 0; readonly M: Medidas; /** para un maniquí: la piel se ve, el pelo no */ calvo = false; fuera = 0;
@@ -39,6 +41,15 @@ export class Vestuario {
   /** Dónde cae la prenda con el cuerpo en reposo. Si ya está en movimiento, da igual: solo decide dónde nacen las arrugas. */
   private reposo_(m: THREE.SkinnedMesh) { this.piel.parent!.updateMatrixWorld(true); reposa(m); }
   private reposo(h: string) { const v = new THREE.Vector3(); let o: THREE.Object3D | null = this.huesos[h]; while (o && (o as THREE.Bone).isBone) { v.add(o.position); o = o.parent; } return v; }
+  /** Solo los brazos: para trabajar de cerca con la cámara encima de la mesa, sin pecho ni piernas por medio. */
+  private entero: { m: THREE.SkinnedMesh; g: THREE.BufferGeometry }[] = []; private quita: THREE.Object3D[] = [];
+  soloBrazos(on: boolean) {
+    if (on === this.entero.length > 0) return; if (!on) { for (const { m, g } of this.entero) m.geometry = g; for (const o of this.quita) o.visible = true; this.entero = []; this.quita = []; return; }
+    const brazo = (n: string) => /^(upperarm|forearm|twist|hand|f\d)/.test(n); this.piel.parent!.traverse((o) => {
+      const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) { const g = m.geometry; let L = recortes.get(g); const firma = g.index!.count; if (!L || L.n !== firma) { const a = g.attributes.skinIndex, w = g.attributes.skinWeight, si = m.skeleton.bones.map((b) => brazo(b.name)), I = g.index!.array, v = new Uint8Array(a.count), out: number[] = []; for (let i = 0; i < a.count; i++) { let s = 0; for (let k = 0; k < 4; k++) if (si[a.getComponent(i, k)]) s += w.getComponent(i, k); v[i] = s > 0.5 ? 1 : 0; } for (let i = 0; i < I.length; i += 3) if (v[I[i]] && v[I[i + 1]] && v[I[i + 2]]) out.push(I[i], I[i + 1], I[i + 2]); const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.morphAttributes = g.morphAttributes; c.morphTargetsRelative = g.morphTargetsRelative; c.setIndex(out.length ? out : [0, 0, 0]); c.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); recortes.set(g, (L = { n: firma, g: c })); } this.entero.push({ m, g }); m.geometry = L.g; }
+      else if (!(o as THREE.Bone).isBone && o.parent && (o.parent as THREE.Bone).isBone && !brazo(o.parent.name) && o.visible) { o.visible = false; this.quita.push(o); }
+    });
+  }
   /** Lo que queda debajo de la ropa no se dibuja: así no asoma al moverse. */
   private tapa(L: string[]) {
     let bits = 0; for (const k of L) { const i = MARCA.indexOf(k.split('/')[0]); if (i >= 0) bits |= 1 << i; } if (bits === this.fuera) return; this.fuera = bits; const C = this.marcas, n = C.count, oculto = new Uint8Array(n); for (let i = 0; i < n; i++) { const b = Math.round(C.getX(i) * 255) | (Math.round(C.getY(i) * 255) << 8) | (Math.round(C.getZ(i) * 255) << 16); oculto[i] = b & bits ? 1 : 0; }

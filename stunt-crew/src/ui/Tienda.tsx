@@ -28,7 +28,7 @@ function Mostrador({ game, id, ini }: { game: Game; id: TiendaId; ini: string })
   const s = useOrg(), T = TIENDAS_[id], com = game.shoot!.mundo!.com, L = levelOf(s.rep), todo = useMemo(() => (id === 'empeno' ? hoyEmpeno(s.day) : deTienda(id)), [id, s.day]), cats = useMemo(() => [...new Set(todo.map((a) => a.cat))], [todo]);
   const [cat, setCat] = useState(ARTICULOS[ini]?.cat ?? cats[0]), lista = todo.filter((a) => a.cat === cat), [sel, set] = useState(ini), a = lista.find((q) => q.id === sel) ?? lista[0], [n, setN] = useState(1), [aviso, di] = useState<{ t: string; ok: boolean; k: number } | null>(null), caja = useRef<HTMLUListElement>(null);
   const P = esProv(id) ? s.prov[id] : null; usePeana(game);
-  useEffect(() => { setN(1); di(null); if (!a) { game.table.vacia(); return; } game.table.show(a.que.t === 'mueble' ? 'm_' + a.que.id : a.ve, [a.ve]); }, [a?.id, game]);
+  useEffect(() => { setN(1); di(null); if (!a) { game.table.vacia(); return; } game.table.show(a.que.t === 'mueble' ? 'm_' + a.que.id : a.ve, [game.studio.articulo(a.ve)]); }, [a?.id, game]);
   useEffect(() => { caja.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); }, [cat]);
   const cerrado = (q: Articulo) => (L < q.level ? LEVELS[q.level].name : P && P.conf < q.conf ? 'Con más confianza' : '');
   const varias = a && ['mueble', 'material', 'cajas', 'cepa', 'objeto'].includes(a.que.t) && id !== 'empeno', hay = a ? quedan(a.id, s) : 0, d = a ? deny({ t: 'articulo', id: a.id, n }, s) : null, precio = a ? cuesta(a.id, s) : 0, tope = a ? Math.min(varias ? 9 : 1, hay) : 1;

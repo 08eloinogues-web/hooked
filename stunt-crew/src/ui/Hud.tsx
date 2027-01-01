@@ -9,6 +9,7 @@ import { settings } from '../core/settings';
 import { CONTACTS, NAMES, PersonId, PRODUCTS } from '../org/catalog';
 import { euro, Kind, org } from '../org/org';
 import { Layer } from './App';
+import { CentroHud } from './Centro';
 import { Minimapa } from './Mapa';
 import { cara, cosa, Cuenta, Glyph, I, Typed } from './marks';
 
@@ -76,7 +77,8 @@ function Aviso() {
 }
 
 export function GameHud({ game }: { game: Game }) {
-  const phase = useStore(ui, (s) => s.phase), clock = useStore(ui, (s) => s.clock), b = useStore(ui, (s) => s.banner), t = useStore(ui, (s) => s.toast), card = useStore(ui, (s) => !!s.card), al = useStore(ui, (s) => s.alert), phone = useStore(ui, (s) => s.phone); const cine = useStore(ui, (s) => !!s.cine); const inv = useStore(ui, (s) => s.bolsa || !!s.tienda || !!s.probador); if (!phase || card || phase === 'night' || cine) return null; if (inv) return <Pop />;
+  const phase = useStore(ui, (s) => s.phase), clock = useStore(ui, (s) => s.clock), b = useStore(ui, (s) => s.banner), t = useStore(ui, (s) => s.toast), card = useStore(ui, (s) => !!s.card), al = useStore(ui, (s) => s.alert), phone = useStore(ui, (s) => s.phone); const cine = useStore(ui, (s) => !!s.cine); const centro = useStore(ui, (s) => !!s.centro), inv = useStore(ui, (s) => s.bolsa || !!s.tienda || !!s.probador); if (!phase || card || phase === 'night' || cine) return null; if (inv) return <Pop />;
+  if (centro && !phone) return <><CentroHud /><Pop />{al && <div className="alarm" key={al}><Glyph>{I.ojo}</Glyph>{al}</div>}{phase !== 'travel' && <Speech />}</>;
   return <><Purse /><Tasks /><Minimapa game={game} />{clock && !phone && <div className={'clock' + (phase === 'base' || phase === 'mundo' ? ' soft' : '')}>{clock}</div>}{al && !phone && <div className="alarm" key={al}><Glyph>{I.ojo}</Glyph>{al}</div>}{b && (phase === 'base' || phase === 'mundo') && <div className={'banner' + (b.hot ? ' hot' : '')} key={'b' + b.id}><span>{b.text}</span></div>}<Arma /><Volante /><MeterBar /><Reticle /><Pop />{phase !== 'travel' && <Speech />}<Aviso /><Pointer game={game} /><Tags game={game} />{t && <div className="toast" key={'t' + t.id}><small>{t.top}</small><b>{t.title}</b><span>{t.text}</span></div>}</>;
 }
 

@@ -13,9 +13,9 @@ import type { Actor, Gesture, Who } from './Cast';
 import { Fx, Marker } from './Fx';
 import { Hands } from './hands/Hands';
 
-export type Key = 'interact' | 'action' | 'hold' | 'turn' | 'trazo' | 'updown' | 'pull' | 'rotate' | 'leave' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view' | 'guardar' | 'bolsa';
+export type Key = 'interact' | 'action' | 'hold' | 'turn' | 'trazo' | 'updown' | 'pull' | 'rotate' | 'leave' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view' | 'guardar' | 'bolsa' | 'vuelca' | 'endereza' | 'lados';
 export interface Hint { key: Key; text: string }
-export interface Meter { label: string; v: number; lo?: number; hi?: number }
+export interface Meter { label: string; v: number; lo?: number; hi?: number; /** es una raya que se clava, no algo que se llena */ raya?: boolean }
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const DT = 1 / 60, _v = new THREE.Vector3(), _w = new THREE.Vector3();

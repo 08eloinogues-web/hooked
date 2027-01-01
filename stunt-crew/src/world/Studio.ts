@@ -48,6 +48,8 @@ export class Studio implements Place {
   private compose() {
     const P = this.propParts; for (const b of ['bolsa', 'tarro', 'estuche', 'cofre']) { const [lid, y, z] = ({ bolsa: ['cordon', 0.062, 0], tarro: ['tapa', 0.088, 0], estuche: ['estuche_t', 0.062, -0.1], cofre: ['cofre_t', 0.085, -0.14] } as Record<string, [string, number, number]>)[b]; P[b + '_c'] = [...P[b], ...P[lid].map(({ geo, mat }) => ({ geo: geo.clone().translate(0, y, z), mat }))]; } }
   /** A fixture built from the shared parts: not simulated, moved only by the production that owns it. */
+  /** El nombre de un artículo del catálogo, que puede compartirlo con algo de los locales. */
+  articulo(k: string) { return 't_' + k in this.propParts ? 't_' + k : k; }
   make(...kinds: string[]) { const g = new THREE.Group(); for (const k of kinds) for (const { geo, mat } of this.propParts[k] ?? []) { const m = new THREE.Mesh(geo, mat); m.castShadow = !mat.transparent && !mat.name.includes('emis_'); m.receiveShadow = true; g.add(m); } g.name = kinds[0]; return g; }
 
   configure(t: Tier) {
