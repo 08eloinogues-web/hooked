@@ -104,12 +104,14 @@ export class Audio {
   /** Un empujón o un puñetazo: seco, sin adornos. */
   golpazo(k: number, at: { x: number; y: number; z: number }) { if (!this.ctx || this.voices > 60) return; const t = this.ctx.currentTime, b = this.bus(at); this.burst(b, t, 0.06, 'lowpass', 720, 90, 0.9, 0.4 * k); this.burst(b, t + 0.008, 0.05, 'bandpass', 1500, 700, 0.8, 0.13 * k); }
   perro() { if (!this.ctx) return; const c = this.ctx, t = c.currentTime, b = this.bus({ x: this.L.x + 16, y: 1, z: this.L.z - 14 }); for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) { const x = t + i * 0.36; this.burst(b, x, 0.11, 'bandpass', 780, 430, 3.4, 0.7); this.mode(b, x, 240, 0.09, 0.25, 'sawtooth'); } }
-  private mus: GainNode | null = null; private pieza: { m: Musica; g: GainNode; t: number; i: number; paso: number } | null = null; private reloj = 0;
+  private mus: GainNode | null = null; private pieza: { m: Musica; g: GainNode; t: number; t0: number; i: number; paso: number } | null = null; private reloj = 0;
+  /** En qué punto del compás va lo que suena, en pulsos desde que empezó; sin sonido, null. */
+  compas(negra: number) { const c = this.ctx, p = this.pieza; return c && p && c.state === 'running' ? (c.currentTime - p.t0) / negra : null; }
   get sonando(): Musica { return this.pieza?.m ?? ''; }
   /** Música de escena: acordes largos y, si toca, un pulso. Se funde al entrar y al salir. */
   musica(m: Musica) {
     if (!this.ctx || (this.pieza?.m ?? '') === m) return; const c = this.ctx, t = c.currentTime; if (this.pieza) { const g = this.pieza.g; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.9); setTimeout(() => g.disconnect(), 7000); this.pieza = null; } clearInterval(this.reloj); if (!m) return;
-    const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(0.5, t, 1.1); if (!this.mus) { const M = (this.mus = c.createGain()); M.gain.value = settings.get().musica; M.connect(this.out); M.connect(this.room); settings.subscribe(() => M.gain.setTargetAtTime(settings.get().musica, c.currentTime, 0.05)); } g.connect(this.mus); this.pieza = { m, g, t: t + 0.05, i: 0, paso: 0 }; this.reloj = setInterval(() => this.compone(), 400) as unknown as number; this.compone();
+    const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(0.5, t, 1.1); if (!this.mus) { const M = (this.mus = c.createGain()); M.gain.value = settings.get().musica; M.connect(this.out); M.connect(this.room); settings.subscribe(() => M.gain.setTargetAtTime(settings.get().musica, c.currentTime, 0.05)); } g.connect(this.mus); this.pieza = { m, g, t: t + 0.05, t0: t + 0.05, i: 0, paso: 0 }; this.reloj = setInterval(() => this.compone(), 400) as unknown as number; this.compone();
   }
   private compone() {
     const p = this.pieza, c = this.ctx; if (!p || !c || !p.m) return; const Q = PIEZAS[p.m]; if (p.t < c.currentTime) p.t = c.currentTime + 0.05; while (p.t < c.currentTime + 1.2) { const A = Q.A[p.i++ % Q.A.length], t = p.t, d = Q.seg; p.t += d;

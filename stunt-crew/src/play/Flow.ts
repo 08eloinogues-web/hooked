@@ -29,7 +29,7 @@ import { clamp, Stage } from './Stage';
 
 /** Una opción de una conversación, con lo que hace. */
 export interface Op extends Opcion { f: () => void }
-export type Cama = 'base' | 'caseta' | 'piso' | 'villa';
+export type Cama = 'base' | 'caseta' | 'piso' | 'villa' | 'hotel';
 /** Cuánto corre quien acaba de tomarse un café. */
 const CAFE = 1.22;
 
@@ -128,6 +128,8 @@ export class Flow {
   }
   /** Una obra pequeña: la compra aparece en su sitio. */
   private reforma(title: string, note: string) { if (this.busy) return; this.busy = true; this.phone(false); ui.set({ card: { top: 'Reforma', title, note } }); this.g.blackout(async () => { await this.local('quieto'); this.busy = false; this.g.grab(true); this.g.audio.clunk(1.6); }, 1.2); }
+  /** Algo que despierta: se corre más durante un rato. */
+  espabila(s: number) { this.cafe = Math.max(this.cafe, s); this.equip(); }
   /** Dormir, donde sea. */
   duerme(cama: Cama) { this.cama = cama; this.noche(); }
   private noche(rendido = false) {
@@ -135,7 +137,7 @@ export class Flow {
     g.blackout(async () => { let n: Night; if (guest) { for (let i = 0; i < 80 && !g.coop.flow.str('noche'); i++) await new Promise((r) => setTimeout(r, 60)); const v = g.coop.flow.str('noche'); n = v ? { ...(JSON.parse(v) as Night), books: [], guest: true } : { ...sinCuentas(), guest: true }; } else { n = closeNight(); if (g.coop.on) g.coop.flow.set('noche', JSON.stringify({ ...n, books: [] })); } this.gestos.amanece(); this.set('night'); ui.set({ night: n }); g.grab(false); this.busy = false; this.g.audio.sting(n.in >= n.out ? 'good' : 'bad'); }, 0.5);
   }
   /** Otro día. */
-  siguiente() { if (this.phase !== 'night' || this.busy) return; const c = this.cama; this.cama = 'base'; this.busy = true; this.g.grab(true); ui.set({ night: null, card: { top: 'Villagrís', title: `Día ${org.get().day}`, note: clock(org.get().min) } }); this.g.blackout(async () => { if (c !== 'base') await this.calle(c === 'caseta' ? 'mesa_caseta' : 'cama_' + c); else await this.local('cama'); this.busy = false; }, 1.4); }
+  siguiente() { if (this.phase !== 'night' || this.busy) return; const c = this.cama; this.cama = 'base'; this.busy = true; this.g.grab(true); ui.set({ night: null, card: { top: 'Villagrís', title: `Día ${org.get().day}`, note: clock(org.get().min) } }); this.g.blackout(async () => { if (c === 'hotel') { await this.calle('calle0'); await this.mundo?.salas.amanece('hotel_planta', 'hotel'); } else if (c !== 'base') await this.calle(c === 'caseta' ? 'mesa_caseta' : 'cama_' + c); else await this.local('cama'); this.busy = false; }, 1.4); }
   /** Cambiar de base. */
   mudar(to: PlaceId) { if ((this.phase !== 'base' && this.phase !== 'mundo') || this.busy || org.get().base === to || (to === 'warehouse' && !has('nave')) || isMirror()) return; if (org.get().hold) act({ t: 'soltar' }); org.set({ base: to }); this.guardado = null; this.busy = true; this.phone(false); ui.set({ card: { top: 'Mudanza', title: PLACES[to].name, note: 'Un viaje, de noche' } }); this.set('travel'); this.g.grab(true); this.g.blackout(async () => { await this.local('puerta'); this.busy = false; this.historia.mudanza(to); }, 1.4); }
   /** Lo que se compra con el móvil. Devuelve si se pudo. */
