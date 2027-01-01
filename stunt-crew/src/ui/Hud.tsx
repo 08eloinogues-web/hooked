@@ -18,7 +18,7 @@ function MeterBar() { const m = useStore(ui, (s) => s.meter); if (!m) return nul
 /** Primera persona: un punto por el que mirar, el nombre de la cosa y cómo va el trabajo. Nada más. */
 function Reticle() {
   const h = useStore(ui, (s) => s.hand); if (!h) return null; const v = Math.max(0, Math.min(1, h.v)), C = 2 * Math.PI * 17, on = !!h.kind, good = h.band && v >= h.band[0] && v <= h.band[1];
-  return <div className={'reticle' + (on ? ' on' : '') + (h.busy ? ' busy' : '') + (good ? ' good' : '')}><svg viewBox="0 0 40 40" aria-hidden><circle className="dot" cx="20" cy="20" r="1.8" />{on && <circle className="ring" cx="20" cy="20" r="17" />}{h.v >= 0 && h.band && <circle className="band" cx="20" cy="20" r="17" strokeDasharray={`${(h.band[1] - h.band[0]) * C} ${C}`} strokeDashoffset={-h.band[0] * C} />}{h.v >= 0 && <circle className="fill" cx="20" cy="20" r="17" strokeDasharray={`${v * C} ${C}`} />}</svg>{h.label && <span key={h.label}>{h.label}</span>}</div>;
+  return <div className={'reticle' + (on ? ' on' : '') + (h.busy ? ' busy' : '') + (h.mudo ? ' mudo' : '') + (good ? ' good' : '')}><svg viewBox="0 0 40 40" aria-hidden><circle className="dot" cx="20" cy="20" r="1.8" />{on && <circle className="ring" cx="20" cy="20" r="17" />}{h.v >= 0 && h.band && <circle className="band" cx="20" cy="20" r="17" strokeDasharray={`${(h.band[1] - h.band[0]) * C} ${C}`} strokeDashoffset={-h.band[0] * C} />}{h.v >= 0 && <circle className="fill" cx="20" cy="20" r="17" strokeDasharray={`${v * C} ${C}`} />}</svg>{h.label && <span key={h.label}>{h.label}</span>}</div>;
 }
 function Pop() { const p = useStore(ui, (s) => s.pop); return p ? <div className={'pop' + (p.good ? '' : ' bad')} key={p.id}>{p.text}</div> : null; }
 

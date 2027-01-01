@@ -4,7 +4,7 @@ import { mach, org, useRaw, working } from '../../org/org';
 import type { Prop } from '../../physics/Props';
 import type { Handle, Point, Socket } from '../hands/Hands';
 import { clamp } from '../Stage';
-import { Guia, halo, Modulo, nota, Q, V } from './Modulo';
+import { Guia, halo, Modulo, Q, V, P3 } from './Modulo';
 import { Resonancia } from './Resonancia';
 import { canto, Trozos } from './Trozos';
 
@@ -13,6 +13,7 @@ const GRANO = { bruma: '#d8d2c6', oxido: '#a9502c', cobalto: '#3c62b4' } as cons
 const TAMBOR = [0.3, 1.52, -0.12] as const, FUGA = [-0.2, 1.36, 0.145] as const;
 /** Dosificadora de columna: meter un cartucho, afinar el grano en el tambor hasta que dibuja su figura, dar presión, abrir la válvula y parar en la marca, tapar y colocar. Una máquina inventada para un producto inventado. */
 export class Polvo extends Modulo {
+  oficio = 'Trabajar el polvo'; encara: P3 = [-0.05, 1.0, 0.1]; lejos = 0.85;
   p_: PolvoId = 'bruma'; presion = 0; valvula!: Handle; bomba!: Handle; peana!: Socket; private rejilla: Socket[] = []; nivel_: Record<string, number> = {}; tapados: Record<string, boolean> = {}; private vista: Record<string, THREE.Object3D> = {}; private aguja!: THREE.Object3D; private arriba = true; private piloto!: THREE.Sprite; private cerrando = false; private cartucho: THREE.Object3D | null = null; private sucio = ''; private derrames = 0; reso = new Resonancia(); private dial!: THREE.Object3D; perilla!: Point; /** tono clavado, de 0 a 1 */ private tono = 0.7; private limpio = 0; private tarda = 0; /** hay una fuga: por dónde va el arreglo */ fuga = 0; valv!: Point; private volante!: THREE.Object3D; private avisa = 0; private granos!: Trozos; private rota = false;
   get banda(): [number, number] { return mach('dosificadora') >= 3 ? [0.68, 0.9] : [0.74, 0.87]; }
   build() {
@@ -33,7 +34,7 @@ export class Polvo extends Modulo {
     this.peana = H.socket({ id: 'b.s', label: 'Bajo la boquilla', takes: POLVOS.map((p) => 'frasco_' + p), at: (o) => this.v(o, 0, 0.963, 0.29), quat: (q) => this.q(q), r: 0.17, on: () => this.fase === 'llenar' && !this.tapados[H.held?.net ?? ''], locked: () => { const n = this.peana.by?.net; return !!n && (this.nivel_[n] ?? 0) > 0.04 && !this.tapados[n]; } });
     H.socket({ id: 'b.c', label: 'Tapar', takes: ['tapon'], at: (o) => this.v(o, 0, 1.062, 0.29), quat: (q) => this.q(q), r: 0.12, on: () => { const n = this.peana.by?.net; return !!n && (this.nivel_[n] ?? 0) > 0.2 && !this.tapados[n] && this.valvula.v < 0.05; }, seated: (o, remote) => { const n = this.peana.by?.net; H.forget(o); if (n && !remote) { H.cells.set('b:k:' + n, 1); h.audio.pop(); H.pop(this.enMarca(n) ? 'En la marca' : 'Fuera de la marca', this.enMarca(n)); } } });
     for (let i = 0; i < 4; i++) this.rejilla.push(H.socket({ id: 'b.r' + i, label: 'Frasco terminado', takes: POLVOS.map((p) => 'frasco_' + p), at: (o) => this.v(o, -0.45 + i * 0.1, 0.953, 0.27), quat: (q) => this.q(q), r: 0.13, shy: true, on: () => !!this.tapados[H.held?.net ?? ''], locked: () => true }));
-    this.abre('vacia'); this.surtir();
+    this.superficie({ x: 0, z: 0.2, w: 1.0, d: 0.24, y: 0.865, trapo: [0.4, 0.3], tono: '#8f887a' }); this.abre('vacia'); this.surtir();
   }
   private enMarca(n: string) { const [a, b] = this.banda, l = this.nivel_[n] ?? 0; return l >= a && l <= b; }
   /** Se ha pasado de presión, o la junta ha dicho basta. */
@@ -60,7 +61,7 @@ export class Polvo extends Modulo {
     } else if (this.sucio) { h.audio.loop('water', 0); C.set('b:l:' + this.sucio, Math.round(this.nivel_[this.sucio] * 1000) / 1000); this.sucio = ''; }
     if (H.busy?.t === 'handle' && H.busy.o === this.bomba) h.meterNow = { label: 'Presión', v: this.presion, lo: 0.45, hi: 0.9 };
     for (const k in this.vista) this.vista[k].scale.y = Math.max(0.001, this.nivel_[k] * 0.128);
-    if (this.fase === 'llenar' && this.rejilla.every((s) => s.by) && this.b.manda && !this.cerrando) { this.cerrando = true; h.after(1, () => { this.cerrando = false; const ks = Object.keys(this.nivel_), q = (ks.filter((k) => this.enMarca(k)).length / 4) * 0.7 + this.tono * 0.3 - (this.derrames ? 0.15 : 0) + (mach('dosificadora') - 1) * 0.06; this.b.produced(this.p_, nota(q) as Quality, 4 * this.b.doble, this.p(-0.3, 1.2, 0.2)); this.va('vacia'); }); }
+    if (this.fase === 'llenar' && this.rejilla.every((s) => s.by) && this.b.manda && !this.cerrando) { this.cerrando = true; h.after(1, () => { this.cerrando = false; const ks = Object.keys(this.nivel_), q = (ks.filter((k) => this.enMarca(k)).length / 4) * 0.7 + this.tono * 0.3 - (this.derrames ? 0.15 : 0) + (mach('dosificadora') - 1) * 0.06; this.b.produced(this.p_, this.nota(q) as Quality, 4 * this.b.doble, this.p(-0.3, 1.2, 0.2)); this.ensucia(0.16 + this.derrames * 0.14); this.va('vacia'); }); }
   }
   /** Girar el dial cambia el tono: el grano corre a otra figura. Clavarla y aguantar. */
   private afina(dt: number) {

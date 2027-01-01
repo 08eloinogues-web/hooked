@@ -119,6 +119,7 @@ export class Game {
   frame(dt: number) {
     const st = ui.get(), playing = st.screen === 'play', live = st.screen !== 'paused'; this.input.poll(dt); this.tenue += (this.claridad - this.tenue) * Math.min(1, dt * 9); this.coop.frame(dt); this.fadeV += (this.fadeTo - this.fadeV) * (1 - Math.exp(-dt * (this.fadeTo ? 2.6 : 9))); if (this.pending && this.fadeV < 0.02) { const f = this.pending; this.pending = null; f(); if (!this.black_) this.fadeTo = 1; } else if (!this.pending && !this.fadeTo) { this.hold -= dt; if (!this.black_ && this.hold <= 0) { this.fadeTo = 1; if (ui.get().card) ui.set({ card: null }); } } this.view.exposure.value = this.fadeV * this.velo * (st.cine ? 1.28 : 1) * (this.table_?.open ? 1 : this.light * this.tenue); this.table_?.frame(dt);
     const sh = this.shoot?.ready ? this.shoot : null;
+    { const fp = playing && this.enter >= 1 && !!sh?.h.hands.on && !st.cine; if (fp !== this.ojos) { this.ojos = fp; if (live && playing && this.enter >= 1 && !sh?.cine.on && !ui.get().dialogo) this.funde(fp ? 0.75 : 0.6, true); } }
     if (live) {
       this.acc = Math.min(this.acc + dt, 0.1); while (this.acc >= STEP) { this.acc -= STEP; let c = playing && this.enter > 0.55 ? this.input.command(this.cam.yaw, this.cam.pitch) : idleCommand(); if (!playing || this.enter <= 0.55) c.lookYaw = this.player.s.yaw; if (this.script) c = { ...c, ...this.script(this.player.s) }; this.tick(c); }
       const s = this.player.s, p = this.player.prev, a = this.acc / STEP; const x = p.x + (s.x - p.x) * a, y = p.y + (s.y - p.y) * a, z = p.z + (s.z - p.z) * a; this.yaw = p.yaw + wrap(s.yaw - p.yaw) * a; sh?.frame(dt, a); { this.props.render(a); const fp = sh?.h.hands.on ? sh.h.hands : null, dy = fp ? y - fp.drop : y, lean = fp ? 0.06 + Math.max(0, this.cam.pitch - 0.2) * 0.34 : 0, bx = x + Math.sin(this.cam.yaw) * lean, bz = z + Math.cos(this.cam.yaw) * lean; this.reach(!!fp, s, bx, dy, bz); this.anim.update({ ...s, x: bx, y: dy, z: bz, yaw: this.yaw }, dt); this.crew.root.position.set(bx, dy, bz); this.crew.root.rotation.set(0, this.yaw, 0); } this.contacts(x, y, z);
@@ -133,13 +134,13 @@ export class Game {
   }
 
   /** La cámara no salta: de donde está ahora se desliza a la siguiente. */
-  funde(t: number) { const c = this.view.camera; this.paso = { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov, k: 0, t }; }
-  private paso: { p: THREE.Vector3; q: THREE.Quaternion; f: number; k: number; t: number } | null = null;
+  funde(t: number, ojos = false) { const c = this.view.camera; this.paso = { ojos, p: c.position.clone(), q: c.quaternion.clone(), f: c.fov, k: 0, t }; }
+  private ojos = false; private paso: { ojos: boolean; p: THREE.Vector3; q: THREE.Quaternion; f: number; k: number; t: number } | null = null;
   private desliza(dt: number) { const b = this.paso, c = this.view.camera; if (!b) return; b.k += dt / b.t; if (b.k >= 1) { this.paso = null; return; } const e = smooth(b.k); c.position.lerpVectors(b.p, this._p.copy(c.position), e); c.quaternion.slerpQuaternions(b.q, this._q.copy(c.quaternion), e); c.fov = b.f + (c.fov - b.f) * e; c.updateProjectionMatrix(); }
   private away = false; private first = false;
   /** First person: no head in the way, and arms long enough to meet the work. */
   private reach(on: boolean, s: PlayerController['s'], x: number, y: number, z: number) {
-    if (on !== this.first) { this.first = on; this.crew.headless(on); if (!on) { this.crew.stretch.L = this.crew.stretch.R = 1; this.view.camera.near = 0.08; this.view.camera.updateProjectionMatrix(); } } if (!on) return;
+    const cruza = this.paso && this.paso.ojos ? this.paso.k : -1; if (cruza >= 0 && on !== this.first && (on ? cruza < 0.62 : cruza < 0.3)) return; if (on !== this.first) { this.first = on; this.crew.headless(on); if (!on) { this.crew.stretch.L = this.crew.stretch.R = 1; this.view.camera.near = 0.08; this.view.camera.updateProjectionMatrix(); } } if (!on) return;
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw); for (const [k, t] of [['L', s.handL], ['R', s.handR]] as const) { let w = 1; if (t) { const j = this.crew.joint['upperarm' + k], d = Math.hypot(t[0] - x - j.x * cy - j.z * sy, t[1] - y - j.y, t[2] - z + j.x * sy - j.z * cy); w = THREE.MathUtils.clamp(d / (this.crew.reach * 0.96), 1, 2.1); } this.crew.stretch[k] += (w - this.crew.stretch[k]) * 0.3; }
   }
   private playCamera(x: number, y: number, z: number, dt: number) {

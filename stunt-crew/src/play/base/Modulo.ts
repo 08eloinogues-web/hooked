@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { MachineId, ProductId, Quality } from '../../org/catalog';
+import { ensucia, estorbo } from '../../org/org';
+import { Mugre, Zona } from './Mugre';
 import type { P3 } from '../../player/PlayerController';
+export type { P3 };
 import type { PersonId } from '../../org/catalog';
 import type { Gesture } from '../Cast';
 import { dice, Dice } from '../hands/Cells';
@@ -35,6 +38,12 @@ export abstract class Modulo {
 
   protected abre(f: string) { this.H.cells.on('m:' + this.id, (v) => { const [n, fase, seed, ...d] = String(v).split('|'); if (!fase) return; this.n = +n || 0; this.seed = +seed || 1; this.rng = dice(this.seed); this.fase = fase; this.t = 0; this.entra(fase, d.join('|')); }); if (!this.fase) this.va(f); }
   va(f: string, dato = '') { this.H.cells.set('m:' + this.id, `${this.n + 1}|${f}|${(Math.random() * 1e6) | 0}|${dato}`); }
+  // --- la mesa se ensucia
+  tablero: Mugre | null = null; /** cómo se llama el trabajo que se hace aquí, y hacia dónde se mira al empezar */ oficio = 'Trabajar con las manos'; encara: P3 = [0, 0.95, 0]; /** a qué distancia del mueble se trabaja */ lejos = 0.82; protected superficie(a: Zona) { this.tablero = new Mugre(this, this.id, a); }
+  /** Trabajar deja rastro. Solo lo apunta quien lleva las cuentas. */
+  ensucia(k: number) { if (this.b.manda) ensucia(this.id, k); }
+  /** De 0 a 1 a calidad, contando el estado de la mesa. */
+  nota(q: number): Quality { return nota(q - estorbo(this.id)); }
   // --- del mueble a la sala
   v(o: THREE.Vector3, x: number, y: number, z: number) { return o.set(x, y, z).applyQuaternion(this.rot).add(_o.set(this.s.x, 0, this.s.z)); }
   p(x: number, y: number, z: number): P3 { const o = this.v(V(), x, y, z); return [o.x, o.y, o.z]; }

@@ -81,11 +81,31 @@ export const KINDS: Record<string, Kind> = {
   pre_glaciar: { shape: 'box', half: [0.0375, 0.005, 0.025], density: 700, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Precinto de Glaciar', sound: 'card' },
   // --- lo que se carga a dos manos
   petate_a: { shape: 'bin', half: [0.36, 0.18, 0.21], density: 240, friction: 1.4, bounce: 0, damping: 2, hand: true, label: 'Petate abierto', sound: 'cloth' },
+  brea0: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Brea, corriente', sound: 'clay' },
+  brea1: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Brea, selecta', sound: 'clay' },
+  brea2: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Brea, reserva', sound: 'clay' },
+  tajo_brea: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.95, bounce: 0, damping: 3.5, hand: true, label: 'Pieza de Brea', sound: 'clay' },
+  masab: { shape: 'cyl', half: [0.058, 0.062, 0.058], density: 800, friction: 0.95, bounce: 0, damping: 3, hand: true, label: 'Masa de Brea', sound: 'clay' },
+  pre_brea: { shape: 'box', half: [0.0375, 0.005, 0.025], density: 700, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Precinto de Brea', sound: 'card' },
+  laca0: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Laca, corriente', sound: 'clay' },
+  laca1: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Laca, selecta', sound: 'clay' },
+  laca2: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Laca, reserva', sound: 'clay' },
+  tajo_laca: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.95, bounce: 0, damping: 3.5, hand: true, label: 'Pieza de Laca', sound: 'clay' },
+  masal: { shape: 'cyl', half: [0.058, 0.062, 0.058], density: 800, friction: 0.95, bounce: 0, damping: 3, hand: true, label: 'Masa de Laca', sound: 'clay' },
+  pre_laca: { shape: 'box', half: [0.0375, 0.005, 0.025], density: 700, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Precinto de Laca', sound: 'card' },
+  bronce0: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Bronce, corriente', sound: 'clay' },
+  bronce1: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Bronce, selecta', sound: 'clay' },
+  bronce2: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.9, bounce: 0.02, damping: 3, hand: true, label: 'Bronce, reserva', sound: 'clay' },
+  tajo_bronce: { shape: 'cyl', half: [0.045, 0.021, 0.045], density: 1100, friction: 0.95, bounce: 0, damping: 3.5, hand: true, label: 'Pieza de Bronce', sound: 'clay' },
+  masao: { shape: 'cyl', half: [0.058, 0.062, 0.058], density: 800, friction: 0.95, bounce: 0, damping: 3, hand: true, label: 'Masa de Bronce', sound: 'clay' },
+  pre_bronce: { shape: 'box', half: [0.0375, 0.005, 0.025], density: 700, friction: 0.9, bounce: 0, damping: 2, hand: true, label: 'Precinto de Bronce', sound: 'card' },
+  hilo: { shape: 'box', half: [0.11, 0.012, 0.032], density: 500, friction: 0.9, bounce: 0, damping: 3, hand: true, tool: true, label: 'Hilo de cortar', sound: 'wood' },
+  bayeta: { shape: 'box', half: [0.085, 0.007, 0.057], density: 250, friction: 1, bounce: 0, damping: 4, hand: true, tool: true, label: 'Bayeta', sound: 'cloth' },
   petate: { shape: 'box', half: [0.36, 0.18, 0.21], density: 55, friction: 0.8, bounce: 0.02, damping: 1.2, carry: true, hand: true, label: 'Petate', sound: 'cloth' },
   jaba: { shape: 'box', half: [0.285, 0.158, 0.19], density: 70, friction: 0.65, bounce: 0.03, damping: 0.6, carry: true, label: 'Cubeta', sound: 'rubber' },
   fusible: { shape: 'cyl', half: [0.014, 0.052, 0.014], density: 1500, friction: 0.8, bounce: 0.05, damping: 3, hand: true, label: 'Fusible', sound: 'metal' },
 };
-const CAP: Record<string, number> = { ...Object.fromEntries(['rescoldo', 'escarcha', 'duermevela'].flatMap((p) => [0, 1, 2].map((q) => [p + q, 40]))), ...Object.fromEntries(['bruma', 'oxido', 'cobalto', 'noctis', 'ambar', 'glaciar'].flatMap((p) => [0, 1, 2].map((q) => [p + q, 32]))), tapon: 12, bolsa_c: 14, tarro_c: 10, petate: 24, jaba: 16 };
+const CAP: Record<string, number> = { ...Object.fromEntries(['rescoldo', 'escarcha', 'duermevela'].flatMap((p) => [0, 1, 2].map((q) => [p + q, 40]))), ...Object.fromEntries(['bruma', 'oxido', 'cobalto', 'noctis', 'ambar', 'glaciar', 'brea', 'laca', 'bronce'].flatMap((p) => [0, 1, 2].map((q) => [p + q, 32]))), tapon: 12, bolsa_c: 14, tarro_c: 10, petate: 24, jaba: 16 };
 
 export interface Prop { /** size, for things cut to length */ scale: THREE.Vector3; /** the name every player in the room knows it by */ net?: string; id: number; kind: string; body: RAPIER.RigidBody; slot: number; prev: THREE.Vector3; prevQ: THREE.Quaternion; pos: THREE.Vector3; quat: THREE.Quaternion; home: { p: V3; ry: number }; alive: boolean; born: number; lastHit: number; moving: boolean }
 export interface Impact { kind: string; sound: Kind['sound']; energy: number; x: number; y: number; z: number }

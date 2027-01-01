@@ -6,7 +6,7 @@ import { halo, Local, V } from './Modulo';
 
 const D = Math.PI / 2;
 /** En la trastienda cada máquina tiene su toma en la pared (o cuelga del techo); en la nave la corriente va por el suelo. */
-const TOMAS: Partial<Record<MachineId, { p: P3; yaw: number } | 'techo'>> = { dosificadora: { p: [0.62, 1.95, -4.985], yaw: 0 }, prisma: { p: [6.985, 1.75, -1.25], yaw: -D }, etiquetadora: { p: [-4.45, 1.9, 4.985], yaw: Math.PI }, selladora: { p: [-5.55, 1.9, 4.985], yaw: Math.PI }, bancal: 'techo', clasificadora: 'techo' };
+const TOMAS: Partial<Record<MachineId, { p: P3; yaw: number } | 'techo'>> = { dosificadora: { p: [0.62, 1.95, -4.985], yaw: 0 }, prisma: { p: [6.985, 1.75, -1.25], yaw: -D }, etiquetadora: { p: [-4.45, 1.9, 4.985], yaw: Math.PI }, selladora: { p: [-5.55, 1.9, 4.985], yaw: Math.PI }, bancal: 'techo', clasificadora: 'techo', torno: 'techo' };
 /** La instalación: tubos, tomas, cables, extractor y luz. Crece con cada máquina que entra en el local. */
 export class Instalacion {
   private aspas: THREE.Object3D | null = null; private vel = 0; private pilotos: { id: MachineId; s: THREE.Sprite }[] = []; private tecla: THREE.Object3D; private t = 0; encendida = true;

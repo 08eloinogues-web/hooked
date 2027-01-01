@@ -5,7 +5,7 @@ import { calidad, estado, Maceta, maceta, mach, org, pide, rinde, working } from
 import type { Point, Socket } from '../hands/Hands';
 import GANCHOS from './ganchos.json';
 import { clamp } from '../Stage';
-import { Guia, halo, Modulo, Q, Sitio, UP, V } from './Modulo';
+import { Guia, halo, Modulo, Q, Sitio, UP, V, P3 } from './Modulo';
 import { canto, Trozos } from './Trozos';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -20,6 +20,7 @@ interface Bicho { a: number; h: number; a0: number; h0: number; t: number; esper
 interface Tiesto { x: number; y: number; R: number; id: string; moja: { value: number }; monton: THREE.Object3D; agujero: THREE.Object3D; tapa: Point; seca: Point; hojas: Rama[]; brotes: Rama[]; bichos: Bicho[]; tira: Point[]; /** sustrato que lleva dentro, aún a medias */ nivel: number; lleno: number; brotada?: number; sx: number; sz: number; brio: number; fuera: number; vuelco: number; chorro: number; charco: number; pasado: boolean; salpica: boolean; mano: number[]; /** cómo se dobla la planta */ incl: number[]; vi: number[]; va: number[]; i: number; e: Especie | ''; fase: number; maceta: THREE.Object3D; tierra: THREE.Object3D; planta: THREE.Object3D | null; saco: THREE.Object3D; echa: Point; riega: Point; siembra: Socket; plaga: THREE.Object3D[]; pp: Point[]; ganchos: Socket[]; puestas: boolean; cogidas: number; tam: number; agua: number }
 /** Bancada de cultivo: tres macetas de una planta que no existe. Sustrato, semilla, agua, poda, plagas y cosecha, a mano y a su ritmo. */
 export class Vivero extends Modulo {
+  oficio = 'Cuidar las plantas'; encara: P3 = [0, 0.85, 0]; lejos = 0.95;
   tiestos: Tiesto[] = []; private luna!: THREE.Object3D; private llenas: THREE.Object3D[] = []; private son = 0; private terrones!: Trozos; private secas!: Trozos; private sanos!: Trozos; private filo: THREE.Object3D | null = null;
   constructor(b: ConstructorParameters<typeof Modulo>[0], private banco: number, s: Sitio) { super(b, 'vi' + banco, s); }
   build() {

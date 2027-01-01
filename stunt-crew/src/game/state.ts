@@ -20,7 +20,7 @@ export interface UiState {
   /** una escena en marcha: subtítulo y rótulo */ cine: { id: number; who: string; text: string; hold: number; tu: boolean; rotulo: [string, string] | null; skip: boolean } | null;
   crew: { status: 'off' | 'joining' | 'on'; code: string; reach: string; mates: { id: string; name: string }[] }; coop: boolean;
   /** primera persona: qué hay bajo el punto de mira y cómo va */
-  hand: { label: string; v: number; band: [number, number] | null; kind: string; busy: boolean } | null; pop: { id: number; text: string; good: boolean } | null;
+  hand: { label: string; v: number; band: [number, number] | null; kind: string; busy: boolean; mudo?: boolean } | null; pop: { id: number; text: string; good: boolean } | null;
 }
 /** Todo lo que la interfaz sabe del juego. */
 export const IDLE = { phase: '' as Phase, line: null, tasks: [], meter: null, clock: '', banner: null, card: null, night: null, alert: '', phone: false, enMano: '' as '' | 'sube' | 'lista', pagina: null, meta: '', bolsa: false, recibo: false, dialogo: null, cine: null, arma: null, coche: null, toast: null, hand: null, pop: null };

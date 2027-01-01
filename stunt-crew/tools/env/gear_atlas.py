@@ -21,7 +21,7 @@ x,y,w,h = G['aviso']; d.polygon([(x+w/2,y+10),(x+w-8,y+h-28),(x+8,y+h-28)],fill=
 for n,t in (('t_cor','CORRIENTE'),('t_sel','SELECTA'),('t_res','RESERVA')): x,y,w,h = G[n]; d.rectangle((x,y,x+w,y+h),fill=PAPER); d.text((x+w/2,y+h/2+1),t,font=fit(t,w-24,40),fill=INK,anchor='mm')
 for i,t in enumerate(('I','II','III','IV')): text(f'rom{i}',t,PAPER,120)
 r = np.random.RandomState(5)
-for i,(n,t,c) in enumerate((('rescoldo','RESCOLDO',(181,101,58,255)),('escarcha','ESCARCHA',(169,183,174,255)),('duermevela','DUERMEVELA',(132,108,158,255)),('bruma','BRUMA',(213,210,200,255)),('oxido','ÓXIDO',(166,88,60,255)),('cobalto','COBALTO',(92,122,160,255)),('noctis','NOCTIS',(122,104,158,255)),('ambar','ÁMBAR',(190,132,58,255)),('glaciar','GLACIAR',(169,196,204,255)))):
+for i,(n,t,c) in enumerate((('rescoldo','RESCOLDO',(181,101,58,255)),('escarcha','ESCARCHA',(169,183,174,255)),('duermevela','DUERMEVELA',(132,108,158,255)),('bruma','BRUMA',(213,210,200,255)),('oxido','ÓXIDO',(166,88,60,255)),('cobalto','COBALTO',(92,122,160,255)),('noctis','NOCTIS',(122,104,158,255)),('ambar','ÁMBAR',(190,132,58,255)),('glaciar','GLACIAR',(169,196,204,255)),('brea','BREA',(120,104,90,255)),('laca','LACA',(170,64,56,255)),('bronce','BRONCE',(168,132,70,255)))):
     x,y,w,h = G['pre_'+n]; d.rectangle((x,y,x+w,y+h),fill=BLK); d.rectangle((x,y,x+10,y+h),fill=c); d.text((x+30,y+52),t,font=fit(t,w-52,56),fill=PAPER,anchor='lm'); d.line((x+30,y+92,x+w-20,y+92),fill=DIM,width=2); d.text((x+30,y+118),'LOTE '+str(r.randint(100,999))+'-'+chr(65+i),font=F(24),fill=GR,anchor='lm'); q = x+30
     while q < x+w-84: b = int(r.randint(2,6)); d.rectangle((q,y+140,q+b,y+h-16),fill=GR); q += b+int(r.randint(3,7))
     d.ellipse((x+w-66,y+128,x+w-22,y+172),outline=c,width=5)
