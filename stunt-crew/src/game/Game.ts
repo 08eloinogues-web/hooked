@@ -79,14 +79,14 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ flow
-  toMenu() { this.audio.start(); this.audio.ui('select'); ui.set({ screen: 'menu' }); this.shots.go('menu', 1.6); }
+  toMenu() { this.audio.start(); this.audio.musica('menu'); this.audio.ui('select'); ui.set({ screen: 'menu' }); this.shots.go('menu', 1.6); }
   toCover() { this.audio.ui('back'); ui.set({ screen: 'cover' }); this.shots.go('cover', 1.6); }
   openSettings() { this.audio.ui('select'); ui.set({ settings: true }); if (ui.get().screen === 'menu') this.shots.go('settings', 1.2); }
   closeSettings() { this.audio.ui('back'); ui.set({ settings: false }); if (ui.get().screen === 'menu') this.shots.go('menu', 1.2); }
   /** La portada ya es el local. Jugar es acercarse. */
-  career() { if (this.black_ || ui.get().screen === 'play') return; this.audio.start(); this.audio.ui('select'); this.takeOver(); this.shoot?.saluda(); void this.precarga(); }
+  career() { if (this.black_ || ui.get().screen === 'play') return; this.audio.start(); this.audio.musica(''); this.audio.ui('select'); this.takeOver(); this.shoot?.saluda(); void this.precarga(); }
   /** Empezar de cero, o entrar en el local de otra persona. */
-  again() { if (this.black_) return; this.audio.start(); this.blackout(async () => { ui.set({ screen: 'play', entering: true }); await this.shoot!.open(); this.takeOver(); this.enter = 1; ui.set({ entering: false }); this.shoot!.saluda(); }); }
+  again() { if (this.black_) return; this.audio.start(); this.audio.musica(''); this.blackout(async () => { ui.set({ screen: 'play', entering: true }); await this.shoot!.open(); this.takeOver(); this.enter = 1; ui.set({ entering: false }); this.shoot!.saluda(); }); }
   private takeOver() {
     const c = this.view.camera; this.enterFrom.p.copy(c.position); this.enterFrom.q.copy(c.quaternion); this.enterFrom.fov = c.fov; this.enterFrom.focus = this.shots.focus; this.enterFrom.shift = this.shots.shift; this.enter = 0; this.cam.snap(this.player.s.yaw + Math.PI); ui.set({ screen: 'play', entering: true, zone: '', prompts: [] }); this.input.enabled = true; this.input.lock();
   }
@@ -94,7 +94,7 @@ export class Game {
   resume() { this.audio.ui('select'); this.audio.duck(false); ui.set({ screen: 'play', settings: false }); this.input.enabled = true; this.input.lock(); }
   /** La partida, en compañía. */
   async together(code: string, name: string) { ui.set({ coop: false }); await this.coop.join(code, name); while (this.black_) await new Promise((r) => setTimeout(r, 50)); if (this.coop.on) this.again(); }
-  quit() { this.coop.leave(); this.blackout(async () => { this.player.drop(0); this.shoot!.close(); await this.shoot!.open(); this.audio.duck(false); this.input.enabled = false; ui.set({ screen: 'menu', settings: false, prompts: [], zone: '' }); this.shots.at = this.at; this.shots.cut('menu'); }); }
+  quit() { this.coop.leave(); this.blackout(async () => { this.player.drop(0); this.shoot!.close(); await this.shoot!.open(); this.audio.duck(false); this.input.enabled = false; this.audio.musica('menu'); ui.set({ screen: 'menu', settings: false, prompts: [], zone: '' }); this.shots.at = this.at; this.shots.cut('menu'); }); }
   /** Lo que acaba de entrar en escena, listo antes de abrir el ojo. */
   async prepara() { if (!this.manual) await this.view.compile(() => {}, true); }
   settle() { for (let i = 0; i < 45; i++) this.tick(idleCommand()); }

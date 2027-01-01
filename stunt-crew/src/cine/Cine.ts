@@ -1,3 +1,4 @@
+import { voces } from '../audio/Voces';
 import * as THREE from 'three/webgpu';
 import { ui } from '../game/state';
 import { hora } from '../org/org';
@@ -35,6 +36,8 @@ const _p = new THREE.Vector3(), _l = new THREE.Vector3();
  * Una escena: planos encadenados, con gente que habla y anda. Mientras dura, los mandos solo adelantan o saltan.
  * Pase lo que pase (se acaba, se salta o algo falla), `fin` se ejecuta una vez y el control vuelve.
  */
+/** Lo que se queda una frase en pantalla: lo que se tarda en decir o, sin voz, en leer. */
+const aguanta = (F: Frase) => Math.max(0.75 + F.t.length * 0.058, voces.dura(F.q, F.t, 0) + 0.35);
 export class Cine {
   on = false; private L: Plano[] = []; private i = -1; private t = 0; private frase = -1; private fraseT = 0; private listo: (() => void) | null = null; private fin: (salta: boolean) => void = () => {}; private id = 0; private anda: { x: number; z: number; run: boolean } | null = null; private gesto: { g: Gesture; t: number; at: P3 | null } | null = null; private hablaT = 0; private reloj = 0; private veloA = 1; private mirada: (() => { x: number; z: number }) | null = null; foco = 6; blur = 0; /** el teléfono, junto a la oreja */ llamada = false; vistas: string[] = []; private corte = true; saltable = true;
   constructor(private f: Flow) {}
@@ -62,8 +65,8 @@ export class Cine {
   private pon(who: string, text: string, hold: number, tu: boolean, rotulo: [string, string] | null = null) { ui.set({ cine: { id: ++this.id, who, text, hold, tu, rotulo, skip: this.saltable } }); }
   private calla() { for (const a of Object.values(this.f.cast)) a?.calla(); this.g.cara.calla(); this.hablaT = 0; }
   private dice(k: number) {
-    const F = this.L[this.i].di![k], a = this.actor(F.q), hold = 0.75 + F.t.length * 0.058; this.frase = k; this.fraseT = hold + 0.28; this.calla(); if (a) { a.cara.animo = F.a ?? ''; a.speak(hold * 0.9, F.t); if (F.g) a.gesture(F.g, hold, F.al ?? null); } else { this.g.cara.animo = F.a ?? ''; this.g.cara.di(F.t, hold * 0.9); this.hablaT = hold * 0.9; if (F.g) this.gestoTu(F.g, hold, F.al ?? null); }
-    this.g.audio.voz(F.q, F.t, hold * 0.9); this.pon(F.q === 'tu' ? 'Tú' : NAMES[F.q].name, F.t, hold, F.q === 'tu');
+    const F = this.L[this.i].di![k], a = this.actor(F.q), hold = aguanta(F); this.frase = k; this.fraseT = hold + 0.28; this.calla(); if (a) { a.cara.animo = F.a ?? ''; a.speak(hold * 0.9, F.t); if (F.g) a.gesture(F.g, hold, F.al ?? null); } else { this.g.cara.animo = F.a ?? ''; this.g.cara.di(F.t, hold * 0.9); this.hablaT = hold * 0.9; if (F.g) this.gestoTu(F.g, hold, F.al ?? null); }
+    this.g.audio.callaVoz(); this.g.audio.voz(F.q, F.t, hold * 0.9); this.pon(F.q === 'tu' ? 'Tú' : NAMES[F.q].name, F.t, hold, F.q === 'tu');
   }
   /** Adelanta la frase; sin frase, el plano. */
   sigue() { if (!this.on || this.reloj < 0.2) return; this.reloj = 0; this.fraseT = 0; const P = this.L[this.i]; if (!P.di || this.frase >= P.di.length - 1) this.t = Math.max(this.t, P.t); }
@@ -87,7 +90,7 @@ export class Cine {
   /** Coloca la cámara. Si hay una pared en medio, se acerca. */
   camara(cam: THREE.PerspectiveCamera, dt: number) {
     if (!this.on) return false; const P = this.L[this.i]; if (!P) return false; this.g.velo += (this.veloA - this.g.velo) * (1 - Math.exp(-dt * (this.veloA ? 3.2 : 5)));
-    const largo = Math.max(P.t, (P.di?.reduce((a, f) => a + 1.03 + f.t.length * 0.058, 0.35) ?? 0)), T = P.cam(Math.min(1, this.t / largo), this.t), t = this.t + this.i * 7; _p.set(...T.p); _l.set(...T.l);
+    const largo = Math.max(P.t, (P.di?.reduce((a, f) => a + aguanta(f) + 0.28, 0.35) ?? 0)), T = P.cam(Math.min(1, this.t / largo), this.t), t = this.t + this.i * 7; _p.set(...T.p); _l.set(...T.l);
     if (!T.libre) { const d = _p.clone().sub(_l), l = d.length(); if (l > 0.3) { const q = this.g.ph.world.castShape(_l, { x: 0, y: 0, z: 0, w: 1 }, d, new RAPIER.Ball(0.14), 0, 1, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, groups(G.PLAYER, G.WORLD)); if (q && q.time_of_impact < 1 && q.time_of_impact > 0.02) _p.copy(_l).addScaledVector(d, Math.max(0.12, q.time_of_impact - 0.04)); } }
     const h = (P.pulso ?? 1) * 0.006; cam.position.set(_p.x + Math.sin(t * 0.7) * h, _p.y + Math.sin(t * 0.93 + 1) * h, _p.z + Math.sin(t * 0.61 + 2) * h); cam.up.set(0, 1, 0); cam.lookAt(_l); cam.rotateZ(Math.sin(t * 0.43) * h * 0.25); const f = T.fov ?? 38; if (this.corte || Math.abs(cam.fov - f) > 0.01) { cam.fov = f; cam.updateProjectionMatrix(); } this.corte = false; this.foco = T.foco ?? cam.position.distanceTo(_l); this.blur = T.blur ?? 0.35;
     this.cuelga(); const d = _p.sub(_l); d.y = 0; d.normalize(); this.clave.position.set(cam.position.x + d.z * 0.9 - d.x * 0.3, cam.position.y + 0.45, cam.position.z - d.x * 0.9 - d.z * 0.3); this.clave.intensity = T.libre ? 0 : this.f.phase === 'base' ? 2.6 : (hora() > 20.5 || hora() < 7) ? 1.4 : 0; return true;

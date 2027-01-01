@@ -69,6 +69,14 @@ input[type=range]::-moz-range-thumb { width: 4px; height: 18px; border: 0; borde
 /* pause */
 .paused { background: rgba(11, 11, 12, .6); backdrop-filter: blur(10px) saturate(.7); }
 
+.situ { position: absolute; right: var(--edge); top: 50%; transform: translateY(-50%); width: min(calc(var(--u) * 46), 40vw); font-size: var(--t-body); } .situ > header { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-nav); font-weight: 640; font-stretch: 112%; font-variant-numeric: tabular-nums; padding-bottom: var(--s2); } .situ > header span { color: var(--mute); }
+.situ dl { margin: 0; } .situ dl div { display: flex; justify-content: space-between; gap: var(--s2); padding: var(--s1) 0; border-top: 1px solid var(--line); } .situ dt { color: var(--mute); } .situ dd { margin: 0; font-weight: 640; font-variant-numeric: tabular-nums; text-align: right; } .situ dd.txt { font-weight: 480; }
+.situ .nom { border-top: 1px solid var(--line); padding: var(--s1) 0 var(--s2); } .situ .nom p { display: flex; justify-content: space-between; margin: 0 0 var(--s1); } .situ .nom span { color: var(--mute); font-variant-numeric: tabular-nums; } .situ .nom i { display: block; height: 3px; background: var(--line); } .situ .nom u { display: block; height: 100%; background: var(--paper); }
+.situ .entre { display: flex; gap: var(--s2); border-top: 1px solid var(--line); padding-top: var(--s2); } .situ .entre img { width: calc(var(--u) * 6); height: calc(var(--u) * 6); object-fit: cover; border-radius: 4px; flex: none; } .situ .entre > div { flex: 1; min-width: 0; } .situ ol { list-style: none; margin: var(--s1) 0 0; padding: 0; } .situ li { display: flex; justify-content: space-between; gap: var(--s2); padding: 3px 0; color: var(--mute); } .situ li.done { text-decoration: line-through; color: var(--faint); } .situ em { font-style: normal; font-variant-numeric: tabular-nums; } .situ small { display: block; margin-top: var(--s1); font-size: var(--t-small); color: var(--mute); } .situ small.urge { color: var(--tally); }
+@media (max-width: 760px) { .situ { display: none; } }
+.pct { margin-top: var(--s2); color: var(--mute); font-size: var(--t-small); font-variant-numeric: tabular-nums; } .consejo { margin-top: var(--s4); color: var(--paper); font-size: var(--t-body); animation: consejo .6s var(--ease); } @keyframes consejo { from { opacity: 0; transform: translateY(6px); } }
+.resumen { display: flex; gap: var(--s2); align-items: baseline; margin: 0 0 var(--s3); color: var(--mute); } .resumen b { color: var(--paper); font-size: var(--t-nav); font-weight: 640; font-variant-numeric: tabular-nums; }
+
 /* HUD */
 .prompts { position: absolute; left: 50%; bottom: calc(var(--u) * 9); transform: translateX(-50%); display: flex; gap: var(--s4); text-shadow: 0 1px 10px rgba(0, 0, 0, .75), 0 0 2px rgba(0, 0, 0, .6); font-weight: 540; }
 .prompt { display: flex; align-items: center; gap: var(--s1); animation: in var(--mid) var(--ease); white-space: nowrap; }
@@ -165,7 +173,7 @@ kbd { font: 700 var(--t-small)/1 var(--face); min-width: 2.1em; height: 2.1em; p
 .alarm { position: absolute; left: 50%; top: calc(var(--s4) + var(--t-nav) * 1.6); transform: translateX(-50%); display: flex; align-items: center; gap: var(--s1); padding: var(--s1) var(--s2); background: var(--tally); color: var(--on-tally); font-weight: 740; font-stretch: 112%; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .aviso { position: absolute; right: var(--edge); top: calc(var(--u) * 17.5); width: min(calc(var(--u) * 40), 40vw); display: grid; grid-template-columns: auto 1fr; gap: 2px var(--s2); align-items: center; padding: var(--s1) var(--s2) var(--s1) var(--s1); background: var(--glass); backdrop-filter: blur(16px); border-radius: calc(var(--u) * 1.6); animation: aviso .5s var(--ease) both; }
 .aviso img { grid-row: 1/3; align-self: start; width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); border-radius: calc(var(--u) * 1.1); object-fit: cover; background: var(--ink-2); } .aviso b { font-weight: 720; font-stretch: 110%; line-height: 1.2; } .aviso p { margin: 0; line-height: 1.3; } .aviso > span { grid-column: 2; display: flex; align-items: center; gap: var(--s1); font-size: var(--t-small); color: var(--mute); }
-@keyframes aviso { from { opacity: 0; transform: translateX(30px); } }
+@keyframes consejo { from { opacity: 0; transform: translateX(30px); } }
 
 /* cierre de la noche */
 .noche .column { gap: 0; } .total.neg { color: #ff7a52; } .noche .total { margin-bottom: var(--s1); } .frase { margin: 0 0 var(--s3); font-size: calc(var(--t-body) * 1.12); }

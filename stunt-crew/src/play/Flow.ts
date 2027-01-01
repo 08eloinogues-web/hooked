@@ -1,3 +1,4 @@
+import { voces } from '../audio/Voces';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../game/Game';
 import { IDLE, Night, Opcion, Phase, Prompt, ui } from '../game/state';
@@ -64,10 +65,10 @@ export class Flow {
 
   // ------------------------------------------------------------------ hablar
   say(who: PersonId, text: string, g?: Gesture, at?: P3 | null, now = false) { if (!this.cast[who]) return; if (now) { this.queue = []; this.lineT = 0; } if (this.queue.length < 5) this.queue.push({ who, text, g, at }); }
-  private talk(dt: number) { this.lineT -= dt; if (this.lineT > 0) return; const q = this.queue.shift(); if (!q) { if (ui.get().line) ui.set({ line: null }); return; } const a = this.cast[q.who]; if (!a) return; const hold = 1.1 + q.text.length * 0.052, N = NAMES[q.who]; this.lineT = hold + 0.25; a.speak(hold * 0.8, q.text); if (q.g) a.gesture(q.g, hold, q.at); ui.set({ line: { id: ++this.lineId, who: N.name, role: N.nick, text: q.text, hold } }); }
+  private talk(dt: number) { this.lineT -= dt; if (this.lineT > 0) return; const q = this.queue.shift(); if (!q) { if (ui.get().line) ui.set({ line: null }); return; } const a = this.cast[q.who]; if (!a) return; const N = NAMES[q.who], hold = Math.max(1.1 + q.text.length * 0.052, this.g.audio.habla(a, q.who, q.text, 0.9 + q.text.length * 0.042, a.s) + 0.3); this.lineT = hold + 0.25; if (q.g) a.gesture(q.g, hold, q.at); ui.set({ line: { id: ++this.lineId, who: N.name, role: N.nick, text: q.text, hold } }); }
   private timbra() { this.g.audio.sting('tick'); this.g.audio.sting('message'); }
   /** Algo que se oye al pasar. */
-  murmura(text: string, id?: PersonId, habla = true) { const hold = 1.4 + text.length * 0.05, N = id && NAMES[id]; if (id && habla) this.cast[id]?.speak(hold * 0.8, text); const anon = id && VECINOS.includes(id) && !ficha(id).s; this.queue = []; this.lineT = hold + 0.2; ui.set({ line: { id: ++this.lineId, who: N && !anon ? N.name : 'Alguien del pueblo', role: N && !anon ? N.nick : 'Alguien que pasaba', text, hold } }); }
+  murmura(text: string, id?: PersonId, habla = true) { const si = 1.4 + text.length * 0.05, N = id && NAMES[id], A = id && habla ? this.cast[id] : null, hold = Math.max(si, (A ? this.g.audio.habla(A, id!, text, si * 0.8, A.s) : id ? voces.dura(id, text, 0) : 0) + 0.4); const anon = id && VECINOS.includes(id) && !ficha(id).s; this.queue = []; this.lineT = hold + 0.2; ui.set({ line: { id: ++this.lineId, who: N && !anon ? N.name : 'Alguien del pueblo', role: N && !anon ? N.nick : 'Alguien que pasaba', text, hold } }); }
   banner(text: string, hot = false) { ui.set({ banner: { id: ++this.bannerId, text, hot } }); }
   toast(title: string, text: string, top = 'Nuevo rango') { ui.set({ toast: { id: ++this.toastId, top, title, text } }); this.g.audio.sting('good'); }
   private set(p: Phase) { this.phase = p; this.t = 0; ui.set({ phase: p, prompts: [], meter: null, alert: '', arma: null, coche: null, tasks: [] }); }
@@ -77,7 +78,7 @@ export class Flow {
   charla(who: string, role: string, text: string, ops: Op[]) { if (this.busy || this.cine.on) return; this.venta.suelta(); if (ui.get().phone) this.phone(false); if (this.h.hands.on) { this.h.hands.leave(true); this.vuelvoFP = true; } this.ops = ops; this.queue = []; this.lineT = 0; ui.set({ line: null, prompts: [], dialogo: { id: ++this.dialogoId, who, role, text, ops: ops.map(({ f: _f, ...o }) => o) } }); this.suave(true); }
   elige(i: number) { const o = this.ops[i]; if (!o || !ui.get().dialogo) return; if (o.off) { this.g.audio.sting('bad'); return; } this.g.audio.ui('select'); o.f(); }
   /** Se acaba la conversación. Sin elegir nada, se queda como estaba. */
-  cierra(seco = false) { if (!ui.get().dialogo) return; this.ops = []; this.conversa.suelta(); this.venta.suelta(); ui.set({ dialogo: null }); this.g.player.face = null; if (!seco) { this.suave(false); if (this.vuelvoFP) this.h.hands.enter(); } this.vuelvoFP = false; }
+  cierra(seco = false) { if (!ui.get().dialogo) return; this.ops = []; this.conversa.suelta(); this.venta.suelta(); ui.set({ dialogo: null }); this.g.player.face = null; this.g.audio.callaVoz(); if (!seco) { this.suave(false); if (this.vuelvoFP) this.h.hands.enter(); } this.vuelvoFP = false; }
   /** El ratón pasa a ser de una pantalla, o vuelve a la mirada. */
   private suave(on: boolean) { const i = this.g.input; if (i.soft === on) return; i.soft = on; if (on) i.release(); else if (i.enabled) i.lock(); }
 
@@ -218,7 +219,7 @@ export class Flow {
     if (this.phase === 'base') this.enBase();
   }
   /** Lo que se oye alrededor. */
-  private suena(dt: number) { const s = this.g.player.s, m = this.mundo; if (this.phase !== 'base' && !(m && this.phase === 'mundo')) { this.ambiente.tick(dt, null); return; } this.ambiente.tick(dt, { calle: !!m, nave: this.place === 'warehouse', hora: hora(), x: s.x, z: s.z, dentro: m?.dentro ?? '', gente: m ? m.peatones.filter((p) => p.a.visible && Math.hypot(p.a.s.x - s.x, p.a.s.z - s.z) < 22).length : 0, coches: m ? m.trafico.coches.map((q) => ({ d: Math.hypot(q.c.pos.x - s.x, q.c.pos.z - s.z), v: q.c.v })) : [], lluvia: this.g.pueblo?.lluvia ?? 0, luces: this.g.claridad > 0.5, conduce: !!m?.conduce }); }
+  private suena(dt: number) { const s = this.g.player.s, m = this.mundo; if (this.phase !== 'base' && !(m && this.phase === 'mundo')) { this.ambiente.tick(dt, null); return; } this.ambiente.tick(dt, { calle: !!m, nave: this.place === 'warehouse', hora: hora(), x: s.x, z: s.z, dentro: m?.dentro ?? '', gente: m ? m.peatones.filter((p) => p.a.visible && Math.hypot(p.a.s.x - s.x, p.a.s.z - s.z) < 22).length : 0, coches: m ? m.trafico.coches.map((q) => ({ d: Math.hypot(q.c.pos.x - s.x, q.c.pos.z - s.z), v: q.c.v })) : [], lluvia: this.g.pueblo?.lluvia ?? 0, luces: this.g.claridad > 0.5, conduce: !!m?.conduce, peligro: !!m && (m.ley === 'persigue' || !!m.bandas.pelea), escena: this.cine.on }); }
   private enBase() {
     if (this.busy || this.cine.on) return; if (!ui.get().phone && !ui.get().bolsa && this.planta() !== this.obra) { const dif = this.obra.split(':'), now = this.planta().split(':'); if (dif[1] !== now[1]) { if (isMirror()) this.noche(); return; } if (dif[0] !== now[0]) { this.busy = true; this.g.blackout(async () => { await this.local('puerta'); this.busy = false; }, 1); return; } this.reforma(now[3] !== dif[3] ? 'Sitio nuevo' : now[4] !== dif[4] ? 'Zona de reparto' : 'Máquina nueva', PLACES[this.place].name); return; }
   }

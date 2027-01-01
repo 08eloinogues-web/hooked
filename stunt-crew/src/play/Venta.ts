@@ -1,4 +1,5 @@
 /** Vender en la calle, cara a cara: se ofrece, se prueba, se pone precio, se regatea y se cierra con las manos. Las cuentas son de Comercio; los cuerpos, de Trueque. */
+import { voces } from '../audio/Voces';
 import * as THREE from 'three/webgpu';
 import { ui, type Trato } from '../game/state';
 import { BARRIOS, barrioDe, NAMES, PRODUCTS, QUALITY, type PersonId, type ProductId, type Quality } from '../org/catalog';
@@ -37,6 +38,7 @@ export class Venta {
   }
   private yo(t: string) { this.dicho.push([true, t]); this.f.conversa.boca(t); }
   empieza(id: PersonId) {
+    voces.acerca(id, true);
     const v = this.mundo.vec.vivos.get(id), a = v?.a ?? null, s = this.s; if (!v || !a) return; this.id = id; this.a = a; this.M = null; this.g = null; this.insistio = this.pregunto = false; this.vueltas = 0; this.dicho = []; veros(id, BARRIOS[barrioDe(s.x, s.z)].name); this.mundo.vec.enCorro(id)?.acaba(); a.para(); v.viene = 0; a.postura = '';
     // se acerca hasta donde llegan las manos
     const d = Math.hypot(a.s.x - s.x, a.s.z - s.z); if (d > 1.3 && !a.s.sentado) a.go(a.s.x + ((s.x - a.s.x) * (d - 1.12)) / d, a.s.z + ((s.z - a.s.z) * (d - 1.12)) / d);
@@ -105,7 +107,7 @@ export class Venta {
   private otro() { const id = this.id!, o = recomienda(id); this.yo('¿Conoces a alguien a quien le interese?'); if (!o) return this.menu('Ahora mismo, no.', { g: 'shrug' }); this.f.g.audio.sting('good'); this.f.marca({ id: o, name: NAMES[o].name }); this.menu(habla(id, 'recomienda', { O: PERSONAS[o].nombre.split(' ')[0] }), { g: 'explica', cara: 'alegre' }); }
   private disculpa() { const id = this.id!, r = PERSONAS[id].r; this.yo('La última vez no estuve a la altura. Lo arreglo.'); const ok = Math.random() < 0.45 + r.amable * 0.35 - r.temperamento * 0.15; recuerda(id, 'paces', ok ? 'reconociste que la última venta salió mal' : 'viniste a disculparte y no me bastó', 6); mueve(id, { ten: ok ? -26 : -9, conf: ok ? 4 : 1 }); { const c = cuentaDe(id); if (c.sat >= 0) pon(id, { com: { ...c, sat: Math.min(100, c.sat + (ok ? 16 : 5)) } }); } this.menu(ok ? pick(['Está bien. Una más, pero no me falles.', 'Se agradece que lo digas.']) : pick(['Las palabras son gratis.', 'Ya. Demuéstralo.']), { cara: ok ? '' : 'serio', g: ok ? 'hail' : 'cross', cab: ok ? 'asiente' : 'niega' }); }
   /** Se despide y sigue su camino. */
-  acaba(seco = false) { const id = this.id, v = id && this.mundo.vec.vivos.get(id); if (this.manos.on) return; if (id && v) { v.hasta = this.mundo.reloj_ + (seco ? 0.2 : 1.4); v.harto = 25; if (!seco) { const t = habla(id, 'adios'); v.a?.gesture('wave', 1.3); v.a?.speak(1.2, t); this.f.g.audio.voz(id, t, 1.2); this.f.murmura(t, id, false); } else v.a?.gesture('rechaza', 0.9); } this.f.cierra(); }
+  acaba(seco = false) { const id = this.id, v = id && this.mundo.vec.vivos.get(id); if (this.manos.on) return; if (id && v) { v.hasta = this.mundo.reloj_ + (seco ? 0.2 : 1.4); v.harto = 25; if (!seco) { const t = habla(id, 'adios'); v.a?.gesture('wave', 1.3); this.f.cierra(); this.f.g.audio.habla(v.a, id, t, 1.2, v.a?.s); this.f.murmura(t, id, false); return; } v.a?.gesture('rechaza', 0.9); } this.f.cierra(); }
   /** El panel se ha cerrado: las manos acaban lo suyo y no queda nada a medias. */
   suelta() { if (this.cambia || !this.id) return; this.corta_?.abort(); this.corta_ = null; const a = this.a; this.muda = true; this.manos.corta(); this.muda = false; this.id = null; this.M = null; this.g = null; this.a = null; if (a && !a.golpe.activo) { a.ojos = null; a.baja = 0; } }
   /** Lo que se dice con palabras propias también cuenta: un precio, una muestra, un número. */

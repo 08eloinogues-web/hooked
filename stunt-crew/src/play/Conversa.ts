@@ -19,11 +19,11 @@ export class Conversa {
   suelta() { if (this.cambia || !this.id) return; this.id = null; if (this.movil) this.movil.visible = false; this.f.g.player.s.handR = null; }
   private turno(id: PersonId, T: Turno) {
     this.id = id; const L = T.fin ? [] : T.ops.length ? T.ops : opciones(id), fin = !!T.fin && !L.length, ops: Op[] = [...L.map((o): Op => ({ text: o.text, note: o.note, main: o.main, f: () => this.digo(o) })), { text: 'Colgar', main: fin || undefined, f: () => this.f.cierra() }];
-    this.cambia = true; this.f.g.audio.voz(id, T.t, 0.8 + T.t.length * 0.045); this.f.charla(NAMES[id].name, 'Al teléfono', T.t, ops); this.cambia = false; this.id = id; const d = ui.get().dialogo; if (d) ui.set({ dialogo: { ...d, libre: !fin, id_: id } });
+    this.cambia = true; this.f.g.audio.habla(null, id, T.t, 0.8 + T.t.length * 0.045, undefined, true); this.f.charla(NAMES[id].name, 'Al teléfono', T.t, ops); this.cambia = false; this.id = id; const d = ui.get().dialogo; if (d) ui.set({ dialogo: { ...d, libre: !fin, id_: id } });
   }
   /** Dices algo, elegido o escrito. */
   digo(o: Salida) { const id = this.id; if (!id) return; this.boca(o.text); this.turno(id, responde(id, o)); }
-  boca(t: string) { const sec = Math.min(2.2, 0.5 + t.length * 0.035); this.habla = sec; this.f.g.cara.di(t, sec); }
+  boca(t: string) { const sec = this.f.g.audio.yo(t, Math.min(2.2, 0.5 + t.length * 0.035)); this.habla = sec; this.f.g.cara.di(t, sec); }
   /** Lo que has escrito con tus palabras, de cerca o por teléfono. */
   async palabras(txt: string) { if (this.f.venta.on) return this.f.venta.palabras(txt); const id = this.id, t = txt.replace(/\s+/g, ' ').trim().slice(0, 200); if (id && t) this.digo({ text: t, ...entiende(id, t) }); }
   tick(dt: number) {

@@ -1,4 +1,5 @@
 /** Las organizaciones en la calle: su gente, lo que te piden, lo que les debes y lo que pasa cuando se acaban las palabras. Todo inventado. */
+import { voces } from '../../audio/Voces';
 import * as THREE from 'three/webgpu';
 import { BARRIOS, barrioDe, CONTACTS, NAMES, type BarrioId, type PersonId } from '../../org/catalog';
 import { addRep, cabe, deny, euro, heat, isMirror, knows, lleva, money, org, pide, seFia } from '../../org/org';
@@ -37,7 +38,7 @@ export class Bandas {
   escondite(a: P2, r0 = 8, r1 = 42): P2 | null { const V = this.c.vec, s = this.s; let m: P2 | null = null, md = 1e9; for (let i = 0; i < 46; i++) { const g = i * 2.4, r = r0 + ((r1 - r0) * i) / 46, p = { x: a.x + Math.sin(g) * r, z: a.z + Math.cos(g) * r }; if (!V.nav.libre(p.x, p.z) || V.visto(p.x, p.z) || D(p.x - s.x, p.z - s.z) < 14 || this.c.enCalzada(p)) continue; const d = D(p.x - a.x, p.z - a.z); if (d < md) { md = d; m = p; } } return m; }
   /** Cada cual a lo suyo. */
   libera(v: Vivo | null | undefined) { if (!v) return; v.mando = false; v.t = null; v.harto = 20; const a = v.a; if (a) { a.watch(null); a.postura = ''; a.tiende = null; a.cara.animo = ''; a.prisa = 1; if (!a.golpe.activo && a.visible) this.c.vec.situa(v); } }
-  di(a: Actor | null | undefined, t: string, g: Parameters<Actor['gesture']>[0] = '', r = 20) { if (!a || !a.visible || a.golpe.activo) return; const sec = 0.7 + t.length * 0.05; a.speak(sec, t); if (g) a.gesture(g, sec, [this.s.x, this.s.y + 1.2, this.s.z]); this.f.g.audio.voz(a.id, t, sec); if (D(a.s.x - this.s.x, a.s.z - this.s.z) < r && !ui_()) this.f.murmura(t, a.id as PersonId, false); }
+  di(a: Actor | null | undefined, t: string, g: Parameters<Actor['gesture']>[0] = '', r = 20) { if (!a || !a.visible || a.golpe.activo) return; const sec = voces.dura(a.id, t, 0.7 + t.length * 0.05); a.speak(sec, t); if (g) a.gesture(g, sec, [this.s.x, this.s.y + 1.2, this.s.z]); this.f.g.audio.lejana(a.id, t, sec, a.s); if (D(a.s.x - this.s.x, a.s.z - this.s.z) < r && !ui_()) this.f.murmura(t, a.id as PersonId, false); }
 
   // ------------------------------------------------------------------ hablar
   private con(id: PersonId, t: string, ops: Op[], g: Parameters<Actor['gesture']>[0] = '') { const a = this.v(id)?.a; this.c.con_(id, t, ops, a); if (g && a) a.gesture(g, 1.6, [this.s.x, this.s.y + 1.1, this.s.z]); }

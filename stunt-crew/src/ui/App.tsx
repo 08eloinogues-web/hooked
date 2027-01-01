@@ -3,7 +3,11 @@ import { useStore } from '../core/store';
 import { aligera, resetSettings, Settings, settings } from '../core/settings';
 import type { Game } from '../game/Game';
 import { Prompt, ui } from '../game/state';
-import { org, resetOrg } from '../org/org';
+import { euro, hora, levelOf, org, resetOrg } from '../org/org';
+import { LEVELS } from '../org/catalog';
+import { objetivo } from '../org/objetivo';
+import { NIVEL_LEY } from '../org/bandas';
+import { cara } from './marks';
 import { Inventario } from './Inventario';
 import { Probador, Tienda } from './Tienda';
 import { Charla, Llamando, GameHud, NightLayer, TravelCard } from './Hud';
@@ -35,7 +39,7 @@ const mueve = (root: Element, d: Lado) => {
 };
 const step = (root: Element, d: number) => { const b = [...root.querySelectorAll<HTMLElement>('button,input')]; const i = b.indexOf(document.activeElement as HTMLElement); b[(i + d + b.length) % b.length]?.focus(); };
 
-type Num = 'fov' | 'sensitivity' | 'cameraShake' | 'volume';
+type Num = 'fov' | 'sensitivity' | 'cameraShake' | 'volume' | 'musica' | 'vozVol';
 function Range({ k, label, min, max, inc, show }: { k: Num; label: string; min: number; max: number; inc: number; show: (v: number) => string }) {
   const v = useStore(settings, (s) => s[k]); return <div className="row"><label htmlFor={k}>{label}</label><div className="range"><input id={k} type="range" min={min} max={max} step={inc} value={v} style={{ ['--p' as string]: ((v - min) / (max - min)) * 100 + '%' }} onChange={(e) => settings.set({ [k]: +e.target.value })} /><output>{show(v)}</output></div></div>;
 }
@@ -48,12 +52,26 @@ function SettingsSheet({ game, on }: { game: Game; on: boolean }) {
     <Choice k="quality" label="Gráficos" options={[['auto', 'Auto'], ['low', 'Bajo'], ['medium', 'Medio'], ['high', 'Alto'], ['ultra', 'Ultra']]} />
     <Choice k="vista" label="Vista" options={[['primera', 'Primera persona'], ['tercera', 'Por detrás']]} />
     <Range k="fov" label="Campo de visión" min={45} max={80} inc={1} show={(v) => v + '°'} /><Range k="cameraShake" label="Vibración de cámara" min={0} max={1} inc={0.05} show={pct} /><Range k="sensitivity" label="Sensibilidad" min={0.2} max={2.5} inc={0.05} show={(v) => v.toFixed(2)} />
-    <Choice k="invertY" label="Mirada vertical" options={[[false, 'Normal'], [true, 'Invertida']]} /><Range k="volume" label="Volumen" min={0} max={1} inc={0.05} show={pct} />
-    <Choice k="voces" label="Voces" options={[[false, 'Murmullo'], [true, 'Del dispositivo']]} /><Choice k="ia" label="Respuestas con Claude" options={[[false, 'No'], [true, 'Al escribir']]} /><Choice k="indica" label="Indicaciones" options={[[true, 'Objetivo y ayudas'], [false, 'Ninguna']]} />
+    <Choice k="invertY" label="Mirada vertical" options={[[false, 'Normal'], [true, 'Invertida']]} /><Range k="volume" label="Volumen" min={0} max={1} inc={0.05} show={pct} /><Range k="musica" label="Música" min={0} max={1} inc={0.05} show={pct} /><Range k="vozVol" label="Volumen de las voces" min={0} max={1} inc={0.05} show={pct} />
+    <Choice k="habla" label="Voces" options={[['voz', 'Grabadas'], ['murmullo', 'Murmullo'], ['aparato', 'Dispositivo']]} /><Choice k="ia" label="Respuestas con Claude" options={[[false, 'No'], [true, 'Al escribir']]} /><Choice k="indica" label="Indicaciones" options={[[true, 'Objetivo y ayudas'], [false, 'Ninguna']]} />
     <div className="row"><span>Motor gráfico</span><output>{backend}, {({ low: 'bajo', medium: 'medio', high: 'alto', ultra: 'ultra' } as Record<string, string>)[q] ?? q}</output></div>
     <div className="text-btns"><button data-first onClick={() => game.closeSettings()}>Volver</button><button onClick={resetSettings}>Valores de fábrica</button></div>
   </div></Layer>;
 }
+
+const reloj = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+/** Con la partida parada, cómo estás: dinero, nombre, ley y lo que tienes entre manos. */
+function Situacion() {
+  const s = useStore(org, (v) => v); if (!s.met) return null; const l = levelOf(s.rep), N = LEVELS[l + 1], k = N ? (s.rep - LEVELS[l].rep) / (N.rep - LEVELS[l].rep) : 1, o = objetivo(s);
+  return <aside className="situ"><header><b>Día {s.day}</b><span>{reloj(hora(s.min))}</span></header>
+    <dl><div><dt>Encima</dt><dd>{euro(s.money)}</dd></div><div><dt>Guardado</dt><dd>{euro(s.guardado)}</dd></div><div><dt>Policía</dt><dd className="txt">{NIVEL_LEY()}</dd></div></dl>
+    <div className="nom"><p><b>{LEVELS[l].name}</b>{N && <span>Faltan {N.rep - s.rep} de reputación</span>}</p><i><u style={{ width: Math.min(1, k) * 100 + '%' }} /></i></div>
+    {o && <div className="entre">{o.quien && <img src={cara(o.quien)} alt="" />}<div><b>{o.titulo}</b><ol>{o.pasos.map((q) => <li key={q.t} className={q.hecho ? 'done' : ''}><span>{q.t}</span>{q.n && !q.hecho && <em>{q.n}</em>}</li>)}</ol>{o.plazo && <small className={o.urge ? 'urge' : ''}>{o.plazo}</small>}</div></div>}
+  </aside>;
+}
+function Resumen() { const s = useStore(org, (v) => v); return <p className="resumen"><b>{euro(s.money + s.guardado)}</b><span>{LEVELS[levelOf(s.rep)].name}</span></p>; }
+const AVISOS = ['Cada cliente recuerda cómo le trataste la última vez.', 'El dinero que llevas encima es el que te pueden quitar. Guárdalo en casa.', 'Haz clic en una mesa de trabajo y la actividad se coloca sola delante de ti.', 'Cuanto más vendes en un barrio, más lo vigilan.', 'La calidad reserva se paga mejor, pero no a todo el mundo le importa.', 'De noche hay menos gente y más ojos.'];
+function Aviso() { const [i, set] = useState(() => Math.floor(Math.random() * AVISOS.length)); useEffect(() => { const k = setInterval(() => set((v) => (v + 1) % AVISOS.length), 5200); return () => clearInterval(k); }, []); return <p className="consejo" key={i}>{AVISOS[i]}</p>; }
 
 const WORDS = ['muelle', 'grava', 'cobalto', 'ceniza', 'halcon', 'martillo', 'persiana', 'faro', 'piston', 'noche', 'acero', 'niebla', 'puerto', 'plomo', 'callejon', 'motor', 'barrera', 'humo', 'sombra', 'frontera'], LETTERS = /[^a-z0-9]/g;
 const tidy = (v: string) => v.toLowerCase().replace(LETTERS, '').slice(0, 16), saved = () => { try { return localStorage.getItem('bajo-mano.name') ?? ''; } catch { return ''; } };
@@ -84,11 +102,11 @@ export function App({ game }: { game: Game }) {
   }, [game]);
   return <>
     <Layer on={s === 'cover'} className="shade"><div className="column"><div className="rise"><Wordmark /><p className="tagline">DOCE PRODUCTOS. UNA CIUDAD. NINGÚN TESTIGO.</p></div><button className="btn" data-first style={{ marginTop: 'var(--s6)' }} onClick={() => game.toMenu()}>JUGAR</button></div></Layer>
-    <Layer on={s === 'menu' && !set && !coop} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: started ? 'CONTINUAR' : 'JUGAR', note: started ? `Día ${day}` : 'Una ciudad nueva y nadie que te conozca', run: () => game.career() }, { label: 'COOPERATIVO', note: 'Un pueblo, de dos a cuatro personas', run: () => ui.set({ coop: true }) }, ...(started ? [{ label: sure ? '¿BORRAR TODO?' : 'PARTIDA NUEVA', note: sure ? 'Pulsa otra vez para confirmar' : 'Desde cero', run: () => { if (sure) { resetOrg(); setSure(false); game.again(); } else setSure(true); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }]} /></div></Layer>
+    <Layer on={s === 'menu' && !set && !coop} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div>{started && s === 'menu' && <Resumen />}<Nav onHover={hover} items={[{ label: started ? 'CONTINUAR' : 'JUGAR', note: started ? `Día ${day}` : 'Una ciudad nueva y nadie que te conozca', run: () => game.career() }, { label: 'COOPERATIVO', note: 'Un pueblo, de dos a cuatro personas', run: () => ui.set({ coop: true }) }, ...(started ? [{ label: sure ? '¿BORRAR TODO?' : 'PARTIDA NUEVA', note: sure ? 'Pulsa otra vez para confirmar' : 'Desde cero', run: () => { if (sure) { resetOrg(); setSure(false); game.again(); } else setSure(true); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }]} /></div></Layer>
     {s === 'play' && <Hud />}{s === 'play' && <GameHud game={game} />}<Cine /><Recibos game={game} /><Parte />
     <TravelCard /><Phone game={game} /><Inventario game={game} /><Tienda game={game} /><Probador game={game} /><Charla game={game} /><Llamando game={game} /><NightLayer game={game} />
-    <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Pausa</h2><Nav onHover={hover} items={[{ label: 'SEGUIR', run: () => game.resume() }, { label: 'AJUSTES', run: () => game.openSettings() }, { label: 'MENÚ PRINCIPAL', run: () => game.quit() }]} /></div></Layer>
+    <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Pausa</h2><Nav onHover={hover} items={[{ label: 'SEGUIR', run: () => game.resume() }, { label: 'AJUSTES', run: () => game.openSettings() }, { label: 'MENÚ PRINCIPAL', run: () => game.quit() }]} /></div>{s === 'paused' && <Situacion />}</Layer>
     <SettingsSheet game={game} on={set} /><Together game={game} on={coop} />
-    <Layer on={s === 'loading' || s === 'error'} className="loading"><div className="column"><Wordmark small />{s === 'error' ? <><p>{err}</p><button className="btn" style={{ marginTop: 'var(--s3)' }} onClick={() => (ui.get().tarda ? aligera() : location.reload())}>{ui.get().tarda ? 'Abrir en modo ligero' : 'Recargar'}</button></> : <div className="bar" role="progressbar" aria-label="Cargando" aria-valuenow={Math.round(prog * 100)}><i style={{ transform: `scaleX(${prog})` }} /></div>}</div></Layer>
+    <Layer on={s === 'loading' || s === 'error'} className="loading"><div className="column"><Wordmark small />{s === 'error' ? <><p>{err}</p><button className="btn" style={{ marginTop: 'var(--s3)' }} onClick={() => (ui.get().tarda ? aligera() : location.reload())}>{ui.get().tarda ? 'Abrir en modo ligero' : 'Recargar'}</button></> : <div className="bar" role="progressbar" aria-label="Cargando" aria-valuenow={Math.round(prog * 100)}><i style={{ transform: `scaleX(${prog})` }} /></div>}{s === 'loading' && <><span className="pct">{Math.round(prog * 100)} %</span><Aviso /></>}</div></Layer>
   </>;
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, float, mix, pass, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, time, uniform, vec2, vec3, vec4, interleavedGradientNoise } from 'three/tsl';
+import { Fn, clamp, convertToTexture, float, mix, pass, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, time, uniform, vec2, vec3, vec4, interleavedGradientNoise } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
@@ -34,15 +34,17 @@ export class View {
     const scene: N = pass(S, C); if (S === this.scene && !lens) this.escena = scene; let c: N = scene.getTextureNode('output'); const depth: N = scene.getTextureNode('depth');
     if (t.ao) { const g: N = (ao as N)(depth, null, C); g.resolutionScale = t.ao.scale; g.samples.value = t.ao.samples; g.radius.value = 0.55; g.thickness.value = 0.6; g.distanceExponent.value = 1.4; const a: N = g.getTextureNode(), px: N = vec2(1).div((screenSize as N)).mul(1 / t.ao.scale);
       // 3 x 3 box over the noise tile, otherwise it prints a fine grid into smooth surfaces
-      let sum: N = float(0); for (const x of [-1.5, 0, 1.5]) for (const y of [-1.5, 0, 1.5]) sum = sum.add(a.sample((screenUV as N).add(px.mul(vec2(x, y)))).r); c = vec4(c.rgb.mul(mix(float(0.35), float(1), sum.div(9))), 1); }
+      let sum: N = float(0); for (const x of [-1.5, 0, 1.5]) for (const y of [-1.5, 0, 1.5]) sum = sum.add(a.sample((screenUV as N).add(px.mul(vec2(x, y)))).r); c = vec4(c.rgb.mul(mix(float(0.45), float(1), sum.div(9))), 1); }
     if (lens) c = (dof as N)(c, scene.getViewZNode(), this.focus, float(7), this.blur);
     if (t.bloom) {      // capped and masked at the frame edge, so a lamp entering frame cannot flare across the whole picture
       const e: N = (smoothstep as N)(0, 0.03, (screenUV as N).x).mul((smoothstep as N)(1, 0.97, (screenUV as N).x)).mul((smoothstep as N)(0, 0.045, (screenUV as N).y)).mul((smoothstep as N)(1, 0.955, (screenUV as N).y));
       c = c.add((bloom as N)(vec4(c.rgb.min(3.5).mul(e), 1), 0.13, 0.5, 1.15));
     }
-    const graded: N = (renderOutput as N)(vec4(c.rgb.mul(this.exposure), 1)); const src: N = t.aa === 'smaa' ? (smaa as N)(graded) : (fxaa as N)(graded);
+    const graded: N = (renderOutput as N)(vec4(c.rgb.mul(this.exposure), 1)); const liso: N = t.aa === 'smaa' ? (smaa as N)(graded) : (fxaa as N)(graded);
+    // El suavizado de bordes y la escala dinámica ablandan la imagen: un realce que mira a los cuatro vecinos la devuelve a su sitio sin halos, porque nunca se sale de lo que hay alrededor.
+    const src: N = t.nitidez ? Fn(() => { const T: N = (convertToTexture as N)(liso), q: N = vec2(1).div(screenSize as N), e: N = T.sample(screenUV).rgb.toVar(), a: N = T.sample((screenUV as N).add(q.mul(vec2(0, -1)))).rgb.toVar(), b: N = T.sample((screenUV as N).add(q.mul(vec2(-1, 0)))).rgb.toVar(), d: N = T.sample((screenUV as N).add(q.mul(vec2(1, 0)))).rgb.toVar(), h: N = T.sample((screenUV as N).add(q.mul(vec2(0, 1)))).rgb.toVar(); /* los cantos finos parpadean en puntos claros: un punto más claro que casi todo lo que lo rodea se acerca a su segundo vecino más claro */ const m1: N = a.max(h), m2: N = b.max(d), seg: N = m1.min(m2).max(a.min(h)).max(b.min(d)).toVar(); e.assign(e.min(seg.add(seg.mul(0.25)).add(0.015))); const lo: N = e.min(a).min(b).min(d).min(h), hi: N = e.max(seg), w: N = lo.min(float(1).sub(hi)).div(hi.max(0.004)).clamp(0, 1).sqrt().mul(-t.nitidez / 5), s: N = a.add(b).add(d).add(h).mul(w).add(e).div(w.mul(4).add(1)); return vec4(s.clamp(lo.sub(0.02), hi.add(0.02)), 1); })() : liso;
     // lens: gentle falloff and a trace of grain, both below the threshold of notice
-    p.outputNode = Fn(() => { const q: N = src.toVar(); const d: N = (screenUV as N).sub(0.5).mul(vec2(1.0, 0.82)).length(); const g: N = (interleavedGradientNoise as N)((screenCoordinate as N).xy.add(time.mul(60).floor().mod(64).mul(5.588))).sub(0.5); const v: N = float(1).sub(smoothstep(0.4, 0.9, d).mul(0.22)); const o: N = q.rgb.mul(v); const l: N = (o as N).dot(vec3(0.3, 0.59, 0.11)); const s: N = (mix as N)(vec3(l), o, 1.1).clamp(0, 1).toVar(); /* curva suave: negros con cuerpo y medios más limpios */ const k: N = s.mul(s).mul(float(3).sub(s.mul(2))); return vec4((clamp as N)((mix as N)(s, k, 0.34).mul(vec3(1.012, 1.0, 0.985)), 0, 1).add(g.mul(0.012)), 1); })();
+    p.outputNode = Fn(() => { const q: N = src.toVar(); const d: N = (screenUV as N).sub(0.5).mul(vec2(1.0, 0.82)).length(); const g: N = (interleavedGradientNoise as N)((screenCoordinate as N).xy.add(time.mul(60).floor().mod(64).mul(5.588))).sub(0.5); const v: N = float(1).sub(smoothstep(0.4, 0.9, d).mul(0.22)); const o: N = q.rgb.mul(v); const l: N = (o as N).dot(vec3(0.3, 0.59, 0.11)); const s: N = (mix as N)(vec3(l), o, 1.1).clamp(0, 1).toVar(); /* curva suave: negros con cuerpo y medios más limpios */ const k: N = s.mul(s).mul(float(3).sub(s.mul(2))); return vec4((clamp as N)((mix as N)(s, k, 0.18).mul(vec3(1.012, 1.0, 0.985)), 0, 1).add(g.mul(0.012)), 1); })();
     return p;
    
   }

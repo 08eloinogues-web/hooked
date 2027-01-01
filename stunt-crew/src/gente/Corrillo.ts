@@ -1,4 +1,5 @@
 /** Dos o más personas hablando entre ellas: turnos, miradas que se van y vuelven, quien escucha asiente o se ríe, y un asunto de verdad. */
+import { voces } from '../audio/Voces';
 import type { PersonId } from '../org/catalog';
 import { NAMES } from '../org/catalog';
 import { org } from '../org/org';
@@ -35,6 +36,6 @@ export class Corrillo {
     // la mirada va y viene: quien habla busca los ojos del otro al acabar la frase; quien escucha casi no los aparta
     if ((this.mira -= dt) <= 0) { this.mira = 0.7 + Math.random() * 1.5; L.forEach((h, k) => { const o = yo && h.a !== yo ? yo : L[(k + 1 + Math.floor(Math.random() * (L.length - 1))) % L.length].a, fuera = Math.random() < (h.a === yo ? 0.34 : 0.14) + PERSONAS[h.id].r.timido * 0.25; const s = h.a.s, y = Math.atan2(o.s.x - s.x, o.s.z - s.z) + (Math.random() < 0.5 ? 0.6 : -0.6); h.a.ojos = fuera ? { x: s.x + Math.sin(y) * 3, z: s.z + Math.cos(y) * 3 } : o.s; }); }
     if ((this.t -= dt) > 0) return; this.i++; const q = this.f[this.i]; if (!q) { acerca(L[0].id, L[1].id, this.d); this.sigue(); return; }
-    const h = L[q.q], sec = Math.min(4.6, (0.7 + q.t.length * 0.05) / PERSONAS[h.id].voz[1]); h.a.cara.animo = (q.cara ?? '') as never; h.a.speak(sec, q.t); if (q.g && !this.opt.anda && (!h.a.s.sentado || ['explica', 'shrug', 'rasca', 'pecho', 'hail', 'cross', 'facepalm'].includes(q.g))) h.a.gesture(q.g, Math.min(1.6, sec * 0.7)); this.dichas++; this.opt.dice(h, q.t, sec); const R = q.r; for (const o of L) if (o !== h) { o.a.ojos = h.a.s; if (Math.random() < 0.75) setTimeout(() => { if (!this.fin) o.a.cabezada(R === 'rie' ? 'rie' : R === 'niega' ? 'niega' : 'asiente'); }, sec * 620); } if (R && R !== 'asiente') h.a.cabezada(R); this.t = sec + 0.25 + Math.random() * 0.7;
+    const h = L[q.q], sec = voces.dura(h.id, q.t, Math.min(4.6, (0.7 + q.t.length * 0.05) / PERSONAS[h.id].voz[1])); h.a.cara.animo = (q.cara ?? '') as never; h.a.speak(sec, q.t); if (q.g && !this.opt.anda && (!h.a.s.sentado || ['explica', 'shrug', 'rasca', 'pecho', 'hail', 'cross', 'facepalm'].includes(q.g))) h.a.gesture(q.g, Math.min(1.6, sec * 0.7)); this.dichas++; this.opt.dice(h, q.t, sec); const R = q.r; for (const o of L) if (o !== h) { o.a.ojos = h.a.s; if (Math.random() < 0.75) setTimeout(() => { if (!this.fin) o.a.cabezada(R === 'rie' ? 'rie' : R === 'niega' ? 'niega' : 'asiente'); }, sec * 620); } if (R && R !== 'asiente') h.a.cabezada(R); this.t = sec + 0.25 + Math.random() * 0.7;
   }
 }

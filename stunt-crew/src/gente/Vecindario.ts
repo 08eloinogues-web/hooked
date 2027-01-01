@@ -1,4 +1,5 @@
 /** La gente con cuerpo: quién está cerca, por dónde aparece sin que se note, qué hace cuando llega, con quién se para y cómo te mira. */
+import { voces } from '../audio/Voces';
 import * as THREE from 'three/webgpu';
 import { NAMES, type PersonId } from '../org/catalog';
 import { org } from '../org/org';
@@ -87,7 +88,7 @@ export class Vecindario {
     // cada cual te mira, te saluda o te evita según lo que haya entre vosotros
     if (d < 4.2 && !this.e.hablando() && reloj() - v.saludado > 70 && Math.cos(Math.atan2(s.x - a.s.x, s.z - a.s.z) - a.s.yaw) > 0.1) { v.saludado = reloj(); const q = alPasar(v.id); if (q) { a.ojos = s; v.ojo = 2.4; a.cara.animo = q.cara as never; if (q.g) a.gesture(q.g, 1.4); else a.cabezada('asiente'); this.e.di(v.id, q.t, 0.7 + q.t.length * 0.05, true); } this.quiereHablar(v, a, d); }
     // la mirada suelta: quien pasa, algo lejos, tú
-    if ((v.ojo -= dt) <= 0) { const r = PERSONAS[v.id].r, e = etapa(v.id); v.ojo = 1.1 + Math.random() * 2.6; if (!a.hablando) a.cara.animo = (CARA[animo(v.id).k] ?? '') as never; let m: P2 | null = null; if (d < 5.5 && Math.random() < 0.3 + r.curioso * 0.5 - r.timido * 0.3) m = e === 'enfrentado' ? { x: a.s.x * 2 - s.x, z: a.s.z * 2 - s.z } : s; if (!m) { const o = [...this.vivos.values()].filter((q) => q !== v && q.a?.visible && D(q.a.s.x - a.s.x, q.a.s.z - a.s.z) < 6)[Math.floor(Math.random() * 3)]; if (o && Math.random() < 0.6) m = o.a!.s; } const y = a.s.yaw + (Math.random() - 0.5) * 1.5; a.ojos = m ?? { x: a.s.x + Math.sin(y) * 6, z: a.s.z + Math.cos(y) * 6 }; }
+    if ((v.ojo -= dt) <= 0) { const r = PERSONAS[v.id].r, e = etapa(v.id); v.ojo = 1.1 + Math.random() * 2.6; if (d < 8) voces.acerca(v.id); if (!a.hablando) a.cara.animo = (CARA[animo(v.id).k] ?? '') as never; let m: P2 | null = null; if (d < 5.5 && Math.random() < 0.3 + r.curioso * 0.5 - r.timido * 0.3) m = e === 'enfrentado' ? { x: a.s.x * 2 - s.x, z: a.s.z * 2 - s.z } : s; if (!m) { const o = [...this.vivos.values()].filter((q) => q !== v && q.a?.visible && D(q.a.s.x - a.s.x, q.a.s.z - a.s.z) < 6)[Math.floor(Math.random() * 3)]; if (o && Math.random() < 0.6) m = o.a!.s; } const y = a.s.yaw + (Math.random() - 0.5) * 1.5; a.ojos = m ?? { x: a.s.x + Math.sin(y) * 6, z: a.s.z + Math.cos(y) * 6 }; }
     if (!quieto || !t) return; if (t.sienta && v.llego && Math.abs(wrap(t.yaw - a.s.yaw)) < 0.2) a.sentado = true;
     // lo que hace con las manos mientras está: el móvil, los brazos cruzados, un estirón
     if ((v.pose -= dt) <= 0) { v.pose = 5 + Math.random() * 9; a.postura = this.postura(v, t); if (t.que === 'movil' && Math.random() < 0.18) { a.gesture('llama', 6); a.speak(5, 'bueno ya te digo luego lo hablamos'); } if (t.que === 'mira' && !t.sienta) { const y = t.yaw + (Math.random() - 0.5) * 1.2; a.watch({ x: a.s.x + Math.sin(y) * 5, z: a.s.z + Math.cos(y) * 5 }); } }

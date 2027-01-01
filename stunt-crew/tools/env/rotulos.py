@@ -57,18 +57,30 @@ if __name__ == '__main__':
         else: [q.ellipse((cx-r,cy-r*.7,cx+r,cy+r*.7),fill=(14,13,12,rr.randint(24,70))) for cx,cy,r in ((rr.gauss(w/2,w*.16),rr.gauss(h/2,h*.14),rr.uniform(10,52)) for _ in range(46))]
         I.paste(L,(x,y))
     def ramo(n, tipo, seed):
-        r = random.Random(seed); x,y,w,h = T(n); K = 3; B = Image.new('RGBA',(w*K,h*K),(0,0,0,0)); e = ImageDraw.Draw(B); c = w*K/2; H_ = []
-        for i in range(26 if tipo != 'aguja' else 34):
-            a = i*2.399+r.uniform(-.3,.3); L = w*K*(.25+.24*math.sqrt(r.random())); m = 11 if tipo != 'aguja' else 26; bend = r.uniform(-.5,.5)
-            for j in range(1,m+1):
-                t = j/m; q = a+bend*t; px, py = c+math.cos(q)*L*t, c+math.sin(q)*L*t; H_.append((t*L/(w*K*.49),px,py,q,j))
-        H_.sort(key=lambda u: u[0]+r.uniform(-.12,.12)); H_ = H_[::-1] if False else H_
-        for t,px,py,q,j in H_:
-            g = .38+.62*t+r.uniform(-.12,.14); k_ = r.random()
-            if tipo == 'aguja': [e.line((px,py,px+math.cos(q+s*.8)*w*K*.075,py+math.sin(q+s*.8)*w*K*.075),fill=(int(44*g),int(74*g),int(38*g),255),width=5) for s in (-1,-.5,.5,1)]; continue
-            for s in (-1,1):
-                an = q+s*r.uniform(.6,1.2); Lf = w*K*r.uniform(.055,.085); wd = Lf*(.34 if tipo == 'a' else .24); ca, sa = math.cos(an), math.sin(an); base = (92,122,44) if tipo == 'a' else (112,126,74); hue = 1+(k_-.5)*.25; col = (int(base[0]*g*hue),int(base[1]*g),int(base[2]*g/hue),255); TT = [i/7 for i in range(8)]
-                e.polygon([(px+u*ca-v*sa,py+u*sa+v*ca) for u,v in [(t_*Lf,math.sin(math.pi*t_**.75)*wd) for t_ in TT]+[(t_*Lf,-math.sin(math.pi*t_**.75)*wd) for t_ in TT[::-1]]],fill=col); e.line((px,py,px+Lf*ca*.92,py+Lf*sa*.92),fill=tuple(min(255,int(z*1.28)) for z in col[:3])+(255,),width=2)
+        r = random.Random(seed); x,y,w,h = T(n); K = 4; W = w*K; B = Image.new('RGBA',(W,h*K),(0,0,0,0)); e = ImageDraw.Draw(B); c = W/2; H_ = []
+        if tipo == 'aguja':
+            for i in range(46):
+                a = i*2.399+r.uniform(-.3,.3); L = W*(.18+.3*math.sqrt(r.random())); bend = r.uniform(-.5,.5)
+                for j in range(1,31): t = j/30; q = a+bend*t; H_.append((t*L/(W*.49),c+math.cos(q)*L*t,c+math.sin(q)*L*t,q,j))
+            H_.sort(key=lambda u: u[0]+r.uniform(-.12,.12))
+            for t,px,py,q,j in H_:
+                g = .38+.62*t+r.uniform(-.12,.14); [e.line((px,py,px+math.cos(q+s*.8)*W*.05,py+math.sin(q+s*.8)*W*.05),fill=(int(44*g),int(74*g),int(38*g),255),width=5) for s in (-1,-.5,.5,1)]
+        else:                                                           # ramillas que se abren desde el centro, con claros entre ellas y muchas hojas pequeñas
+            R_ = []
+            for i in range(15):
+                a = i*2.399+r.uniform(-.25,.25); L = W*(.3+.17*r.random()); bend = r.uniform(-.7,.7); P = [(c+math.cos(a+bend*t)*L*t,c+math.sin(a+bend*t)*L*t,a+bend*t,t) for t in [k/16 for k in range(17)]]; R_.append((P,1.0))
+                for k in range(4,15,3): px,py,q,t = P[k]; l2 = L*r.uniform(.22,.4); sg = r.choice((-1,1)); R_.append(([(px+math.cos(q+sg*(.9-.3*u))*l2*u,py+math.sin(q+sg*(.9-.3*u))*l2*u,q+sg*(.9-.3*u),t+.15*u) for u in [v/8 for v in range(9)]],.6))
+            for P, gr in R_: e.line([(p[0],p[1]) for p in P],fill=(74,60,40,255),width=int(7*gr)+1,joint='curve')
+            for P, gr in R_:
+                for k,(px,py,q,t) in enumerate(P):
+                    if t < .2: continue
+                    for s in (-1,1):
+                        if r.random() < .16: continue
+                        H_.append((t,px,py,q+s*r.uniform(.45,1.25)))
+            H_.sort(key=lambda u: u[0]+r.uniform(-.2,.2))
+            for t,px,py,an in H_:
+                g = .5+.5*min(1,t)+r.uniform(-.17,.17); Lf = W*r.uniform(.034,.056); wd = Lf*(.33 if tipo == 'a' else .24); ca, sa = math.cos(an), math.sin(an); base = (92,122,44) if tipo == 'a' else (112,126,74); hue = 1+(r.random()-.5)*.34; col = (int(base[0]*g*hue),int(base[1]*g),int(base[2]*g/hue),255); TT = [i/7 for i in range(8)]
+                f = lambda sg: [(px+u*ca-v*sa,py+u*sa+v*ca) for u,v in [(t_*Lf,sg*math.sin(math.pi*t_**.75)*wd) for t_ in TT]]; A_, Z_ = f(1), f(-1); e.polygon(A_+Z_[::-1],fill=col); e.polygon(A_+[(px+Lf*ca,py+Lf*sa),(px,py)],fill=tuple(int(z*.82) for z in col[:3])+(255,)); e.line((px,py,px+Lf*ca*.94,py+Lf*sa*.94),fill=tuple(min(255,int(z*1.3)) for z in col[:3])+(255,),width=2)
         I.paste(B.resize((w,h),Image.LANCZOS),(x,y))
     ramo('hoja_a','a',5); ramo('hoja_b','b',9); ramo('aguja','aguja',3)
     x,y,w,h = T('palma'); K = 3; B = Image.new('RGBA',(w*K,h*K),(0,0,0,0)); e = ImageDraw.Draw(B); r = random.Random(2)
