@@ -347,3 +347,5 @@ button.go.ancho { width: 100%; min-height: 48px; padding: calc(var(--u) * 1.3) c
 @media (max-width: 1120px) and (min-aspect-ratio: 11/10) { .prompts { left: calc(var(--edge) + clamp(132px, calc(var(--u) * 23), 230px) + 20px); right: var(--edge); transform: none; gap: var(--s2); } }
 
 .icons { grid-template-columns: repeat(4, minmax(0, 1fr)); } .icons.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); } @media (max-height: 620px) and (min-aspect-ratio: 11/10) { .icons, .abajo { width: 100%; min-width: 0; } .icons > * { min-width: 0; font-size: 9px; letter-spacing: -.02em; } }
+/* en pantallas estrechas, el velocímetro y el cargador suben por encima de las teclas */
+@media (max-width: 1120px) { .balas { bottom: calc(var(--edge) + 58px); } }
