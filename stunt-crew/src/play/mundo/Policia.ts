@@ -16,7 +16,7 @@ import type { Vivo } from '../../gente/Vecindario';
 import { NODOS, type P2 } from './Grafo';
 import type { Calle } from './Calle';
 import { Cerco, RADIO, TIEMPO } from './Cerco';
-import { uniforma } from './Uniforme';
+import { calza, uniforma } from './Uniforme';
 import { pareja as deLado, rostro, type Plano } from '../../cine/Cine';
 
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)], azar = (a: number, b: number) => a + Math.random() * (b - a), D = Math.hypot;
@@ -37,7 +37,7 @@ export class Policia {
   private enPie(u: Unidad) { return u.ids.map((i) => this.act(i)).filter((a): a is Actor => !!a && a.visible && !a.golpe.activo); }
   lider(u: Unidad) { return this.enPie(u)[0] ?? null; }
   private lejos(p: P2) { return D(p.x - this.s.x, p.z - this.s.z); }
-  async carga(ids: PersonId[]) { const g = this.g; await invite(g.ph, g.view.scene, this.f.cast, ids); for (const i of ids) { const a = this.f.cast[i], v = this.c.vec.vivos.get(i); if (!a) continue; if (v) { v.a = a; v.pide = true; } a.suelo = true; const p = PERSONAS[i].porte; a.paso = p[0]; a.s.porte = [p[1], p[2]]; if (i !== 'ledesma') uniforma(a); } }
+  async carga(ids: PersonId[]) { const g = this.g; await invite(g.ph, g.view.scene, this.f.cast, ids); for (const i of ids) { const a = this.f.cast[i], v = this.c.vec.vivos.get(i); if (!a) continue; if (v) { v.a = a; v.pide = true; } a.suelo = true; const p = PERSONAS[i].porte; a.paso = p[0]; a.s.porte = [p[1], p[2]]; if (i !== 'ledesma') uniforma(a); else calza(a); } }
   /** El coche patrulla sale con el resto del tráfico, con su pareja dentro. */
   async monta(conCoche: boolean) { await this.carga(['robles', 'medina']); if (!this.c.vivo_) return; if (conCoche) { await this.carga(['ferrer', 'luque']); if (!this.c.vivo_) return; this.auto = this.c.trafico.patrulla(this.g.ph, this.g.studio); this.sube(); } else this.U = this.U.filter((u) => !u.coche); }
   private sube() { const A = this.auto; if (!A) return; const V = A.q.c.auto; for (const f of this.bajan) f(); this.bajan = this.U.find((u) => u.ids[0] === 'ferrer')!.ids.map((id, i) => { const a = this.act(id)!; a.hide(); a.model.root.visible = true; const q = V.sienta(a.model, i ? -1 : 1); a.model.root.visible = false; return q; }); A.q.top = 7.2; }
@@ -161,7 +161,7 @@ export class Policia {
     const R = this.R; if (!R || R.fase !== 'mira' || !ui.get().dialogo) return; R.a.ojos = R.mira ? this.s : { x: R.a.s.x + Math.cos(R.a.s.yaw) * 4, z: R.a.s.z - Math.sin(R.a.s.yaw) * 4 }; R.a.baja = R.mira ? 0.32 : 0; if (R.mira && R.t > 0.35) R.a.tiende = R.a.lugar(-0.05 + Math.sin(this.t * 2.1) * 0.05, 1.02, 0.42); else R.a.tiende = null; if ((R.t -= dt) > 0) return;
     if (!R.mira) { R.mira = true; R.t = 0.9; return this.pinta_(); }
     const p = R.L[R.i]; if (p) { if (!p.visto) { p.visto = true; if (p.mal) { R.hall.push(p); this.g.audio.sting('bad'); R.a.cara.animo = 'serio' as never; this.texto(p.h!.id === 'glock' ? 'Un arma. Vaya.' : pick(['¿Y esto qué es?', 'Esto se queda aquí.', 'No me diga que es para el dolor de cabeza.'])); } else this.g.audio.ui('hover'); } R.i++; }
-    if (R.i >= R.L.length) { R.fase = 'fin'; this.pinta_(); return this.decide(); } const cada = 2 + Math.round(recelo(barrioDe(this.s.x, this.s.z), R.a.id as PersonId) * 2); if (R.ratos < 3 && R.i % cada === 0) { R.ratos++; R.mira = false; R.t = 2.1 - R.ratos * 0.25; this.g.audio.radio(R.a.s); } else R.t = 1.35; this.pinta_();
+    /* la última cosa también se queda un momento a la vista antes de decidir */ if (R.i === R.L.length && p) { R.t = 1.35; this.pinta_(); return; } if (R.i >= R.L.length) { R.fase = 'fin'; this.pinta_(); return this.decide(); } const cada = 2 + Math.round(recelo(barrioDe(this.s.x, this.s.z), R.a.id as PersonId) * 2); if (R.ratos < 3 && R.i % cada === 0) { R.ratos++; R.mira = false; R.t = 2.1 - R.ratos * 0.25; this.g.audio.radio(R.a.s); } else R.t = 1.35; this.pinta_();
   }
   private limpiaManos(R: NonNullable<Policia['R']>) { R.a.tiende = null; R.a.baja = 0; R.a.ojos = null; this.R = null; }
   /** Lo que se hace con lo encontrado: nada, decomiso y multa, o detención. Siempre por las mismas razones. */

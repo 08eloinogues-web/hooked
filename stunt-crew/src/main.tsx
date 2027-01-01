@@ -9,4 +9,7 @@ const game = new Game(document.getElementById('view') as HTMLCanvasElement);
 createRoot(document.getElementById('ui')!).render(<App game={game} />);
 game.start().catch((e) => { console.error(e); ui.set({ screen: 'error', error: 'El juego no ha podido arrancar. Necesita un navegador con WebGPU o WebGL 2 y la aceleración por hardware activada.' }); });
 import * as Gente from './gente/Pruebas';
-if (/[?&](debug|manual)/.test(location.search)) Object.assign(window, { game, ui, gente: Gente, org: rules.org, rules, trampa: (rep = 700, money = 20000) => rules.org.set({ rep, money }) });
+import * as Bandas from './org/bandas';
+import { BANDA_IDS, BANDAS, bandaDe } from './org/hampa';
+import { barrioDe } from './org/catalog';
+if (/[?&](debug|manual)/.test(location.search)) Object.assign(window, { game, ui, gente: Gente, hampa: { ids: BANDA_IDS, B: BANDAS, bandaDe, barrioDe, ...Bandas, pierde: Bandas.pierdeCliente, ley: Bandas.anotaLey, amanece: Bandas.amaneceHampa }, org: rules.org, rules, trampa: (rep = 700, money = 20000) => rules.org.set({ rep, money }) });
