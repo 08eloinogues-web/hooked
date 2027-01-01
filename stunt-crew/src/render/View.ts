@@ -13,7 +13,7 @@ type N = any;
 export class View {
   renderer!: THREE.WebGPURenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.08, 120); backend: 'WebGPU' | 'WebGL 2' = 'WebGPU'; tier!: Tier;
   /** 1 = open, 0 = black */
-  exposure = uniform(1); focus = uniform(9); blur = uniform(0);
+  exposure = uniform(1); /** cuánto abre el diafragma según la luz que hay delante */ ojo = uniform(1); focus = uniform(9); blur = uniform(0);
   scale = 1; private pipe: THREE.RenderPipeline | null = null; private lens: THREE.RenderPipeline | null = null; private ema = 16; private hold = 0; private cooldown = 2; private atasco = 0; onSlow: () => void = () => {}; /** la tarjeta gráfica se ha caído */ onLost: () => void = () => {}; private escena: N = null;
 
   constructor(private canvas: HTMLCanvasElement) {}
@@ -38,13 +38,13 @@ export class View {
     if (lens) c = (dof as N)(c, scene.getViewZNode(), this.focus, float(7), this.blur);
     if (t.bloom) {      // capped and masked at the frame edge, so a lamp entering frame cannot flare across the whole picture
       const e: N = (smoothstep as N)(0, 0.03, (screenUV as N).x).mul((smoothstep as N)(1, 0.97, (screenUV as N).x)).mul((smoothstep as N)(0, 0.045, (screenUV as N).y)).mul((smoothstep as N)(1, 0.955, (screenUV as N).y));
-      c = c.add((bloom as N)(vec4(c.rgb.min(3.5).mul(e), 1), 0.13, 0.5, 1.15));
+      c = c.add((bloom as N)(vec4(c.rgb.min(3.5).mul(e), 1), 0.2, 0.62, 1.2));
     }
-    const graded: N = (renderOutput as N)(vec4(c.rgb.mul(this.exposure), 1)); const liso: N = t.aa === 'smaa' ? (smaa as N)(graded) : (fxaa as N)(graded);
+    const graded: N = (renderOutput as N)(vec4(c.rgb.mul(this.exposure).mul(this.ojo), 1)); const liso: N = t.aa === 'smaa' ? (smaa as N)(graded) : (fxaa as N)(graded);
     // El suavizado de bordes y la escala dinámica ablandan la imagen: un realce que mira a los cuatro vecinos la devuelve a su sitio sin halos, porque nunca se sale de lo que hay alrededor.
     const src: N = t.nitidez ? Fn(() => { const T: N = (convertToTexture as N)(liso), q: N = vec2(1).div(screenSize as N), e: N = T.sample(screenUV).rgb.toVar(), a: N = T.sample((screenUV as N).add(q.mul(vec2(0, -1)))).rgb.toVar(), b: N = T.sample((screenUV as N).add(q.mul(vec2(-1, 0)))).rgb.toVar(), d: N = T.sample((screenUV as N).add(q.mul(vec2(1, 0)))).rgb.toVar(), h: N = T.sample((screenUV as N).add(q.mul(vec2(0, 1)))).rgb.toVar(); /* los cantos finos parpadean en puntos claros: un punto más claro que casi todo lo que lo rodea se acerca a su segundo vecino más claro */ const m1: N = a.max(h), m2: N = b.max(d), seg: N = m1.min(m2).max(a.min(h)).max(b.min(d)).toVar(); e.assign(e.min(seg.add(seg.mul(0.25)).add(0.015))); const lo: N = e.min(a).min(b).min(d).min(h), hi: N = e.max(seg), w: N = lo.min(float(1).sub(hi)).div(hi.max(0.004)).clamp(0, 1).sqrt().mul(-t.nitidez / 5), s: N = a.add(b).add(d).add(h).mul(w).add(e).div(w.mul(4).add(1)); return vec4(s.clamp(lo.sub(0.02), hi.add(0.02)), 1); })() : liso;
     // lens: gentle falloff and a trace of grain, both below the threshold of notice
-    p.outputNode = Fn(() => { const q: N = src.toVar(); const d: N = (screenUV as N).sub(0.5).mul(vec2(1.0, 0.82)).length(); const g: N = (interleavedGradientNoise as N)((screenCoordinate as N).xy.add(time.mul(60).floor().mod(64).mul(5.588))).sub(0.5); const v: N = float(1).sub(smoothstep(0.4, 0.9, d).mul(0.22)); const o: N = q.rgb.mul(v); const l: N = (o as N).dot(vec3(0.3, 0.59, 0.11)); const s: N = (mix as N)(vec3(l), o, 1.1).clamp(0, 1).toVar(); /* curva suave: negros con cuerpo y medios más limpios */ const k: N = s.mul(s).mul(float(3).sub(s.mul(2))); return vec4((clamp as N)((mix as N)(s, k, 0.18).mul(vec3(1.012, 1.0, 0.985)), 0, 1).add(g.mul(0.012)), 1); })();
+    p.outputNode = Fn(() => { const q: N = src.toVar(); const d: N = (screenUV as N).sub(0.5).mul(vec2(1.0, 0.82)).length(); const g: N = (interleavedGradientNoise as N)((screenCoordinate as N).xy.add(time.mul(60).floor().mod(64).mul(5.588))).sub(0.5); const v: N = float(1).sub(smoothstep(0.4, 0.9, d).mul(0.22)); const o: N = q.rgb.mul(v); const l: N = (o as N).dot(vec3(0.3, 0.59, 0.11)); const s: N = (mix as N)(vec3(l), o, 1.17).add((mix as N)(vec3(-0.007, 0, 0.011), vec3(0.01, 0.003, -0.01), smoothstep(0.05, 0.75, l))).clamp(0, 1).toVar(); /* curva suave: negros con cuerpo y medios más limpios */ const k: N = s.mul(s).mul(float(3).sub(s.mul(2))); return vec4((clamp as N)((mix as N)(s, k, 0.52), 0, 1).add(g.mul(0.012)), 1); })();
     return p;
    
   }

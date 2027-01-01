@@ -7,7 +7,7 @@ import type { CrewModel } from '../../player/CrewModel';
 import type { Modelo, Pintura } from '../Vehiculo';
 import type { P2 } from './Grafo';
 
-const L = 2, V = (x: number, z: number) => new THREE.Vector3(x, 0, z);
+/** por dónde van: pegados al eje, que junto al bordillo hay coches aparcados */ const L = 1.4, V = (x: number, z: number) => new THREE.Vector3(x, 0, z);
 const GX = -152, GZ = -10;
 /** Una vuelta cerrada por los ejes de las calles, siempre por la derecha; la glorieta se rodea al revés que las agujas. */
 function vuelta(N: [number, number][]) {

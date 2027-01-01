@@ -186,7 +186,7 @@ export class MaterialLibrary {
   }
 
   private baked(g: string): N {
-    const H = this.a.horas; if (H) { const q: N = g === 'lm' ? vec2((texture(H.cielo, uv(1)) as N).r, (texture(H.faroles, uv(1)) as N).r) : (attribute('color', 'vec4') as N).rg; const l: N = q.mul(q).mul(1.8); return H.sky.mul(l.x).add(H.lamp.mul(l.y)); }
+    const H = this.a.horas; if (H) { const q: N = g === 'lm' ? vec2((texture(H.cielo, uv(1)) as N).r, (texture(H.faroles, uv(1)) as N).r) : (attribute('color', 'vec4') as N).rg; const l: N = q.mul(q).mul(1.8), up: N = (normalWorldGeometry as N).y; /* de arriba llega el azul del cielo; de frente y de abajo, lo que rebota del suelo y de las fachadas al sol */ const cen: N = H.sky.mul(mix(vec3(1.1, 1, 0.86), vec3(0.95, 1, 1.07), up.mul(0.5).add(0.5))); return cen.mul(l.x).add(H.solC.mul(vec3(0.15, 0.13, 0.105)).mul(l.x.sqrt()).mul(up.mul(-0.5).add(0.62))).add(H.lamp.mul(l.y)); }
     const e: N = g === 'lm' ? (texture(this.a.lightmap, uv(1)) as N).rgb : (attribute('color', 'vec3') as N).rgb;
     return e.mul(e).mul(g === 'lm' ? this.a.lightScale : this.a.vertexScale);
   }

@@ -42,7 +42,7 @@ export class Studio implements Place {
     scene.add(this.group); this.enter();
   }
   /** Make this the place the world is lit by. */
-  enter() { (this.scene as unknown as { environmentNode: unknown }).environmentNode = null; this.scene.environment = this.probe; this.scene.background = this.background; this.scene.fog = this.fog; this.group.visible = true; this.frame = 0; }
+  enter() { (this.scene as unknown as { environmentNode: unknown }).environmentNode = null; this.scene.environment = this.probe; this.scene.background = this.background; this.scene.fog = this.fog; (this.scene as unknown as { fogNode: unknown }).fogNode = null; this.group.visible = true; this.frame = 0; }
   leave() { this.group.visible = false; }
   /** Props that are more than one modelled part. */
   private compose() {
