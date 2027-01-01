@@ -39,6 +39,8 @@ export abstract class Modulo {
   protected abre(f: string) { this.H.cells.on('m:' + this.id, (v) => { const [n, fase, seed, ...d] = String(v).split('|'); if (!fase) return; this.n = +n || 0; this.seed = +seed || 1; this.rng = dice(this.seed); this.fase = fase; this.t = 0; this.entra(fase, d.join('|')); }); if (!this.fase) this.va(f); }
   va(f: string, dato = '') { this.H.cells.set('m:' + this.id, `${this.n + 1}|${f}|${(Math.random() * 1e6) | 0}|${dato}`); }
   // --- la mesa se ensucia
+  /** Luz de faena: la justa para verse las manos. La nave ya tiene luz de día. */
+  protected flexo(x: number, y: number, z: number, fuerza: number, color = '#ffdfb8') { if (this.b.doble > 1) return; const l = new THREE.PointLight(color, fuerza, 3.2, 1.5); l.position.copy(this.v(V(), x, y, z)); l.castShadow = false; this.h.fx.group.add(l); this.h.movers.push(l); }
   tablero: Mugre | null = null; /** cómo se llama el trabajo que se hace aquí, y hacia dónde se mira al empezar */ oficio = 'Trabajar con las manos'; encara: P3 = [0, 0.95, 0]; /** a qué distancia del mueble se trabaja */ lejos = 0.82; protected superficie(a: Zona) { this.tablero = new Mugre(this, this.id, a); }
   /** Trabajar deja rastro. Solo lo apunta quien lleva las cuentas. */
   ensucia(k: number) { if (this.b.manda) ensucia(this.id, k); }
