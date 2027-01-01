@@ -7,8 +7,8 @@ import { KEYS } from './App';
 /** El cursor: una mano que se abre, se cierra y se enciende sobre lo que responde. Se mueve sin pasar por el estado. */
 function Mano({ etiqueta }: { etiqueta: string }) {
   const r = useRef<HTMLDivElement>(null);
-  useEffect(() => { let id = 0; const f = () => { const e = r.current; if (e) { e.style.transform = `translate(${(puntero.x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - puntero.y * 0.5) * innerHeight}px)`; e.className = 'mano' + (puntero.activo ? ' ve' : '') + (puntero.lleno ? ' coge' : '') + (puntero.x > 0.55 ? ' izq' : ''); } id = requestAnimationFrame(f); }; f(); return () => cancelAnimationFrame(id); }, []);
-  return <div ref={r} className="mano"><i /><b />{etiqueta && <span>{etiqueta}</span>}</div>;
+  useEffect(() => { let id = 0; const f = () => { const e = r.current; if (e) { e.style.transform = `translate(${(puntero.x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - puntero.y * 0.5) * innerHeight}px)`; e.className = 'puntero' + (puntero.activo ? ' ve' : '') + (puntero.lleno ? ' coge' : '') + (puntero.x > 0.55 ? ' izq' : ''); } id = requestAnimationFrame(f); }; f(); return () => cancelAnimationFrame(id); }, []);
+  return <div ref={r} className="puntero"><i /><b />{etiqueta && <span>{etiqueta}</span>}</div>;
 }
 /** Un trabajo que ocupa la pantalla: qué es, por dónde va, qué toca y su raya. */
 export function CentroHud() {

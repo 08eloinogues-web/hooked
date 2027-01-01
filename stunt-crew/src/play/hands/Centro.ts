@@ -25,7 +25,7 @@ export const puntero = { x: 0, y: 0, on: false, lleno: false, activo: false };
  *  sobre la mesa. Se coge apretando, se suelta encima de su sitio, y lo que no llega a ninguno vuelve al suyo. */
 export class Centro {
   on = false; q: Faena | null = null; /** de -1 a 1 */ x = 0; y = 0; pos = V(); foco = V(); private fov = 55; private aspecto = 1.6; paso: Paso | null = null; vista: CentroV | null = null; vuelos: Vuelo[] = [];
-  private toma: { x: number; y: number; t: number } | null = null; private nada = 0; private hizo = false; private t = 0; private llega = 0; private quieto = 0; private lejos = 9; private ap = false; private nueva = true; private giro = V(); private anillos: THREE.Sprite[] = []; private lado = 0;
+  private toma: { x: number; y: number; t: number } | null = null; private nada = 0; private hizo = false; private t = 0; private llega = 0; private quieto = 0; private lejos = 9; private ap = false; private nueva = true; private giro = V(); private anillos: THREE.Sprite[] = []; private lado = 0; private sobra = 0;
   constructor(private H: Hands) {}
   entra(q: Faena) { this.q = q; this.on = this.nueva = true; this.x = this.y = 0; this.nada = this.t = this.llega = this.quieto = 0; this.hizo = false; this.lejos = 9; this.toma = null; this.paso = q.paso(); this.c0 = null; this.ap = true; this.H.h.capture(true); puntero.on = true; }
   /** Salir a medias no pierde nada: lo que iba en la mano o por el aire acaba en su sitio. */
@@ -69,6 +69,7 @@ export class Centro {
     const lado = Math.abs(c.lado ?? 0) > 0.5 ? Math.sign(c.lado!) : 0; if (lado && !this.lado && this.q!.cambia && !H.busy && !H.held) { this.q!.cambia(lado); h.audio.ui('hover'); } this.lado = lado;
     const a = this.paso!, dx = a.pies[0] - p.s.x, dz = a.pies[1] - p.s.z, l = Math.hypot(dx, dz); if (l > this.lejos - 0.004) this.quieto += STEP; else this.quieto = 0; this.lejos = l; if (l > 0.06 && this.quieto < 0.5) { const v = Math.min(1, l * 2 + 0.15) / l; quieta.x = dx * v; quieta.z = dz * v; } else if (l < 0.5) this.lejos = 9;
     p.face = Math.atan2(a.marco.f[0] - p.s.x, a.marco.f[2] - p.s.z);
+    /* lo que se lleva ya no sirve para lo que toca: vuelve a su sitio */ { const o = H.held; if (P && o && !KINDS[o.kind].tool && !P.tira && !H.sockets.some((s) => this.vale(s.id) && s.takes.includes(o.kind))) { this.sobra += STEP; if (this.sobra > 0.3) { this.sobra = 0; this.toma = null; H.letGo(); this.vuelve(o); } } else this.sobra = 0; }
     // el cursor: pegado a lo que se frota, libre en lo demás
     const b = H.busy, pega = b?.t === 'point' && (b.o.mode === 'trazo' || b.o.mode === 'turn') && !b.o.libre; if (pega) { const q = this.pantalla(b.o.at(V())); this.x += (q.x - this.x) * 0.4; this.y += (q.y - this.y) * 0.4; } else if (c.abs) { this.x = c.abs.x; this.y = c.abs.y; } else { this.x += (c.aimX * 0.0024) / this.aspecto; this.y -= c.aimY * 0.0024; } this.x = clamp(this.x, -0.95, 0.95); this.y = clamp(this.y, -0.9, 0.8); this.apunta();
     const clic = c.action || c.interact, aprieta = c.hold || (c.ladeo ?? 0) > 0; this.herramienta(P);
