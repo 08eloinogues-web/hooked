@@ -4,7 +4,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { G, Physics, RAPIER, groups } from '../physics/Physics';
 import { Animator } from '../player/Animator';
 import { Cara } from '../player/Cara';
-import { CrewModel } from '../player/CrewModel';
+import { CrewModel, type Palma } from '../player/CrewModel';
 import { dressCrew } from '../player/crewMaterials';
 import type { P3, PlayerState } from '../player/PlayerController';
 import type { PersonId } from '../org/catalog';
@@ -48,12 +48,31 @@ export function gesturing(s: PlayerState, g: Gesture | 'talk', k: number, t: num
   else if (g === 'cadera') { s.handL = hand(1, 0.22, 1.02, 0.0); s.handR = hand(-1, 0.22, 1.02, 0.0); }
   else if (g === 'junta') { s.handL = hand(1, 0.03, 0.92, 0.2); s.handR = hand(-1, 0.03, 0.94, 0.22); }
   else if (g === 'rechaza') { s.handR = hand(-1, 0.06 + Math.sin(t * 6.5) * 0.05, 1.24, 0.4); s.handL = hand(1, 0.17, 1.02, 0.24); }
-  else if (g === 'arriba') { const v = Math.sin(t * 3.1) * 0.012; s.handL = hand(1, 0.3, 1.62 + v, 0.1); s.handR = hand(-1, 0.3, 1.62 - v, 0.1); }
+  else if (g === 'arriba') { const v = Math.sin(t * 3.1) * 0.012; s.handL = hand(1, 0.34, 1.47 + v, 0.2); s.handR = hand(-1, 0.34, 1.47 - v, 0.2); }
   else if (g === 'atras') { s.handL = hand(1, 0.05, 0.98, -0.21); s.handR = hand(-1, 0.03, 0.95, -0.22); }
   else if (g === 'guardia') { const v = Math.sin(t * 4.3) * 0.015; s.handL = hand(1, 0.1, 1.34 + v, 0.33); s.handR = hand(-1, 0.13, 1.29 - v, 0.25); }
   else if (g === 'empuja') { s.handL = hand(1, 0.13, 1.25, 0.56); s.handR = hand(-1, 0.13, 1.25, 0.56); }
   else if (g === 'agarra' && at) { s.handR = [...at]; s.handL = hand(1, 0.2, 1.05, 0.28); }
   else if (g === 'talk') { s.handR = hand(-1, 0.24 + Math.sin(t * 2.3) * 0.06, 1.1 + Math.sin(t * 3.7) * 0.08, 0.32); }
+}
+
+/** La mano de cada gesto: hacia dónde mira la palma, hacia dónde van los dedos y cuánto se cierran. `x` hacia fuera del cuerpo, `y` arriba, `z` delante. */
+type Mano = [n: P3, u: P3, curl: number, indice?: number];
+const ARRIBA: Mano = [[0, 0, 1], [0.12, 1, 0], 0.16], OFRECE: Mano = [[-0.15, 1, 0], [-0.1, 0.1, 1], 0.38], ABIERTA: Mano = [[-0.55, 0.8, 0.05], [0.12, 0.25, 1], 0.34], PUÑO: Mano = [[-1, -0.1, 0], [-0.25, 0.65, 0.75], 1.5];
+const MANOS: Partial<Record<Gesture | 'talk', { L?: Mano; R?: Mano }>> = {
+  arriba: { L: ARRIBA, R: ARRIBA }, wave: { R: ARRIBA }, rechaza: { R: [[0, -0.1, 1], [0.1, 1, 0.1], 0.12], L: ABIERTA }, empuja: { L: [[0, 0, 1], [0.1, 1, 0.1], 0.2], R: [[0, 0, 1], [0.1, 1, 0.1], 0.2] },
+  da: { R: OFRECE }, shrug: { L: [[-0.1, 1, 0], [0.6, 0.1, 0.8], 0.3], R: [[-0.1, 1, 0], [0.6, 0.1, 0.8], 0.3] }, explica: { L: ABIERTA, R: ABIERTA }, talk: { L: ABIERTA, R: ABIERTA }, hail: { R: [[-1, 0, 0.1], [0, 0.55, 0.85], 0.22] },
+  pecho: { R: [[0, 0, -1], [-0.9, 0.35, 0], 0.22] }, guardia: { L: PUÑO, R: PUÑO }, llama: { R: [[-1, 0, 0], [0, 0.85, 0.45], 0.95] },
+};
+const _z = new THREE.Vector3();
+/** Lleva las manos de un cuerpo a la forma del gesto, poco a poco. Devuelve si queda algo que soltar. */
+export function posaManos(c: CrewModel, mias: Partial<Record<'L' | 'R', Palma>>, g: Gesture | 'talk', s: PlayerState, at: P3 | null, dt: number) {
+  for (const l of ['L', 'R'] as const) {
+    const m = l === 'L' ? 1 : -1, hay = l === 'L' ? s.handL : s.handR; let M = hay ? MANOS[g]?.[l] : undefined; let p = mias[l]; if (c.palma[l] && c.palma[l] !== p) continue;
+    if (g === 'point' && l === 'R' && at && hay) { const dx = at[0] - s.x, dz = at[2] - s.z, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); M = [[0, -1, 0.1], [-(dx * cy - dz * sy), at[1] - s.y - 1.35, dx * sy + dz * cy], 1.35, 0.08]; }
+    if (!M) { if (p && (p.k -= dt * 5) <= 0) { delete mias[l]; if (c.palma[l] === p) c.palma[l] = null; } continue; }
+    if (!p) { p = mias[l] = { n: new THREE.Vector3(m * M[0][0], M[0][1], M[0][2]), u: new THREE.Vector3(m * M[1][0], M[1][1], M[1][2]), curl: M[2], k: 0 }; } const e = Math.min(1, dt * 9); p.n.lerp(_z.set(m * M[0][0], M[0][1], M[0][2]), e); p.u.lerp(_z.set(m * M[1][0], M[1][1], M[1][2]), e); p.curl += (M[2] - p.curl) * e; p.indice = M[3]; p.k = Math.min(1, p.k + dt * 5); c.palma[l] = p;
+  }
 }
 
 /** Alguien del pueblo: el mismo esqueleto y el mismo andar que quien juega, con la cabeza más sencilla. */
@@ -110,7 +129,7 @@ export class Actor {
     const L = this.ojos ?? this.look ?? player; s.lookYaw = Math.atan2(L.x - s.x, L.z - s.z); s.lookPitch = this.talk > 0 ? 0.05 + Math.sin(this.t * 7.3) * 0.07 + Math.sin(this.t * 3.1) * 0.05 : this.gest === 'facepalm' ? -0.4 : 0;
     this.cabea(dt); this.gestT -= dt; const g = this.gestT > 0 ? this.gest : this.talk > 0 ? 'talk' : !this.path && s.speed < 0.2 ? this.postura : ''; const t = this.t; s.bend = g === 'work' ? 0.8 : 0;
     s.handL = s.handR = null;
-    if (g === 'talk' && this.suelo) this.manotea(dt, t); else if ((s.sentado ?? 0) > 0.6 && !/^(pantalla|llama|wave|hail|explica|pecho|point|shrug)$/.test(g)) { s.handL = this.punto(0.13, 0.66, -0.06); s.handR = this.punto(-0.13, 0.66, -0.03); } else gesturing(s, g, this.scale * (1 - (s.sentado ?? 0) * 0.27), t, this.at); if ((s.sentado ?? 0) > 0.6) for (const h of [s.handL, s.handR]) if (h && /^(pantalla|explica|pecho|talk|llama)$/.test(g)) { h[0] -= Math.sin(s.yaw) * 0.36; h[2] -= Math.cos(s.yaw) * 0.36; } if (this.temor > 0.08) this.cabeza(t); else if (!g && G_.dolor > 0.12) this.tapaHerida(); if (this.tiende) s.handR = this.tiende; if (this.tiendeL) s.handL = this.tiendeL;
+    if (g === 'talk' && this.suelo) this.manotea(dt, t); else if ((s.sentado ?? 0) > 0.6 && !/^(pantalla|llama|wave|hail|explica|pecho|point|shrug)$/.test(g)) { s.handL = this.punto(0.13, 0.66, -0.06); s.handR = this.punto(-0.13, 0.66, -0.03); } else gesturing(s, g, this.scale * (1 - (s.sentado ?? 0) * 0.27), t, this.at); if ((s.sentado ?? 0) > 0.6) for (const h of [s.handL, s.handR]) if (h && /^(pantalla|explica|pecho|talk|llama)$/.test(g)) { h[0] -= Math.sin(s.yaw) * 0.36; h[2] -= Math.cos(s.yaw) * 0.36; } if (this.temor > 0.08) this.cabeza(t); else if (!g && G_.dolor > 0.12) this.tapaHerida(); if (this.tiende) s.handR = this.tiende; if (this.tiendeL) s.handL = this.tiendeL; if (this.visible) posaManos(this.model, this.manos, this.tiende || this.tiendeL ? 'da' : this.temor > 0.08 ? '' : g, s, this.at, dt);
   }
   /** Las manos de quien habla: cada frase, a su manera, y según lo expresivo que sea. */
   private manotea(dt: number, t: number) {
@@ -124,6 +143,7 @@ export class Actor {
   /** Las manos a la cabeza, temblando un poco. */
   private cabeza(t: number) { const h = this.model.joint.head, s = this.s, k = Math.min(1, this.temor), v = Math.sin(t * 23) * 0.004, y = h.y - (1 - k) * 0.32; s.handL = this.punto(h.x + 0.1 + (1 - k) * 0.1, y + 0.05 + v, h.z + 0.07 + (1 - k) * 0.16); s.handR = this.punto(h.x - 0.1 - (1 - k) * 0.1, y + 0.02 - v, h.z + 0.09 + (1 - k) * 0.16); }
   /** La mano buena va a donde duele. */
+  private manos: Partial<Record<'L' | 'R', Palma>> = {};
   private tapaHerida() { const G_ = this.golpe, J = this.model.joint, l = G_.lado; if (G_.herida === 'brazo') { const a = J[l > 0 ? 'upperarmL' : 'upperarmR'], b = J[l > 0 ? 'forearmL' : 'forearmR']; const p = this.punto((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2 + 0.06); if (l > 0) this.s.handR = p; else this.s.handL = p; } else if (G_.herida === 'tronco') { const a = J.spine2; this.s.handR = this.punto(a.x - 0.02 + l * 0.04, a.y - 0.02, a.z + 0.16); if (G_.dolor > 0.6) this.s.handL = this.punto(a.x + 0.05, a.y - 0.07, a.z + 0.17); } }
   draw(dt: number, ambient: number, state: PlayerState = this.s) {
     this.model.root.visible = this.visible; if (!this.visible) { if (this.prop) this.prop.visible = false; return; } { const L = this.ojos ?? this.look, f = L && Math.hypot(L.x - state.x, L.z - state.z) < 6 ? wrap(Math.atan2(L.x - state.x, L.z - state.z) - state.yaw) : 0; this.cara.mira.x = Math.max(-0.7, Math.min(0.7, f * 0.9)); this.cara.update(dt); } this.golpe.ritmo(this.anim.phase, state.speed); this.anim.update(state, dt); if (state === this.s) this.golpe.pinta(state); this.model.root.position.set(state.x, state.y, state.z); this.model.root.rotation.y = state.yaw; this.fx.setAmbient(ambient * 0.85);

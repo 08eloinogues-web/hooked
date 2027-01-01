@@ -4,7 +4,7 @@ import { hora } from '../org/org';
 import { NAMES, PersonId } from '../org/catalog';
 import { G, RAPIER, groups } from '../physics/Physics';
 import type { Command, P3 } from '../player/PlayerController';
-import { Actor, Gesture, gesturing } from '../play/Cast';
+import { Actor, Gesture, gesturing, posaManos } from '../play/Cast';
 import type { Flow } from '../play/Flow';
 import type { Musica } from '../audio/Audio';
 import type { Animo } from '../player/Cara';
@@ -51,6 +51,7 @@ export class Cine {
   camina(x: number, z: number, run = false) { this.anda = { x, z, run }; }
   get andando() { return !!this.anda; }
   mira(p: (() => { x: number; z: number }) | null) { this.mirada = p; if (!p) this.g.player.face = null; }
+  private manos: Parameters<typeof posaManos>[1] = {};
   gestoTu(g: Gesture, dur = 1.8, at: P3 | null = null) { this.gesto = { g, t: dur, at }; }
   private actor(q: Voz): Actor | null { return q === 'tu' ? null : this.f.cast[q] ?? null; }
   /** Si una escena falla, se acaba: nadie se queda sin mandos. */
@@ -76,7 +77,7 @@ export class Cine {
   }
   tick(dt: number) {
     if (!this.on) return; this.reloj += dt; this.t += dt; const P = this.L[this.i]; this.intenta(() => {
-      P.cada?.(this.t, dt); const s = this.s; if (s.mode === 'ground') { const g = this.gesto; if (g && (g.t -= dt) <= 0) this.gesto = null; this.hablaT -= dt; s.handL = s.handR = null; if (this.llamada) gesturing(s, 'llama', 1, this.t, null); else if (g) gesturing(s, g.g, 1, this.t, g.at); else if (this.hablaT > 0 && !this.anda) gesturing(s, 'talk', 1, this.t, null); }
+      P.cada?.(this.t, dt); const s = this.s; if (s.mode === 'ground') { const g = this.gesto; if (g && (g.t -= dt) <= 0) this.gesto = null; this.hablaT -= dt; s.handL = s.handR = null; if (this.llamada) gesturing(s, 'llama', 1, this.t, null); else if (g) gesturing(s, g.g, 1, this.t, g.at); else if (this.hablaT > 0 && !this.anda) gesturing(s, 'talk', 1, this.t, null); posaManos(this.g.crew, this.manos, this.llamada ? 'llama' : g ? g.g : this.hablaT > 0 && !this.anda ? 'talk' : '', s, g?.at ?? null, dt); }
       const n = P.di?.length ?? 0; if (this.frase < n && this.t > 0.35) { if ((this.fraseT -= dt) <= 0) { if (this.frase + 1 < n) this.dice(this.frase + 1); else { this.frase = n; this.pon('', '', 0, false, null); this.calla(); } } }
       const dicho = this.frase >= n || !n; if (dicho && P.sale && this.t > P.t - P.sale) this.veloA = 0; if (dicho && this.t >= P.t && (!P.hasta || P.hasta() || this.t > P.t + 14)) this.pasa();
     });
