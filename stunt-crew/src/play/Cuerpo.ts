@@ -100,7 +100,10 @@ export class Cuerpo {
   pinta(s: PlayerState) {
     const F = this.foto, vivo = this.B.length > 0; if (this.fase !== 'suelo' && this.fase !== 'levanta') return; if (!vivo && !F) return; const w = this.fase === 'levanta' ? 1 - smooth(sat(this.k / 0.62)) : 1; if (w <= 0) return; _y.setFromAxisAngle(Y, s.yaw).invert();
     const c = _c.copy(vivo ? (this.B[0].translation() as V3) : F!.c).sub(_a.set(s.x, s.y, s.z)).applyQuaternion(_y); T.forEach((q, i) => { const o = (this.pq[q.h] ??= Q()); if (vivo) { const r = this.B[i].rotation(); o.set(r.x, r.y, r.z, r.w); } else o.copy(F!.q[i]); o.premultiply(_y); }); this.model.impon(w, c, this.pq);
+    // una mano o un pie blandos pueden quedar bajo el suelo un instante: el cuerpo entero sube lo justo
+    let b = 0; for (const k of ['handL', 'handR', 'footL', 'footR', 'shinL', 'shinR', 'head'] as const) b = Math.min(b, this.model.joint[k].y); const h = Math.min(0.2, Math.max(0, -b - 0.015)); this.sube0 += (h - this.sube0) * 0.5; if (this.sube0 > 0.004) { c.y += Math.max(h, this.sube0); this.model.impon(w, c, this.pq); }
   }
+  private sube0 = 0;
   private pq: Record<string, Q4> = {};
   /** Los muelles, y la cojera, encima de cualquier animación. */
   private fasePaso = 0;
