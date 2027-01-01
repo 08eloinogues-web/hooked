@@ -189,6 +189,8 @@ export class Audio {
   splash() { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); this.burst(b, t, 1.1, 'bandpass', 1500, 380, 0.5, 0.8); this.burst(b, t + 0.1, 1.6, 'highpass', 2600, 1500, 0.4, 0.22); this.mode(b, t, 58, 0.5, 0.5); }
   whistle() { if (!this.ctx) return; const t = this.ctx.currentTime; this.burst(this.bus(), t, 0.7, 'bandpass', 2400, 900, 5, 0.07); }
   /** Two notes for a message, a rising figure for a good result, a falling one for a bad one. */
+  /** Una máquina avisa: unos pitidos cortos desde donde está. */
+  timbrea([x, y, z]: [number, number, number], n: number[]) { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus({ x, y, z }); n.forEach((f, i) => { this.mode(b, t + i * 0.16, f, 0.22, 0.05, 'triangle'); this.mode(b, t + i * 0.16, f * 2, 0.1, 0.012); }); }
   sting(k: 'message' | 'good' | 'bad' | 'tick' | 'coin') { if (!this.ctx) return; const t = this.ctx.currentTime, b = this.bus(); const n = k === 'message' ? [523, 784] : k === 'good' ? [392, 523, 659, 1047] : k === 'bad' ? [330, 262, 196] : k === 'coin' ? [1568] : [2200]; const g = k === 'tick' ? 0.006 : k === 'coin' ? 0.025 : 0.055; n.forEach((f, i) => { this.mode(b, t + i * 0.09, f, k === 'tick' ? 0.02 : 0.5, g); if (k !== 'tick') this.mode(b, t + i * 0.09, f * 2.01, 0.25, g * 0.3); }); }
   duck(on: boolean) { if (this.ctx) this.hum.gain.setTargetAtTime(on ? 0.25 : 0.7, this.ctx.currentTime, 0.4); }
 }

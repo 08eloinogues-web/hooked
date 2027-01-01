@@ -34,6 +34,8 @@ export abstract class Modulo {
   guia(): Guia | null { return null; }
   /** el género ha cambiado: puede que ahora haya con qué empezar */
   surtir() {}
+  /** por qué no se puede empezar */ vacio = 'falta material';
+  /** el trabajo está hecho y solo queda recogerlo */ get acabada() { return false; }
   /** tapa lo que brilla, de 0 a 1 */
   tapado = 0; tapable: P3 | null = null;
 
