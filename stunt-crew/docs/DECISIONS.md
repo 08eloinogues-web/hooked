@@ -52,6 +52,8 @@
 
 **El pelo y la piel se afinan en el material.** `player/crewMaterials.ts` dibuja mechones, brillo y puntas sobre las pelucas existentes, y poros y rubor sobre la piel.
 
+**Una persona, un archivo.** La malla y sus nueve láminas van en el mismo GLB (`tools/character/empaqueta.py`): diez peticiones menos por persona, y el enlace admite 512 archivos como mucho.
+
 **El ragdoll dura poco.** Una caída es física; después el cuerpo vuelve a la animación y los sólidos se retiran.
 
 ## Límites conocidos

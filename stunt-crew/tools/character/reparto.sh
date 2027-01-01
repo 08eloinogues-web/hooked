@@ -2,7 +2,7 @@
 # Todo el reparto: equipo, clientela, vecinos y gente de la calle.   uso: reparto.sh <assets_dir> <out_dir> <python> <font> [id ...]
 # Cada persona es una forma, una ropa, un pelo y una piel. Ver build.py para TOP, SAT, PANTS, TINT, RAPA, BARBA y PELO.
 A=$1; O=$2; PY=$3; export FONT=$4; shift 4; SOLO=" $* "; HERE=$(cd "$(dirname "$0")" && pwd); PUB=$HERE/../../public/assets/cast; M=macrodetails; N=0
-hace() { id=$1; shift; env "$@" $PY -I $HERE/build.py $A $O/c_$id > $O/c_$id.log 2>&1 && mkdir -p $PUB/$id && cp $O/c_$id/*.{jpg,webp} $PUB/$id/ && rm -f $PUB/$id/shoes_n.jpg && npx gltfpack -i $O/c_$id/crew.glb -o $PUB/$id/crew.glb -cc -ke -kv -km -kn -vtf -vp 16 -vn 10 >/dev/null && echo "listo $id" || echo "FALLO $id"; }
+hace() { id=$1; shift; env "$@" $PY -I $HERE/build.py $A $O/c_$id > $O/c_$id.log 2>&1 && rm -rf $O/p_$id && mkdir -p $O/p_$id $PUB && cp $O/c_$id/*.{jpg,webp} $O/p_$id/ && rm -f $O/p_$id/shoes_n.jpg && npx gltfpack -i $O/c_$id/crew.glb -o $O/p_$id/crew.glb -cc -ke -kv -km -kn -vtf -vp 16 -vn 10 >/dev/null && python3 -I $HERE/empaqueta.py $O/p_$id $PUB/$id.glb && echo "listo $id" || echo "FALLO $id"; }
 one() { [ "$SOLO" != "  " ] && [[ "$SOLO" != *" $1 "* ]] && return; hace "$@" & N=$((N+1)); [ $((N%3)) = 0 ] && wait; return 0; }
 F="$M/universal-female-young-averagemuscle-averageweight"; FO="$M/universal-female-old-averagemuscle"; MO="$M/universal-male-old-averagemuscle"; MY="$M/universal-male-young-averagemuscle"; MM="$M/universal-male-young-maxmuscle-averageweight"
 NEGRO=.045,.040,.038; CASTANO=.16,.11,.08; CANO=.36,.35,.34; RUBIO=.42,.34,.23; COBRE=.27,.13,.08

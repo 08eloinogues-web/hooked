@@ -37,10 +37,11 @@ export async function loadPlace(id: string, onProgress: (p: number) => void): Pr
   const [world, studio, lightmap, probe] = await Promise.all([step(fetch(at + 'world.json').then((r) => { if (!r.ok) throw new Error('missing ' + id); return r.json() as Promise<WorldData>; })), step(gl.loadAsync(at + 'studio.glb').then((g) => g.scene as unknown as THREE.Group)), step(new THREE.TextureLoader().loadAsync(at + 'lightmap.webp')), step(new HDRLoader().loadAsync(at + 'probe.hdr'))]);
   lightmap.colorSpace = THREE.NoColorSpace; lightmap.flipY = false; probe.mapping = THREE.EquirectangularReflectionMapping; return { world, studio, lightmap, probe };
 }
-/** One supporting character. */
+/** Una persona, un archivo: la malla y, detrás, sus láminas (las junta tools/character/empaqueta.py). */
 export async function loadCast(id: string) {
-  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const at = `${BASE}cast/${id}/`, tex: Record<string, THREE.Texture> = {}; const T = new THREE.TextureLoader();
-  const [scene] = await Promise.all([gl.loadAsync(at + 'crew.glb').then((g) => g.scene as unknown as THREE.Group), ...['outfit_c.jpg', 'outfit_n.jpg', 'shoes_c.jpg', 'skin_c.jpg', 'hair.webp', 'brows.webp', 'lashes.webp', 'eyes.webp', 'teeth.jpg'].map(async (f) => { const t = await T.loadAsync(at + f); t.flipY = false; t.colorSpace = f === 'outfit_n.jpg' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[f.split('.')[0]] = t; })]); return { scene, tex };
+  const r = await fetch(`${BASE}cast/${id}.glb`); if (!r.ok) throw new Error('falta ' + id); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(12, true), L = (JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))) as { extras: { laminas: Record<string, [number, number, string]> } }).extras.laminas;
+  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const tex: Record<string, THREE.Texture> = {};
+  const [scene] = await Promise.all([gl.parseAsync(b, '').then((g) => g.scene as unknown as THREE.Group), ...Object.entries(L).map(async ([k, [o, l, type]]) => { const t = new THREE.Texture(await createImageBitmap(new Blob([new Uint8Array(b, 28 + n + o, l)], { type }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.colorSpace = k === 'outfit_n' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; tex[k] = t; })]); return { scene, tex };
 }
 
 /** Villagrís: malla por celdas, dos horneados y los rótulos. */
