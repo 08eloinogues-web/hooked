@@ -64,7 +64,7 @@ export class Pueblo implements Place {
   }
   private leer(G: number[], x: number, z: number) { const [bx, by, bw, bd] = this.data.bounds, u = Math.min(bw - 1.01, Math.max(0, x - bx - 0.5)), v = Math.min(bd - 1.01, Math.max(0, -z - by - 0.5)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, q = (a: number, b: number) => G[b * bw + a]; return (q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - g) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * g; }
   /** Cuánta luz ambiente hay ahí comparada con la media de la calle a esta hora. */
-  ambient(x: number, z: number) { const s = (this.H.sky.value as THREE.Color).g, l = (this.H.lamp.value as THREE.Color).g; return (this.leer(this.data.luz_cielo, x, z) * s + this.leer(this.data.luz_faroles, x, z) * l) / (this.ref[0] * s + this.ref[1] * l + 1e-3); }
+  ambient(x: number, z: number) { if (x > 600) return 1; const s = (this.H.sky.value as THREE.Color).g, l = (this.H.lamp.value as THREE.Color).g; return (this.leer(this.data.luz_cielo, x, z) * s + this.leer(this.data.luz_faroles, x, z) * l) / (this.ref[0] * s + this.ref[1] * l + 1e-3); }
 
   private cielo() {
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }); const sun: N = this.uSun, day: N = this.uDay, dusk: N = this.uDusk;

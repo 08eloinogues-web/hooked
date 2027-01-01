@@ -1,7 +1,7 @@
 """Pasa a MP3 lo grabado y lo junta en paquetes pequeños con su índice. Uso: junta.py <clips.json> <caché> <public/assets/voz>"""
 import sys, json, os, hashlib, subprocess, shutil, wave, re
 from concurrent.futures import ThreadPoolExecutor
-C, K, O = sys.argv[1:4]; d = json.load(open(C)); TOPE = 220_000
+C, K, O = sys.argv[1:4]; d = json.load(open(C)); TOPE = 520_000
 def mp3(w):
     m = w[:-4] + '.mp3'
     if not os.path.exists(m): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', w, '-ac', '1', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '32k', '-write_xing', '0', '-id3v2_version', '0', '-f', 'mp3', m + '.t'], check=True); os.replace(m + '.t', m)
