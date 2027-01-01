@@ -3,7 +3,9 @@ import { PRODUCTS, ProductId, Quality } from '../org/catalog';
 import { euro } from '../org/org';
 
 export const URL_ = import.meta.env.BASE_URL + 'assets/ui/';
-export const cara = (id: string) => `${URL_}${id}.webp`, foto = (p: string) => `${URL_}place_${p}.webp`, cosa = (id: string) => (id.startsWith('place_') ? `${URL_}${id}.webp` : `${URL_}kit/${id in PRODUCTS ? id + 1 : id}.webp`), genero = (p: ProductId, q: Quality = 1) => `${URL_}kit/${p}${q}.webp`;
+/** Modelos cuya foto está guardada con otro nombre. */
+const FOTO: Record<string, string> = { glock_cargador: 'cargador', petate: 'paquete' };
+export const cara = (id: string) => `${URL_}${id}.webp`, foto = (p: string) => `${URL_}place_${p}.webp`, cosa = (id: string) => (id.startsWith('place_') ? `${URL_}${id}.webp` : `${URL_}kit/${id in PRODUCTS ? id + 1 : FOTO[id] ?? id}.webp`), genero = (p: ProductId, q: Quality = 1) => `${URL_}kit/${p}${q}.webp`;
 export const Glyph = ({ children }: { children: ReactNode }) => <svg className="mk" viewBox="0 0 24 24" aria-hidden>{children}</svg>;
 /** Trazos sueltos sobre la misma cuadrícula de 24. */
 export const I = {
