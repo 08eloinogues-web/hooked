@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Audio } from '../audio/Audio';
 import { Input } from '../core/Input';
-import { Quality, settings, TIERS } from '../core/settings';
+import { ligero, ponLigero, Quality, SAFARI, settings, TIERS } from '../core/settings';
 import { Physics, RAPIER, STEP, G, groups } from '../physics/Physics';
 import { KINDS, Props } from '../physics/Props';
 import { Animator } from '../player/Animator';
@@ -48,15 +48,15 @@ export class Game {
   constructor(canvas: HTMLCanvasElement) { this.view = new View(canvas); this.input = new Input(canvas); }
 
   async start() {
-    const q = new URLSearchParams(location.search); this.manual = q.has('manual'); await this.view.init(q.has('webgl'));
-    ui.set({ backend: this.view.backend }); this.autoTier = this.view.backend === 'WebGPU' ? 'high' : 'medium';
+    const q = new URLSearchParams(location.search); this.manual = q.has('manual'); this.view.onLost = () => this.sinTarjeta(); const lig = ligero(); await this.view.init(q.has('webgl') || lig);
+    ui.set({ backend: this.view.backend }); this.autoTier = lig ? 'low' : this.view.backend === 'WebGPU' && !SAFARI ? 'high' : 'medium';
     const forced = q.get('quality'); if (forced && forced in TIERS) this.autoTier = forced as Quality;
     const a = await loadAssets((p) => ui.set({ progress: p * 0.86 })); const scene = this.view.scene;
     this.assets = a; this.ph = await Physics.create(a.world.colliders); this.studio = this.studioNow = new Studio(a, scene); registra(this.studio, cartel); this.places.set('warehouse', { studio: this.studio, colliders: a.world.colliders }); this.props = new Props(this.ph, this.studio.propParts); scene.add(this.props.group);
     this.player = new PlayerController(this.ph, this.props); this.spare = clone(a.crew); this.crewFx = dressCrew(a.crew, a.crewTex); this.ropa = new Vestuario(a.crew, this.crewFx); const viste = this.viste(org.get().aspecto); this.cara = new Cara(a.crew); this.crew = new CrewModel(a.crew); scene.add(this.crew.root); this.cam = new PlayerCamera(this.ph);
     this.anim = new Animator(this.crew, (x, y, z) => { const h = this.ph.world.castRay(new RAPIER.Ray({ x, y: y + 0.55, z }, { x: 0, y: -1, z: 0 }), 1.1, true, undefined, groups(G.PLAYER, G.WORLD | G.SOFT)); return h ? y + 0.55 - h.timeOfImpact : null; });
     this.wire(); this.applyQuality(); this.shoot = new Flow(this); await Promise.all([this.shoot.open(), viste]); ui.set({ progress: 0.9 });
-    settings.subscribe(() => this.applyQuality()); this.shots.at = this.at; this.shots.cut('cover'); this.view.exposure.value = 0; this.fadeTo = 1; this.frame(1 / 60); await this.view.compile(); ui.set({ progress: 0.97 }); for (let i = 0; i < 3; i++) { this.frame(1 / 60); if (i === 0) this.view.blur.value = 0; this.view.render(); await new Promise((r) => setTimeout(r)); }
+    let cal = settings.get().quality; settings.subscribe(() => { const c = settings.get().quality; if (c !== cal) { cal = c; ponLigero(false); } this.applyQuality(); }); this.shots.at = this.at; this.shots.cut('cover'); this.view.exposure.value = 0; this.fadeTo = 1; this.frame(1 / 60); await this.view.compile(); ui.set({ progress: 0.97 }); for (let i = 0; i < 3; i++) { this.frame(1 / 60); if (i === 0) this.view.blur.value = 0; this.view.render(); await new Promise((r) => setTimeout(r)); }
     ui.set({ progress: 1, screen: 'cover' }); this.last = performance.now(); if (!this.manual) this.view.renderer.setAnimationLoop(() => this.loop());
   }
 
@@ -95,11 +95,13 @@ export class Game {
   /** La partida, en compañía. */
   async together(code: string, name: string) { ui.set({ coop: false }); await this.coop.join(code, name); while (this.black_) await new Promise((r) => setTimeout(r, 50)); if (this.coop.on) this.again(); }
   quit() { this.coop.leave(); this.blackout(async () => { this.player.drop(0); this.shoot!.close(); await this.shoot!.open(); this.audio.duck(false); this.input.enabled = false; ui.set({ screen: 'menu', settings: false, prompts: [], zone: '' }); this.shots.at = this.at; this.shots.cut('menu'); }); }
+  /** Lo que acaba de entrar en escena, listo antes de abrir el ojo. */
+  async prepara() { if (!this.manual) await this.view.compile(() => {}, true); }
   settle() { for (let i = 0; i < 45; i++) this.tick(idleCommand()); }
   private pending: (() => void) | null = null;
   private black_ = false; private hold = 0;
   /** Fade out, do something that may take time, stay dark at least `hold` seconds, fade back. */
-  blackout(f: () => Promise<void>, hold = 0) { this.black_ = true; this.fadeTo = 0; this.pending = () => { this.hold = hold; this.black_ = true; f().catch((e) => { console.error(e); ui.set({ screen: 'error', error: 'Algo se ha roto en el local. Recarga la página para seguir: tu partida está guardada.' }); }).finally(() => (this.black_ = false)); }; }
+  blackout(f: () => Promise<void>, hold = 0) { this.black_ = true; this.fadeTo = 0; this.pending = () => { this.hold = hold; this.black_ = true; f().catch((e) => { console.error(e); ui.set({ screen: 'error', error: 'Algo se ha roto en el local. Recarga la página para seguir: tu partida está guardada.' }); }).finally(() => { this.black_ = false; ui.set({ carga: 0 }); }); }; }
   /** Give the mouse to the game, or back to the person. */
   grab(on: boolean) { this.input.enabled = on; if (on) this.input.lock(); else this.input.release(); }
   private pre: ReturnType<typeof loadPueblo> | null = null;
@@ -107,7 +109,7 @@ export class Game {
   precarga() { return (this.pre ??= loadPueblo(() => {}).then((p) => { this.mapa = p.world.plano; return p; })); }
   /** El plano del pueblo, en cuanto baja: el mapa del móvil no tiene que esperar a que salgas. */
   mapa: import('../play/mundo/Plano').Datos | null = null;
-  async fetchPlace(id: PlaceId) { if (this.places.has(id)) return; if (id === 'pueblo') { const p = await this.precarga(), s = this.pueblo = new Pueblo(this.assets, this.view.scene, p, this.studio); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); s.refreshShadows([{ x: -74, y: 0, z: -4 }]); await this.view.compile(); this.goTo(old); return; } const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
+  async fetchPlace(id: PlaceId, antes: () => void = () => {}) { if (this.places.has(id)) return; if (id === 'pueblo') { ui.set({ carga: 0.05 }); const p = await this.precarga(); ui.set({ carga: 0.2 }); await new Promise((r) => setTimeout(r, 30)); const s = this.pueblo = new Pueblo(this.assets, this.view.scene, p, this.studio); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); antes(); s.refreshShadows([{ x: -74, y: 0, z: -4 }]); if (!this.manual) await this.view.compile((k) => ui.set({ carga: 0.3 + k * 0.6 }), true); this.goTo(old); return; } const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
   /** The turntable, made the first time something is looked at. */
   get table() { return (this.table_ ??= (this.view.other = new Showroom(this.studio, this.assets.probe))); } private table_: Showroom | null = null;
   hideTable() { this.table_?.hide(); }
@@ -115,7 +117,10 @@ export class Game {
   goTo(id: PlaceId) { this.claridad = this.tenue = 1; if (id === this.at) return; const p = this.places.get(id)!; this.studioNow.leave(); this.studioNow = p.studio; this.at = id; p.studio.enter(); this.ph.setStatic(p.colliders); const look = id === 'warehouse' ? null : id === 'pueblo' ? { light: 0.8, far: 700, sea: 0.03 } : LOOKS[id]; this.light = look?.light ?? 1; this.view.camera.far = look?.far ?? 120; this.view.camera.updateProjectionMatrix(); }
 
   // ------------------------------------------------------------------ loop
-  private loop() { const n = performance.now(), ms = n - this.last; this.last = n; if (document.hidden) return; this.frame(Math.min(ms / 1000, 0.1)); this.view.render(); this.view.govern(ms, ms / 1000); }
+  private loop() { const n = performance.now(), ms = n - this.last; this.last = n; if (document.hidden) return; this.frame(Math.min(ms / 1000, 0.1)); const t = this.black_ && !this.pending && this.fadeV < 0.03; if (t !== this.tapado) { this.tapado = t; this.view.renderer.domElement.style.opacity = t ? '0' : ''; this.espera = 0; } /* detrás del negro no se dibuja: toda la tarjeta, para preparar lo que viene */ if (t) { this.espera += ms; if (this.espera > 25000 && !ui.get().tarda) { ui.set({ tarda: true }); this.input.release(); } return; } if (ui.get().tarda) { ui.set({ tarda: false }); if (this.input.enabled) this.input.lock(); } this.view.render(); this.view.govern(ms, ms / 1000); }
+  private tapado = false; private espera = 0;
+  /** La tarjeta gráfica ha soltado la página: se dice, y la próxima vez se arranca con menos. */
+  private sinTarjeta() { ponLigero(true); this.view.renderer.setAnimationLoop(null); this.input.release(); ui.set({ screen: 'error', error: 'El navegador ha cortado los gráficos, casi siempre por falta de memoria. Tu partida está guardada.', tarda: true }); }
 
   /** Mide el espacio con el oído: techo, paredes y a qué distancia están. */
   private oido = 0;

@@ -1,6 +1,6 @@
 import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { useStore } from '../core/store';
-import { resetSettings, Settings, settings } from '../core/settings';
+import { aligera, resetSettings, Settings, settings } from '../core/settings';
 import type { Game } from '../game/Game';
 import { Prompt, ui } from '../game/state';
 import { org, resetOrg } from '../org/org';
@@ -89,6 +89,6 @@ export function App({ game }: { game: Game }) {
     <TravelCard /><Phone game={game} /><Inventario game={game} /><Tienda game={game} /><Probador game={game} /><Charla game={game} /><Llamando game={game} /><NightLayer game={game} />
     <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Pausa</h2><Nav onHover={hover} items={[{ label: 'SEGUIR', run: () => game.resume() }, { label: 'AJUSTES', run: () => game.openSettings() }, { label: 'MENÚ PRINCIPAL', run: () => game.quit() }]} /></div></Layer>
     <SettingsSheet game={game} on={set} /><Together game={game} on={coop} />
-    <Layer on={s === 'loading' || s === 'error'} className="loading"><div className="column"><Wordmark small />{s === 'error' ? <p>{err}</p> : <div className="bar" role="progressbar" aria-label="Cargando" aria-valuenow={Math.round(prog * 100)}><i style={{ transform: `scaleX(${prog})` }} /></div>}</div></Layer>
+    <Layer on={s === 'loading' || s === 'error'} className="loading"><div className="column"><Wordmark small />{s === 'error' ? <><p>{err}</p><button className="btn" style={{ marginTop: 'var(--s3)' }} onClick={() => (ui.get().tarda ? aligera() : location.reload())}>{ui.get().tarda ? 'Abrir en modo ligero' : 'Recargar'}</button></> : <div className="bar" role="progressbar" aria-label="Cargando" aria-valuenow={Math.round(prog * 100)}><i style={{ transform: `scaleX(${prog})` }} /></div>}</div></Layer>
   </>;
 }

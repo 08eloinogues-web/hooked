@@ -1,6 +1,7 @@
 import { Purse } from './Escena';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
+import { aligera } from '../core/settings';
 import { useStore } from '../core/store';
 import type { Game } from '../game/Game';
 import { ui, type RegistroV, type Trato } from '../game/state';
@@ -89,4 +90,6 @@ export function NightLayer({ game }: { game: Game }) {
     {!!by.length && <ul className="reparto">{by.map((c, i) => <li key={c.k} className={c.v < 0 ? 'out' : ''} style={{ animationDelay: 0.5 + i * 0.09 + 's' }}><span>{c.name}</span><i><u style={{ width: (Math.abs(c.v) / top) * 100 + '%' }} /></i><em>{c.v > 0 ? '+' : ''}{euro(c.v)}</em></li>)}</ul>}
     <p className="grade">En caja<span>{euro(q.balance)}</span></p><button className="btn" data-first onClick={() => game.shoot?.siguiente()}>DORMIR</button></div></Layer>;
 }
-export function TravelCard() { const c = useStore(ui, (s) => s.card); const last = useRef(c); if (c) last.current = c; const q = last.current; return <Layer on={!!c} className="travel">{q && <div className="column"><p>{q.top}</p><h2>{q.title}</h2><p className="dim">{q.note}</p></div>}</Layer>; }
+export function TravelCard() { const c = useStore(ui, (s) => s.card); const last = useRef(c); if (c) last.current = c; const q = last.current; return <Layer on={!!c} className="travel">{q && <div className="column"><p>{q.top}</p><h2>{q.title}</h2><p className="dim">{q.note}</p><Carga /></div>}</Layer>; }
+/** Cuánto falta para llegar; y si se eterniza, una salida. */
+function Carga() { const k = useStore(ui, (s) => s.carga), t = useStore(ui, (s) => s.tarda); return <><div className="bar" role="progressbar" aria-label="Cargando la ciudad" aria-valuenow={Math.round(k * 100)} style={{ opacity: k ? 1 : 0 }}><i style={{ transform: `scaleX(${k})` }} /></div>{t && <><p className="dim" style={{ marginTop: 'var(--s3)' }}>Está tardando más de lo normal.</p><button className="btn" style={{ marginTop: 'var(--s2)' }} onClick={() => aligera()}>Cargar en modo ligero</button></>}</>; }

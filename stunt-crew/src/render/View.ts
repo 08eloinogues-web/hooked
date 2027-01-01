@@ -14,12 +14,12 @@ export class View {
   renderer!: THREE.WebGPURenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.08, 120); backend: 'WebGPU' | 'WebGL 2' = 'WebGPU'; tier!: Tier;
   /** 1 = open, 0 = black */
   exposure = uniform(1); focus = uniform(9); blur = uniform(0);
-  scale = 1; private pipe: THREE.RenderPipeline | null = null; private lens: THREE.RenderPipeline | null = null; private ema = 16; private hold = 0; private cooldown = 2; onSlow: () => void = () => {};
+  scale = 1; private pipe: THREE.RenderPipeline | null = null; private lens: THREE.RenderPipeline | null = null; private ema = 16; private hold = 0; private cooldown = 2; private atasco = 0; onSlow: () => void = () => {}; /** la tarjeta gráfica se ha caído */ onLost: () => void = () => {}; private escena: N = null;
 
   constructor(private canvas: HTMLCanvasElement) {}
   async init(forceWebGL: boolean) {
     const mk = (gl: boolean) => new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL: gl, powerPreference: 'high-performance' });
-    this.renderer = mk(forceWebGL); await this.renderer.init(); this.backend = (this.renderer.backend as N).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
+    this.renderer = mk(forceWebGL); await this.renderer.init(); const rr = this.renderer as N, pierde = rr.onDeviceLost; rr.onDeviceLost = (i: N) => { pierde.call(rr, i); if (i?.reason !== 'destroyed') this.onLost(); }; this.backend = (this.renderer.backend as N).isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
     const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.5; r.outputColorSpace = THREE.SRGBColorSpace; addEventListener('resize', () => this.resize());
   }
   configure(t: Tier) { this.tier = t; this.scale = 1; this.cooldown = 2; this.resize(); this.build(); }
@@ -31,7 +31,7 @@ export class View {
   other: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; open: boolean } | null = null; private table: THREE.RenderPipeline | null = null;
   private finish(lens: boolean, S: THREE.Scene = this.scene, C: THREE.PerspectiveCamera = this.camera) {
     const t = this.tier, p = new THREE.RenderPipeline(this.renderer); p.outputColorTransform = false;
-    const scene: N = pass(S, C); let c: N = scene.getTextureNode('output'); const depth: N = scene.getTextureNode('depth');
+    const scene: N = pass(S, C); if (S === this.scene && !lens) this.escena = scene; let c: N = scene.getTextureNode('output'); const depth: N = scene.getTextureNode('depth');
     if (t.ao) { const g: N = (ao as N)(depth, null, C); g.resolutionScale = t.ao.scale; g.samples.value = t.ao.samples; g.radius.value = 0.55; g.thickness.value = 0.6; g.distanceExponent.value = 1.4; const a: N = g.getTextureNode(), px: N = vec2(1).div((screenSize as N)).mul(1 / t.ao.scale);
       // 3 x 3 box over the noise tile, otherwise it prints a fine grid into smooth surfaces
       let sum: N = float(0); for (const x of [-1.5, 0, 1.5]) for (const y of [-1.5, 0, 1.5]) sum = sum.add(a.sample((screenUV as N).add(px.mul(vec2(x, y)))).r); c = vec4(c.rgb.mul(mix(float(0.35), float(1), sum.div(9))), 1); }
@@ -46,12 +46,20 @@ export class View {
     return p;
    
   }
-  async compile() { await this.renderer.compileAsync(this.scene, this.camera); }
+  /** Prepara lo que hay en escena para el mismo destino en que se va a dibujar, a trozos y sin parar la página. Si la tarjeta deja de dar señales, sigue: lo que falte se prepara al dibujarlo. */
+  async compile(paso: (p: number) => void = () => {}, todo = false) {
+    const r = this.renderer as N, orig = r.compileAsync, mio = Object.prototype.hasOwnProperty.call(r, 'compileAsync'), suelta: THREE.Object3D[] = []; if (r._isDeviceLost) return; let vivo = performance.now(), k = 0;
+    if (todo) this.scene.traverse((o) => { if (o.frustumCulled && (o as THREE.Mesh).isMesh) { o.frustumCulled = false; suelta.push(o); } });
+    /* así está el renderizador cuando dibuja la escena dentro de su cadena: con otro tono saldrían otros sombreadores y habría que hacerlos dos veces */ const tm = r.toneMapping, cs = r.outputColorSpace; r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.ColorManagement.workingColorSpace; let listo = false; r.compileAsync = (s: N, c: N) => orig.call(r, s, c, null, (e: ProgressEvent) => { vivo = performance.now(); k = e.loaded / Math.max(1, e.total); paso(k); }); let p: Promise<void>; try { p = this.escena.compileAsync(r); } finally { if (mio) r.compileAsync = orig; else delete r.compileAsync; for (const o of suelta) o.frustumCulled = true; }
+    try {
+          void p.catch((e) => console.warn('compile', e)).finally(() => (listo = true)); while (!listo) { await new Promise((f) => setTimeout(f, 40)); if (performance.now() - vivo > 15000) { console.warn('compile: sin noticias, al', Math.round(k * 100), '%'); return; } }
+    } finally { r.toneMapping = tm; r.outputColorSpace = cs; }
+  }
   render() { if (this.other?.open) { (this.table ??= this.finish(false, this.other.scene, this.other.camera)).render(); return; } (this.lens && this.blur.value > 0.04 ? this.lens : this.pipe!).render(); }
 
   /** Keeps the frame rate steady by trading resolution first; asks for a lower tier only when that is not enough. */
   govern(ms: number, dt: number) {
-    if (document.hidden || ms > 400) return; this.ema += (ms - this.ema) * 0.06; this.cooldown -= dt; if (this.cooldown > 0) return; const t = this.tier;
+    if (document.hidden) return; /* un tirón suelto no cuenta; varios seguidos sí, que es una tarjeta que no puede */ if (ms > 400) { if (++this.atasco < 4) return; ms = 120; dt = 0.4; } else this.atasco = 0; this.ema += (ms - this.ema) * 0.06; this.cooldown -= dt; if (this.cooldown > 0) return; const t = this.tier;
     if (this.ema > 20.5) { if (this.scale > t.minScale + 0.01) { this.scale = Math.max(t.minScale, this.scale - 0.1); this.resize(); this.cooldown = 1.2; this.hold = 0; } else { this.hold += dt; if (this.hold > 3 && this.ema > 24) { this.hold = 0; this.cooldown = 4; this.onSlow(); } } }
     else { this.hold = 0; if (this.ema < 13 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.1); this.resize(); this.cooldown = 4; } }
   }

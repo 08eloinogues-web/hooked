@@ -27,3 +27,11 @@ export const TIERS: Record<Quality, Tier> = {
   high:   { pixelRatio: 1.5,  minScale: 0.7,  shadow: 2048, spotShadows: true, ao: { samples: 12, scale: 0.5 }, bloom: true, aa: 'smaa', shafts: true, dust: 700, dof: true, anisotropy: 8 },
   ultra:  { pixelRatio: 2,    minScale: 0.8,  shadow: 3072, spotShadows: true, ao: { samples: 16, scale: 1 }, bloom: true, aa: 'smaa', shafts: true, dust: 1200, dof: true, anisotropy: 16 },
 };
+
+/** Arranque ligero: WebGL y calidad baja, para el aparato que no ha podido con la normal. Se quita al elegir calidad a mano. */
+const LIG = 'bajo-mano-ligero';
+export function ligero() { try { return localStorage.getItem(LIG) === '1'; } catch { return false; } }
+export function ponLigero(on: boolean) { try { if (on) localStorage.setItem(LIG, '1'); else localStorage.removeItem(LIG); } catch { /* sin almacén */ } }
+/** Safari, en Mac, iPad o iPhone: empieza en calidad media, que es donde va suelto. */
+export const SAFARI = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent);
+export function aligera() { ponLigero(true); location.reload(); }
