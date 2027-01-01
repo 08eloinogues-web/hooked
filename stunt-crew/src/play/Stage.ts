@@ -46,11 +46,14 @@ export class Stage {
   unmark(m: Marker) { const i = this.markers.indexOf(m); if (i >= 0) this.markers.splice(i, 1); this.fx.remove(m); }
   every(f: (dt: number) => void) { this.tick.push(f); return () => { const i = this.tick.indexOf(f); if (i >= 0) this.tick.splice(i, 1); }; }
   after(t: number, f: () => void) { this.timers.push({ t, f }); }
-  clearTimers() { this.timers.length = 0; }
+  /** Como `after`, pero sigue contando con una conversación abierta. */
+  luego(t: number, f: () => void) { this.vivos.push({ t, f }); }
+  private vivos: { t: number; f: () => void }[] = [];
+  clearTimers() { this.timers.length = 0; this.vivos.length = 0; }
   /** Take everything back out. */
   strike() {
     this.leave(); this.hands.strike(); this.player.onUse = () => false; for (const b of this.solids) this.ph.world.removeRigidBody(b); for (const m of this.movers) this.fx.group.remove(m); for (const m of this.markers) this.fx.remove(m);
-    this.solids = []; this.movers = []; this.markers = []; this.stations = []; this.tick = []; this.timers = []; this.meterNow = null;
+    this.solids = []; this.movers = []; this.markers = []; this.stations = []; this.tick = []; this.timers = []; this.vivos = []; this.meterNow = null;
   }
 
   // ------------------------------------------------------------------ working
@@ -75,6 +78,6 @@ export class Stage {
   }
   /** Carrying something and facing somebody close by: it can go straight into their arms. */
   private pass(c: Command) { const p = this.player, s = p.s, to = p.held && this.coop?.taker(_v.set(s.x, s.y + 1.3, s.z), _w.set(Math.sin(s.yaw), -0.08, Math.cos(s.yaw)).normalize(), 0.7); if (!to) return c; this.hintsNow = [{ key: 'interact', text: 'Pásaselo a ' + to.name }]; if (!c.interact) return c; const o = p.give()!; this.coop!.give(o, to.id); this.audio.cloth(1); return { ...c, interact: false }; }
-  update(dt: number) { for (const f of [...this.tick]) f(dt); }
+  update(dt: number) { for (let i = this.vivos.length - 1; i >= 0; i--) { const t = this.vivos[i]; if ((t.t -= dt) <= 0) { this.vivos.splice(i, 1); t.f(); } } for (const f of [...this.tick]) f(dt); }
 }
 export const phase = () => ui.get().phase;
