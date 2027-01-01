@@ -46,7 +46,7 @@ export class Car {
   }
   render(k: number, dt: number) {
     this.root.position.lerpVectors(this.prev.p, this.now.p, k); this.root.quaternion.slerpQuaternions(this.prev.q, this.now.q, k);
-    this.volante = this.steer; const R = this.auto.d.RW; for (let i = 0; i < 4; i++) { const l = this.vc.wheelSuspensionLength(i) ?? 0.3; this.spin[i] -= (this.speed / R) * dt; this.auto.rueda(i, this.spin[i], -this.steer, R - 0.27 - l + RIDE); } this.auto.luces(this.luces, this.frena);
+    this.volante = this.steer; this.auto.gira(this.steer); const R = this.auto.d.RW; for (let i = 0; i < 4; i++) { const l = this.vc.wheelSuspensionLength(i) ?? 0.3; this.spin[i] -= (this.speed / R) * dt; this.auto.rueda(i, this.spin[i], -this.steer, R - 0.27 - l + RIDE); } this.auto.luces(this.luces, this.frena);
   }
   dispose() { this.ph.world.removeVehicleController(this.vc); this.ph.world.removeRigidBody(this.body); }
 }

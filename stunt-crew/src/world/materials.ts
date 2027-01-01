@@ -332,6 +332,8 @@ export class MaterialLibrary {
     const N_ = this.a.horas!.paleta, P = N_.map((q) => { const o = S[q] ?? S.concrete; return GENERO[q] ? { ...o, tint: GENERO[q] } : o; }), A: N = uniformArray(P.map((q) => new THREE.Vector4(...uso(q.tint), q.metal ?? 0)), 'vec4'), B: N = uniformArray(P.map((q) => new THREE.Vector4(q.r[0], q.r[1], q.k ?? 1, 1 / q.m)), 'vec4'), i: N = (attribute('color', 'vec4') as N).b.mul(255).add(0.5).toInt(), a: N = A.element(i).toVarying(), b: N = B.element(i).toVarying();
     const m: N = new BakedMaterial(), T = this.a.sets.paint as Required<TextureSet>, q: N = uv().mul(b.w), nr: N = texture(T.nr, q), wet: N = this.a.horas!.mojado.mul(smoothstep(0.2, 0.7, (normalWorldGeometry as N).y)); m.colorNode = a.rgb.mul(max((texture(T.d, q) as N).r.mul(2).sub(1).mul(b.z).add(1), 0.15)).mul((mx_noise_float as N)(positionWorld.mul(0.55)).mul(0.14).add(1)).mul(wet.mul(-0.35).add(1)); m.metalnessNode = a.w; m.roughnessNode = mix(mix(b.x, b.y, nr.b), float(0.12), wet.mul(0.8)); m.normalNode = (normalMap as N)(vec3(nr.xy, 1), vec2(0.7)); this.bake(m, g); return m;
   }
+  /** Papel impreso, con la luz horneada de la pieza a la que va pegado. */
+  impreso(t: THREE.Texture): THREE.Material { const m: N = new BakedMaterial(); m.colorNode = (texture(t, uv()) as N).rgb.mul(0.62); m.roughnessNode = float(0.55); this.bake(m, 'vc'); return m; }
   private bake(m: N, g: string) {
     const L: N = this.baked(g).toVar(); const c: N = contact().toVar(); m.lightMapNode = L.mul(c).mul(Math.PI);
     // reflections fade where little light arrives, a cheap stand-in for specular occlusion

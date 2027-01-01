@@ -56,11 +56,20 @@
 
 **El ragdoll dura poco.** Una caída es física; después el cuerpo vuelve a la animación y los sólidos se retiran.
 
+**Una tienda es un sitio, no un menú.** `org/tiendas.ts` guarda quién vende qué, existencias y reposición; `play/mundo/Comercios.ts` lo pone en los estantes, en la mano y en la caja. Lo que antes se compraba por una lista del móvil (ropa, coches) pasó a su local; el móvil sigue sirviendo para lo que no necesita ir.
+
+**La vista es la de los ojos.** `PlayerCamera.ojos` cuelga la cámara a 1,60 m con muelles, y `Arma.visto` coloca el arma y los brazos respecto a ella en cada fotograma. Al apuntar, el arma sube hasta que alza y punto de mira caen en el eje de la cámara, así que el disparo va donde dicen las miras y no hace falta dibujar nada encima. La vista por detrás sigue en Ajustes y en Q.
+
+**Mejorar el pueblo sin rehacerlo.** La malla y su luz horneada no se han tocado. Lo nuevo va encima: `world/Hierba.ts` siembra briznas en los triángulos de césped que ya había y evita caminos e interiores; `materials.ts` añade relieve, grietas y suciedad por cálculo; `world/Etiquetas.ts` pega etiquetas en el género de las estanterías con la luz de cada pieza (las posiciones las saca `tools/env/etiquetas.py`). En calidad baja no hay césped.
+
+**El salpicadero dice la verdad.** `play/mundo/Cuadro.ts` dibuja velocidad, vueltas, hora y barrio solo en el coche que se conduce, unas catorce veces por segundo. El volante se separa de la malla al sentarse (`Vehiculo.gira`) y los brazos llevan cuatro posturas calculadas de antemano entre las que se mezcla, así que las manos lo acompañan.
+
 ## Límites conocidos
 
 - Las caras, el pelo y la ropa salen de una base libre: son personas distintas y sobrias, pero no fotorrealistas. De muy cerca se nota en el pelo y en las costuras.
 - La interpretación con IA del texto escrito no se ha podido probar fuera de Claude; sin ella el juego funciona entero.
 - Nadie dispara al jugador.
+- Los retrovisores no reflejan la calle.
 
 - El cooperativo se ha probado con dos partidas en un mismo ordenador. Con tres o cuatro personas, o por internet, no.
 - En cooperativo el tráfico y los peatones se simulan en cada pantalla por separado: no son los mismos para todos.

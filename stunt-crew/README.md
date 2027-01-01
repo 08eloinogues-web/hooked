@@ -26,6 +26,7 @@ Detrás de cada orden se puede poner el nombre de una prueba, y `LANES=1` las ha
 | Girar, volcar | R, T | Cruceta |
 | Agacharse | C | LB |
 | Inventario | I | Móvil, Inventario |
+| Cambiar de vista (primera persona, hombro derecho, hombro izquierdo) | Q | |
 | Seguir o saltar una escena | E, Intro | X, Back |
 | Móvil | Tab | Back |
 | Moverse por el móvil | Ratón o flechas, Intro | Cruceta o palanca, A, B |
@@ -42,7 +43,13 @@ Detrás de cada orden se puede poner el nombre de una prueba, y `LANES=1` las ha
 
 **Inventario en la mano.** Cada cosa con su modelo, que se gira y se mira de cerca. Lo que sueltas se queda en el suelo donde lo dejaste.
 
-**Un pueblo abierto**, con centro, plaza, polígono, ensanche, chalets, parque, rotonda, gasolinera y puerto. Se entra en cinco negocios amueblados, hay tráfico, día, noche y lluvia. Unas cuarenta personas con cara, oficio y horario propios andan, entran, se sientan, quedan y vuelven a casa.
+**Un pueblo abierto**, con centro, plaza, polígono, ensanche, chalets, parque, rotonda, gasolinera y puerto. Hay tráfico, día, noche y lluvia. Unas cuarenta personas con cara, oficio y horario propios andan, entran, se sientan, quedan y vuelven a casa.
+
+**Primera persona.** Se ve desde los ojos, a pie y al volante, con brazos y manos de verdad. No hay cruz ni punto en la pantalla: se apunta con el alza y el punto de mira del arma. Quien prefiera verse por detrás lo elige en Ajustes o con Q.
+
+**Tiendas de verdad.** Ferretería, ropa con probador, concesionario con prueba de conducción, lavandería, empeños, vivero, bar y más: se entra, se coge el género, se mira y se paga en caja, con existencias que se agotan y se reponen. Los proveedores clandestinos se ganan por contactos y confianza.
+
+**Propiedades y negocios.** Se visitan antes de comprar, se amueblan, suben de nivel, dan dinero cada noche y se pueden vender.
 
 **Vender en persona.** Te acercas a alguien, le ofreces una muestra y la pieza pasa de tu mano a la suya: la mira, la valora y quizá compra. Propones precio y cantidad, contraoferta, se cierra o se va. Cada cliente tiene gustos, bolsillo, paciencia y memoria, y si confía te da su contacto: después encarga, repite, se queja o te recomienda por el móvil.
 

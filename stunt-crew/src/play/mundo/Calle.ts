@@ -124,10 +124,10 @@ export class Calle {
   /** Se acerca a la puerta, la abre y se sienta. Si no hay sitio para abrirla, entra por donde puede. */
   sube(m: MiCoche) { this.cerca = null; this.f.arma.guarda(); this.g.player.drop(0); if (!this.subir.entra(m.car, () => { if (this.vivo) { this.sienta(m); this.g.funde(0.7); } })) { this.sienta(m); this.g.audio.clunk(1); } }
   private cuadro = new Cuadro();
-  private sienta(m: MiCoche) { this.cuadro.monta(m.car); this.g.player.seat(true); this.conduce = m; this.levanta?.(); this.levanta = m.car.auto.sienta(this.g.crew, 1, this.ojos); this.chase.reset(m.car); this.g.audio.loop('engine', 0.05, 0.2); this.cerca = null; }
+  private sienta(m: MiCoche) { this.cuadro.monta(m.car); this.g.player.seat(true); this.conduce = m; this.levanta?.(); this.levanta = m.car.auto.sienta(this.g.crew, 1, this.ojos, true); this.chase.reset(m.car); this.g.audio.loop('engine', 0.05, 0.2); this.cerca = null; }
   private get ojos() { return settings.get().vista === 'primera'; }
   /** Al volante, cambiar de vista cambia también si se ve la cabeza de quien conduce. */
-  revista() { const m = this.conduce; if (!m || this.subir.on) return; this.levanta?.(); this.levanta = m.car.auto.sienta(this.g.crew, 1, this.ojos); this.chase.reset(m.car); this.g.funde(0.5); }
+  revista() { const m = this.conduce; if (!m || this.subir.on) return; this.levanta?.(); this.levanta = m.car.auto.sienta(this.g.crew, 1, this.ojos, true); this.chase.reset(m.car); this.g.funde(0.5); }
   /** Bajarse por donde se pueda. */
   private levanta: (() => void) | null = null;
   baja() {

@@ -5,6 +5,7 @@ import type { WorldCollider } from '../physics/Physics';
 import type { Assets } from './assets';
 import { Horas, MaterialLibrary, Suelo } from './materials';
 import { sea } from './openAir';
+import { etiquetas, papel } from './Etiquetas';
 import { Hierba } from './Hierba';
 import { Interiores } from './Interiores';
 import type { Marco3 } from './taller';
@@ -12,7 +13,7 @@ import type { Mover, Place, Studio } from './Studio';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 export interface PuebloData { /** las estancias a las que se entra: centro, giro, medidas y dónde cae la puerta */ locales: Record<string, Marco3>; colliders: WorldCollider[]; bounds: [number, number, number, number]; puntos: Record<string, [number, number, number, number]>; farolas: [number, number, number][]; luz_cielo: number[]; luz_faroles: number[]; paleta: string[]; /** lo construido, visto desde arriba */ plano: { casas: [number, number, number, number, number][]; arboles: [number, number][]; portales?: [number, number, number][] } }
-export interface PuebloAssets { world: PuebloData; scene: THREE.Group; cielo: THREE.Texture; faroles: THREE.Texture; rotulos: THREE.Texture; dia: THREE.Texture; noche: THREE.Texture }
+export interface PuebloAssets { world: PuebloData; scene: THREE.Group; cielo: THREE.Texture; faroles: THREE.Texture; rotulos: THREE.Texture; dia: THREE.Texture; noche: THREE.Texture; /** dónde va la etiqueta de cada género de las estanterías */ etiquetas: Parameters<typeof etiquetas>[0] }
 
 const C = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 /** La luz del día, hora a hora: cielo, sol y cuánto pesan las farolas. */
@@ -29,6 +30,7 @@ export class Pueblo implements Place {
     const lib = this.materials = new MaterialLibrary({ sets: a.sets, decals: a.decals, floorMask: a.floorMask, gear: a.gearTex, lightmap: p.cielo, env: p.dia, lightScale: 1, vertexScale: 1, outdoor: true, horas: H });
     p.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const name = (m.material as THREE.Material).name, s = name.split('__')[1]; if (s === 'cesped') m.userData.cesped = true; else if (/^(albero|calzada|baldosa|adoquin|cemento|concrete|agua|soil|bordillo|wood_)/.test(s)) m.userData.tapa = true; m.material = lib.get(name); const flat = /^(calzada|baldosa|adoquin|line_|agua|decal|ventana|escaparate|pintura|cesped|albero|rotulo|lejos|monte|emis_|glass_)/.test(s); m.castShadow = !flat; m.receiveShadow = !/^(emis_|lejos|monte)/.test(s); m.matrixAutoUpdate = false; m.updateMatrix(); if (s === 'decal3' || s === 'pintura' || s.startsWith('line_')) m.renderOrder = 2; if (s === 'glass_clear') m.renderOrder = 5; if (name.startsWith('dt__')) { m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere!.clone().applyMatrix4(m.matrix); this.fino.push({ o: m, c: b.center, r: b.radius }); } });
     { const T: THREE.Mesh[] = [], L: THREE.Mesh[] = []; p.scene.updateMatrixWorld(true); p.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.cesped) L.push(m); else if (m.isMesh && m.userData.tapa) T.push(m); }); const salas = Object.values(p.world.locales).map((l) => { const q = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => [l.x + Math.cos(l.yaw) * l.w * a - Math.sin(l.yaw) * l.d * b, l.z - Math.sin(l.yaw) * l.w * a - Math.cos(l.yaw) * l.d * b]), X = q.map((v) => v[0]), Z = q.map((v) => v[1]); return { x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; }); this.hierba = new Hierba(L, T, salas, H); this.group.add(this.hierba.group); }
+    if (p.etiquetas.length) { const e = new THREE.Mesh(etiquetas(p.etiquetas), lib.impreso(papel())); e.name = 'etiquetas'; e.receiveShadow = true; this.group.add(e); }
     this.group.add(p.scene); this.dentro = new Interiores(this.data.colliders, H.dark as unknown as { value: number }, this.data.locales, studio); for (const [k, [x, y, z, a]] of Object.entries(this.dentro.sitios)) this.data.puntos[k] = [x, y, z, a]; this.group.add(this.dentro.group); const dia: N = (pmremTexture as N)(p.dia); this.env = mix(mix(vec3(dot(dia, vec3(0.3, 0.59, 0.11))), dia, 0.42).mul(dot(H.sky, vec3(0.6))), (pmremTexture as N)(p.noche).mul(2.2), H.dark);
     const s = this.sun = new THREE.DirectionalLight(0xffffff, 1); s.castShadow = true; s.shadow.bias = -0.0005; s.shadow.normalBias = 0.05; s.shadow.radius = 2; this.group.add(s, s.target, this.foco, this.foco.target);
     this.group.add((this.boveda = this.cielo()), sea(this.dir), this.halos(p.world.farolas), (this.gotas = this.caen())); const G = p.world.luz_cielo, F = p.world.luz_faroles, md = (v: number[]) => [...v].sort((x, y) => x - y)[Math.floor(v.length * 0.6)]; this.ref = [md(G), md(F)]; scene.add(this.group); this.leave(); this.pon(12);
