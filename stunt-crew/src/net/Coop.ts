@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { PLACES, type PlaceId } from '../org/catalog';
 import { org } from '../org/org';
+import { saneaAspecto } from '../org/ropa';
 import type { Game } from '../game/Game';
 import { ui } from '../game/state';
 import { KINDS, Prop } from '../physics/Props';
@@ -107,7 +108,7 @@ export class Coop {
     const l = this.link; if (!l) return; this.read(l); if ((this.streamT -= dt) > 0) return; this.streamT = 0.05; this.gather(); const F = [...this.friends.values()], low = F.length ? Math.min(...F.map((f) => f.acked)) : this.seq; this.out = this.out.filter((q) => q[0] > low);
     const s = this.g.player.s, sh = this.g.shoot, H = sh?.h?.hands, w: News[] = []; let size = 0; for (const q of this.out) { size += JSON.stringify(q).length + 1; if (size > ROOM && w.length) break; w.push(q); }
     const co = sh?.mundo?.conduce?.car, cv = co?.body.linvel(), cq = co?.body.rotation(), auto = co ? [VEHICLE_IDS.indexOf(sh!.mundo!.conduce!.id), mm(co.pos.x), mm(co.pos.y), mm(co.pos.z), mm(cq!.x), mm(cq!.y), mm(cq!.z), mm(cq!.w), mm(cv!.x), mm(cv!.z), mm(co.speed), mm(co.volante)] : 0; const h3 = (p: P3 | null) => (p ? p.map(mm) : 0), k: Record<string, number> = {}; for (const f of F) k[f.id] = f.heard; const room = Math.max(0, Math.floor((3600 - Math.min(size, ROOM)) / 62) - 6), body = [mm(co?.pos.x ?? s.x), mm(s.y), mm(co?.pos.z ?? s.z), mm(s.vx), mm(s.vz), mm(s.yaw), mm(s.speed), Math.max(0, MODES.indexOf(s.mode)), s.landCount, mm(s.landImpact), this.g.player.held ? 1 : 0, mm(s.lookYaw), mm(s.lookPitch), mm(Math.max(s.bend, H?.on ? H.drop : 0)), h3(s.handL), h3(s.handR), this.gestT > 0 ? this.gest : 0, s.softLanding ? 1 : 0, auto];
-    l.show({ v: 1, n: this.name, l: org.get().look, e: sh?.ready ? this.epoch : '', f: sh?.ready ? sh.phase : '', b: body, m: this.moving.slice(0, room), h: this.g.player.held?.net ?? '', o: w, k });
+    l.show({ v: 1, n: this.name, l: org.get().aspecto, e: sh?.ready ? this.epoch : '', f: sh?.ready ? sh.phase : '', b: body, m: this.moving.slice(0, room), h: this.g.player.held?.net ?? '', o: w, k });
   }
   private read(l: Link) {
     const now = l.peers().filter((p) => p.state.v === 1).sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, 3); let changed = false;
@@ -118,7 +119,7 @@ export class Coop {
     } if (changed) this.show();
   }
   private hear(f: Friend, s: State) {
-    f.e = text(s.e, 40); f.phase = text(s.f, 12); f.mate.name = f.name; f.mate.wear(text(s.l, 20) || ['look_cuero', 'look_gris', 'look_traje'][[...this.friends.keys()].indexOf(f.id) % 3]); f.acked = s.k && typeof s.k === 'object' ? num((s.k as State)[this.me], 0, 1e9) : 0;
+    f.e = text(s.e, 40); f.phase = text(s.f, 12); f.mate.name = f.name; f.mate.wear(saneaAspecto(s.l)); f.acked = s.k && typeof s.k === 'object' ? num((s.k as State)[this.me], 0, 1e9) : 0;
     const b = s.b as unknown[]; if (Array.isArray(b) && b.length >= 18) { const q = (i: number, d = 0) => num(b[i], d, 1e6) / 1000; f.mateBody = { x: q(0), y: q(1), z: q(2), vx: q(3), vz: q(4), yaw: q(5), speed: Math.max(0, q(6)), mode: num(b[7]) | 0, lands: num(b[8]), hit: q(9), carry: num(b[10]) ? 1 : 0, look: q(11), pitch: q(12), bend: Math.max(0, Math.min(1.2, q(13))), L: p3(b[14]), R: p3(b[15]), gest: num(b[16]) | 0, soft: !!b[17], auto: Array.isArray(b[18]) && b[18].length === 12 ? (b[18] as unknown[]).map((v, i) => (i ? num(v, 0, 1e6) / 1000 : num(v) | 0)) : null }; const o = text(s.h, 40) && this.g.shoot?.h ? this.named(text(s.h, 40)) : null; if (o) f.mate.s.carryHalf = [...KINDS[o.kind].half]; }
     f.moving.clear(); if (Array.isArray(s.m)) for (const q of s.m.slice(0, 40) as unknown[]) if (Array.isArray(q) && typeof q[0] === 'string' && Array.isArray(q[1]) && q[1].length === 7 && q[1].every((v) => Number.isFinite(v))) f.moving.set(q[0], q[1] as number[]);
     if (Array.isArray(s.o)) for (const q of s.o.slice(0, 200) as News[]) { if (!Array.isArray(q) || q.length !== 6 || typeof q[0] !== 'number' || q[0] <= f.heard) continue; f.heard = q[0]; if (typeof q[1] !== 'string' || typeof q[2] !== 'string' || !['string', 'number', 'boolean'].includes(typeof q[3]) || typeof q[4] !== 'number' || typeof q[5] !== 'string') continue;

@@ -27,12 +27,14 @@ export class Subir {
   entra(car: Car, fin: () => void) {
     const p = this.libre(car); if (!p) return false; const s = this.g.player; this.car = car; this.fin = fin; this.mezcla = 0; this.suelta(); this.andando = 0.001; this.camino = [];
     // por el otro lado hay que dar la vuelta, por el morro o por la cola, lo que pille más cerca
-    const a = car.auto, l = a.root.worldToLocal(_v.set(s.s.x, s.s.y, s.s.z)), W = a.d.W + 0.55, x = l.x > (a.d.xn + a.d.xt) / 2 ? a.d.xn + 0.55 : a.d.xt - 0.55; if (l.z > -a.d.W * 0.9) { if (l.x < a.d.xn + 0.2 && l.x > a.d.xt - 0.2) this.camino.push([x, 0, Math.max(l.z, W)]); this.camino.push([x, 0, -W]); } else if (l.x > a.d.xn) this.camino.push([a.M.A + 0.2, 0, -W - 0.2]); this.camino.push(this.junto()); this.i = 0; this.t = 0; this.suelo = s.s.y; return true;
+    const a = car.auto, l = a.root.worldToLocal(_v.set(s.s.x, s.s.y, s.s.z)), W = a.d.W + 0.55, x = l.x > (a.d.xn + a.d.xt) / 2 ? a.d.xn + 0.55 : a.d.xt - 0.55; if (l.z > -a.d.W * 0.9) { if (l.x < a.d.xn + 0.2 && l.x > a.d.xt - 0.2) this.camino.push([x, 0, Math.max(l.z, W)]); this.camino.push([x, 0, -W]); } else if (l.x > a.d.xn) this.camino.push([a.M.A + 0.2, 0, -W - 0.2]); this.camino.push(this.junto()); this.i = 0; this.t = 0; this.tramo = this.quieto = 0; this.suelo = s.s.y; return true;
   }
-  private camino: L3[] = [];
+  private camino: L3[] = []; private tramo = 0; private cerca = 0; private quieto = 0;
   /** De camino a la puerta: hacia el siguiente punto, a paso ligero. */
   manda(c: Command): Command {
-    if (!this.car || !this.andando || !this.camino.length) return c; const s = this.g.player.s, w = this.at(this.camino[0]), dx = w.x - s.x, dz = w.z - s.z, l = Math.hypot(dx, dz), ultimo = this.camino.length === 1; if (l < (ultimo ? 0.16 : 0.4)) { this.camino.shift(); if (!this.camino.length) { this.andando = 0; this.abre(); } return c; } const k = ultimo ? Math.min(1, l * 1.8 + 0.25) : 1; return { ...c, x: (dx / l) * k, z: (dz / l) * k, walk: ultimo && l < 1 };
+    if (!this.car || !this.andando || !this.camino.length) return c; const s = this.g.player.s, w = this.at(this.camino[0]), dx = w.x - s.x, dz = w.z - s.z, l = Math.hypot(dx, dz), ultimo = this.camino.length === 1; if (l < (ultimo ? 0.16 : 0.4)) { this.camino.shift(); if (!this.camino.length) { this.andando = 0; this.abre(); } return c; } // con algo en medio no se queda empujando: un corte y ya está junto a la puerta
+    if (this.tramo !== this.camino.length || l < this.cerca - 0.05) { this.tramo = this.camino.length; this.cerca = l; this.quieto = 0; } else if (++this.quieto > 45) { const j = this.at(this.junto()); this.camino = []; this.andando = 0; this.quieto = this.tramo = 0; this.g.funde(0.5); this.g.player.teleport(j.x, j.y + 0.03, j.z, this.car.yaw - D); this.abre(); return { ...c, x: 0, z: 0 }; }
+    const k = ultimo ? Math.min(1, l * 1.8 + 0.25) : 1; return { ...c, x: (dx / l) * k, z: (dz / l) * k, walk: ultimo && l < 1 };
   }
   private abre() {
     const a = this.car!.auto, s = this.g.player, J = this.junto(), S = this.sentado(), M: L3 = [S[0] - 0.02, 0, -(a.d.W + 0.2)], y = this.car!.yaw, Y = y - D; const de = this.car!.auto.root.worldToLocal(_v.set(s.s.x, s.s.y, s.s.z)).clone(), g0 = s.s.yaw; s.seat(true); this.cuerpo(); this.suelo = s.s.y; const y1 = this.at([0, 0, 0]).y;

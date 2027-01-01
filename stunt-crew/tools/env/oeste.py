@@ -154,11 +154,11 @@ def mark(k, n, x, y, z=0., yaw=0.):
 def afueras(k):
     for i, y in enumerate((27.0,43.0)):                              # frente a la calle, mirando al este
         with k.at(-158.8,y,0,PI/2): chalet(k,(0,2)[i],600+i*7,'chalet' if i == 0 else None)
-    for i, y in enumerate((-23.0,-39.0,-55.0)):
+    for i, y in enumerate((-23.0,-39.0)):                           # la tercera parcela es la villa (locales.py)
         with k.at(-158.8,y,0,PI/2): chalet(k,(1,0,2)[i],660+i*7)
     r = random.Random(5); hierba(k,-212,16,-184,72,.05); hierba(k,-212,-56,-184,4,.05); hierba(k,-184,15.6,-169,27,.05); hierba(k,-184,-7,-169,4.4,.05); hierba(k,-184,59,-158.6,68,.05)
-    k.box('steel_galv',(-205,10,.75),(.12,7.6,.3),b=.02); [k.box('steel_galv',(-205,10+i*2.4,.4),(.1,.12,.8)) for i in (-1,0,1)]; [k.box('paint_accent' if i%2 else 'paint_white',(-204.8,7+i*.75,1.25),(.05,.74,.3)) for i in range(9)]; k.col((-205,10,1.5),(.4,90,3)); k.col((-205,40,1.5),(.4,70,3)); k.col((-205,-25,1.5),(.4,70,3)); valla(k,-196,17.8,-.35,'anuncio3'); valla(k,-186,2.6,PI+.3,'anuncio2')
-    for i in range(16): x = -188-r.uniform(0,14); y = -52+i*7.8; abs(y-10) > 9 and arbol(k,x,y,r.uniform(.9,1.3),700+i,False,r.choice(('pino','cipres','olmo','pino')),.05)
+    k.box('steel_galv',(-205,10,.75),(.12,7.6,.3),b=.02); [k.box('steel_galv',(-205,10+i*2.4,.4),(.1,.12,.8)) for i in (-1,0,1)]; [k.box('paint_accent' if i%2 else 'paint_white',(-204.8,7+i*.75,1.25),(.05,.74,.3)) for i in range(9)]; k.col((-205,10,1.5),(.4,90,3)); k.col((-205,40,1.5),(.4,70,3)); k.col((-205,-25,1.5),(.4,70,3)); valla(k,-186,2.6,PI+.3,'anuncio2')
+    for i in range(16): x = -188-r.uniform(0,14); y = -52+i*7.8; abs(y-10) > 9 and not (-203 < x < -186 and -9 < y < 30) and arbol(k,x,y,r.uniform(.9,1.3),700+i,False,r.choice(('pino','cipres','olmo','pino')),.05)
 def vida_oeste(k, H):
     O = 4.45; [farola_alta(k,x,10+s*(AV+.5),0 if s > 0 else PI) for x,s in ((-130,1),(-120,-1),(-110,1))]; [farola(k,VW+s*O,y,-PI/2 if s > 0 else PI/2) for y,s in ((30,1),(40,-1),(50,1),(58,-1),(-12,-1),(-22,1),(-32,-1),(-42,1))]; [farola(k,x,H[0]+O,0) for x in (-140,-124,-108)]; [farola(k,x,H[2]+O,0) for x in (-138,-122,-106)]; [farola_alta(k,GC[0]+math.cos(a)*15.6,GC[1]+math.sin(a)*15.6,a+PI/2+PI) for a in (PI/4,3*PI/4,5*PI/4,7*PI/4)]
     [arbol(k,x,10+s*(AV+1.6),1.0,440+i,True,'palmera') for i,(x,s) in enumerate(((-134.5,1),(-125,1),(-115.5,1),(-105,1),(-106,-1)))]; [arbol(k,VW+O+.5,y,.95,460+int(y)) for y in (35,45,54)]

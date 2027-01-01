@@ -5,6 +5,7 @@ import type { Modelo } from './Vehiculo';
 const CORTE: Record<string, { B: number; z0: number; cinta: number; techo: number; alto: number }> = {
   turismo: { B: -0.05, z0: 0.29, cinta: 0.9, techo: 0.3, alto: 1.3 }, berlina: { B: 0.02, z0: 0.29, cinta: 0.9, techo: 0.22, alto: 1.28 }, taller: { B: -0.05, z0: 0.3, cinta: 0.92, techo: 0.16, alto: 1.3 },
   deportivo: { B: -0.28, z0: 0.24, cinta: 0.78, techo: 0.12, alto: 1.12 }, suv: { B: -0.02, z0: 0.39, cinta: 1.09, techo: 0.44, alto: 1.58 },
+  gran: { B: -0.3, z0: 0.26, cinta: 0.86, techo: 0.1, alto: 1.2 },
   furgoneta: { B: 0.42, z0: 0.34, cinta: 1.19, techo: 1.02, alto: 1.98 }, camion: { B: 0.42, z0: 0.34, cinta: 1.19, techo: 1.02, alto: 1.98 },
 };
 export interface Marco { A: number; B: number; z0: number; cinta: number; alto: number; W: number; planos: [number, number, number][] }

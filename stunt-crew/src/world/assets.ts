@@ -20,7 +20,7 @@ export async function loadAssets(onProgress: (p: number) => void): Promise<Asset
   const tex = (u: string, srgb = false, repeat = true, flip = true) => track(tl.loadAsync(BASE + u).then((t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flip; t.anisotropy = 8; return t; }));
   const glb = (u: string, w: number) => track(gl.loadAsync(BASE + u).then((g) => g.scene as unknown as THREE.Group), w);
   const sets: Record<string, TextureSet> = {}; const jobs = Object.entries(SETS).map(async ([k, c]) => { const [a, nr] = await Promise.all([tex(`tex/${k}_${c}.jpg`, c === 'c'), tex(`tex/${k}_nr.jpg`)]); sets[k] = c === 'c' ? { c: a, nr } : { d: a, nr }; });
-  const crewTex: Record<string, THREE.Texture> = {}; const CT: [string, string, boolean][] = [['outfit_c', 'jpg', true], ['outfit_n', 'jpg', false], ['shoes_c', 'jpg', true], ['shoes_n', 'jpg', false], ['skin_c', 'jpg', true], ['hair', 'webp', true], ['brows', 'webp', true], ['lashes', 'webp', true], ['eyes', 'webp', true], ['teeth', 'jpg', true]];
+  const crewTex: Record<string, THREE.Texture> = {}; const CT: [string, string, boolean][] = [['skin_c', 'jpg', true], ['vello', 'webp', false], ['brows', 'webp', true], ['lashes', 'webp', true], ['eyes', 'webp', true], ['teeth', 'jpg', true]];
   const cj = CT.map(async ([n, e, s]) => { crewTex[n] = await tex(`crew/${n}.${e}`, s, true, false); });
   const [world, studio, gear, coches, gearTex, crew, decals, floorMask, lightmap, probe] = await Promise.all([
     track(fetch(BASE + 'world.json').then((r) => r.json() as Promise<WorldData>)), glb('studio.glb', 6), glb('gear.glb', 1), glb('coches.glb', 2), tex('tex/gear.webp', true, false), glb('crew.glb', 2), tex('tex/decals.webp', true, false), tex('tex/floor_mask.jpg', false, false), tex('lightmap.webp', false, false, false), track(new HDRLoader().loadAsync(BASE + 'probe.hdr'), 2), ...jobs, ...cj,
@@ -37,11 +37,16 @@ export async function loadPlace(id: string, onProgress: (p: number) => void): Pr
   const [world, studio, lightmap, probe] = await Promise.all([step(fetch(at + 'world.json').then((r) => { if (!r.ok) throw new Error('missing ' + id); return r.json() as Promise<WorldData>; })), step(gl.loadAsync(at + 'studio.glb').then((g) => g.scene as unknown as THREE.Group)), step(new THREE.TextureLoader().loadAsync(at + 'lightmap.webp')), step(new HDRLoader().loadAsync(at + 'probe.hdr'))]);
   lightmap.colorSpace = THREE.NoColorSpace; lightmap.flipY = false; probe.mapping = THREE.EquirectangularReflectionMapping; return { world, studio, lightmap, probe };
 }
+/** Una prenda o un peinado: su malla, de qué huesos cuelga y sus láminas. Se piden una sola vez. */
+export interface PrendaAsset { geo: THREE.BufferGeometry; huesos: string[]; inv: THREE.Matrix4[]; tex: Record<string, THREE.Texture> }
+const prendas = new Map<string, Promise<PrendaAsset>>();
+export function loadPrenda(id: string) { let p = prendas.get(id); if (!p) prendas.set(id, (p = abre(`crew/ropa/${id}`).then(({ scene, tex }) => { let m: THREE.SkinnedMesh | null = null; scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) m = o as THREE.SkinnedMesh; }); const q = m! as THREE.SkinnedMesh; return { geo: q.geometry, huesos: q.skeleton.bones.map((b) => b.name), inv: q.skeleton.boneInverses, tex }; }))); p.catch(() => prendas.delete(id)); return p; }
 /** Una persona, un archivo: la malla y, detrás, sus láminas (las junta tools/character/empaqueta.py). */
-export async function loadCast(id: string) {
-  const r = await fetch(`${BASE}cast/${id}.glb`); if (!r.ok) throw new Error('falta ' + id); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(12, true), L = (JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))) as { extras: { laminas: Record<string, [number, number, string]> } }).extras.laminas;
+export const loadCast = (id: string) => abre('cast/' + id);
+async function abre(id: string) {
+  const r = await fetch(`${BASE}${id}.glb`); if (!r.ok) throw new Error('falta ' + id); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(12, true), L = (JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))) as { extras: { laminas: Record<string, [number, number, string]> } }).extras.laminas;
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const tex: Record<string, THREE.Texture> = {};
-  const [scene] = await Promise.all([gl.parseAsync(b, '').then((g) => g.scene as unknown as THREE.Group), ...Object.entries(L).map(async ([k, [o, l, type]]) => { const t = new THREE.Texture(await createImageBitmap(new Blob([new Uint8Array(b, 28 + n + o, l)], { type }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.colorSpace = k === 'outfit_n' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; tex[k] = t; })]); return { scene, tex };
+  const [scene] = await Promise.all([gl.parseAsync(b, '').then((g) => g.scene as unknown as THREE.Group), ...Object.entries(L).map(async ([k, [o, l, type]]) => { const t = new THREE.Texture(await createImageBitmap(new Blob([new Uint8Array(b, 28 + n + o, l)], { type }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); t.flipY = false; t.colorSpace = k === 'outfit_n' || k === 'n' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; tex[k] = t; })]); return { scene, tex };
 }
 
 /** Villagrís: malla por celdas, dos horneados y los rótulos. */

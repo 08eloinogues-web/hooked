@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Game } from '../../game/Game';
 import { ui } from '../../game/state';
-import { gasta, lleva, org } from '../../org/org';
+import { gasta, lleva, org, util } from '../../org/org';
 import { G, RAPIER, groups } from '../../physics/Physics';
 import type { Palma } from '../../player/CrewModel';
 import type { Command, P3 } from '../../player/PlayerController';
@@ -11,23 +11,31 @@ import type { Zona } from '../Cuerpo';
 import { halo } from '../base/Modulo';
 import { Restos, Sup } from './Restos';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), CARGADOR = 17, DT = 1 / 60, _d = V(), _r = V(), _u = V(), _p = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), UP = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), CARGADOR = () => (util('cargador_xl') ? 24 : 17), DT = 1 / 60, _d = V(), _r = V(), _u = V(), _p = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), UP = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
 export interface Impacto { p: THREE.Vector3; n: THREE.Vector3; dir: THREE.Vector3; body: number | null; sup?: Sup; actor?: Actor; zona?: Zona; lado?: 1 | -1 }
 /** tramo de una animación: 0 antes de `a`, 1 después de `b` */
 const tr = (u: number, a: number, b: number) => smooth(sat((u - a) / (b - a)));
 /** Un muelle amortiguado. */
 class Muelle { x = 0; v = 0; constructor(private k: number, private c: number) {} da(v: number) { this.v += v; } paso(dt: number, a = 0) { this.v += ((a - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; return this.x; } cero() { this.x = this.v = 0; } }
+const ACABADO: Record<string, [number, number, number]> = { arena: [0x8d7a5c, 0.62, 0.35], plata: [0xa9adb0, 0.34, 0.95], bronce: [0x7d5f36, 0.42, 0.9] }; const pinturas = new Map<string, THREE.Material>();
+/** El acabado de la corredera: se cambia el material entero y se guarda el de serie. */
+export function acaba(o: THREE.Object3D, k: string, salvo?: THREE.Object3D) { const paso = (q: THREE.Object3D) => { if (q === salvo) return; const m = q as THREE.Mesh; if (m.isMesh) { m.userData.serie ??= m.material; const A = ACABADO[k]; if (A && !pinturas.has(k)) pinturas.set(k, new THREE.MeshStandardNodeMaterial({ color: A[0], roughness: A[1], metalness: A[2] })); m.material = A ? pinturas.get(k)! : m.userData.serie; } q.children.forEach(paso); }; paso(o); }
 export type Mano = 'guardada' | 'saca' | 'lista' | 'guarda' | 'recarga';
 
 /** Lo que se lleva en la mano por la calle: la pistola o la linterna. Se apunta con la cámara y con nada más: no hay ayuda ni objetivo fijado.
  *  Todo ficción: los gestos son de cine, no un manual. */
 export class Arma {
-  g = new THREE.Group(); private cuerpo: THREE.Object3D; private corredera: THREE.Object3D; private cargador: THREE.Object3D; private nuevo: THREE.Object3D; private linterna: THREE.Object3D; private llama: THREE.Sprite; private destello = new THREE.PointLight(0xffc98a, 0, 9, 1.8); private saca = 0; private cual: 'glock' | 'linterna' | '' = ''; apunta = 0; private tenso = 0; private frio = 0; private atras = 0; recarga = 0; private vacio = false; private seco = 0; private salto = 0; restos: Restos; gatillo = 0;
+  g = new THREE.Group(); private cuerpo: THREE.Object3D; private corredera: THREE.Object3D; private cargador: THREE.Object3D; private nuevo: THREE.Object3D; private linterna: THREE.Object3D; private llama: THREE.Sprite; private destello = new THREE.PointLight(0xffc98a, 0, 9, 1.8); private saca = 0; private cual: 'glock' | 'linterna' | '' = ''; apunta = 0; private tenso = 0; private frio = 0; private atras = 0; recarga = 0; private vacio = false; private seco = 0; private puesto_ = ''; private mirilla: THREE.Object3D; private salto = 0; restos: Restos; gatillo = 0;
   private kb = new Muelle(420, 26); private kp = new Muelle(330, 21); private kr = new Muelle(260, 18); /** subir el arma: arranca despacio y llega sin pasarse */ private ka = new Muelle(150, 24.5); private sube = 0; private vuelve = 0; private yaw0 = 0; private pit0 = 0; private lagY = 0; private lagP = 0; private pared = 0; private alto = 0; private antesOn = false; private t = 0; private P: { L: Palma; R: Palma } = { L: { n: V(), u: V(), curl: 0.8, k: 0 }, R: { n: V(), u: V(), curl: 0.85, k: 0 } };
   /** a quién se le puede dar */ gente: () => Actor[] = () => [];
   /** alguien o algo ha recibido un tiro */ onTiro: (i: Impacto | null) => void = () => {};
   constructor(private game: Game, private foco: THREE.SpotLight) {
-    const S = game.studio, w = (this.cuerpo = S.make('glock')); this.corredera = S.make('glock_corredera'); this.cargador = S.make('glock_cargador'); this.nuevo = S.make('glock_cargador'); this.nuevo.visible = false; w.add(this.corredera, this.cargador); this.linterna = S.make('linterna'); this.g.add(w, this.linterna); this.llama = halo('#ffd49a', 0.001); this.llama.position.set(0, 0.056, 0.2); w.add(this.llama); this.g.visible = false; game.view.scene.add(this.g, this.nuevo, this.destello); this.restos = new Restos(game);
+    const S = game.studio, w = (this.cuerpo = S.make('glock')); this.corredera = S.make('glock_corredera'); this.cargador = S.make('glock_cargador'); this.nuevo = S.make('glock_cargador'); this.nuevo.visible = false; this.mirilla = S.make('mira'); const b = new THREE.Box3().setFromObject(this.corredera); this.mirilla.position.set(0, b.max.y - 0.007, b.min.z + 0.055); this.corredera.add(this.mirilla); w.add(this.corredera, this.cargador); this.linterna = S.make('linterna'); this.g.add(w, this.linterna); this.llama = halo('#ffd49a', 0.001); this.llama.position.set(0, 0.056, 0.2); w.add(this.llama); this.g.visible = false; game.view.scene.add(this.g, this.nuevo, this.destello); this.restos = new Restos(game);
+  }
+  /** Los accesorios que se han comprado se ven en la pistola. */
+  private viste() {
+    const s = org.get(), k = [s.acabado, util('mira'), util('cargador_xl')].join(); if (k === this.puesto_) return; this.puesto_ = k; this.mirilla.visible = !!util('mira'); acaba(this.corredera, s.acabado, this.mirilla);
+    for (const c of [this.cargador, this.nuevo]) { const e = util('cargador_xl') ? 1.28 : 1; c.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.computeBoundingBox(); const t = m.geometry.boundingBox!.max.y; m.scale.y = e; m.position.y = t * (1 - e); }); }
   }
   /** Lo que hay equipado en la bolsa. */
   get mano() { const s = org.get(), b = s.bolsa[s.mano]; return b?.id === 'glock' || b?.id === 'linterna' ? b.id : ''; }
@@ -37,16 +45,16 @@ export class Arma {
 
   /** Antes del cuerpo: se queda con el gatillo y con la mirilla. */
   antes(c: Command, puede: boolean): Command {
-    const want = puede ? this.mano : '', j = this.game; this.t += DT;
-    if (want !== this.cual) { if (this.saca >= 1 && this.cual === 'glock') { j.audio.cloth(1); this.fuera = false; } this.recarga = 0; this.nuevo.visible = false; const was = this.saca; this.saca = Math.max(0, this.saca - DT / (this.cual === 'glock' ? 0.52 : 0.26)); if (this.cual === 'glock' && was > 0.24 && this.saca <= 0.24) j.audio.arma('funda'); if (!this.saca) { this.cual = want; if (want) j.audio.cloth(1.2); } }
-    else if (this.cual) { const was = this.saca; this.saca = Math.min(1, this.saca + DT / (this.cual === 'glock' ? 0.58 : 0.3)); if (this.cual === 'glock' && was < 0.3 && this.saca >= 0.3) j.audio.arma('saca'); }
+    const want = puede ? this.mano : '', j = this.game, agil = util('funda') ? 1.67 : 1; this.t += DT; this.viste();
+    if (want !== this.cual) { if (this.saca >= 1 && this.cual === 'glock') { j.audio.cloth(1); this.fuera = false; } this.recarga = 0; this.nuevo.visible = false; const was = this.saca; this.saca = Math.max(0, this.saca - DT / (this.cual === 'glock' ? 0.52 / agil : 0.26)); if (this.cual === 'glock' && was > 0.24 && this.saca <= 0.24) j.audio.arma('funda'); if (!this.saca) { this.cual = want; if (want) j.audio.cloth(1.2); } }
+    else if (this.cual) { const was = this.saca; this.saca = Math.min(1, this.saca + DT / (this.cual === 'glock' ? 0.58 / agil : 0.3)); if (this.cual === 'glock' && was < 0.3 && this.saca >= 0.3) j.audio.arma('saca'); }
     if (this.cual !== 'glock' || !puede) { if (this.tenso && !j.shoot!.h.hands.on) j.player.face = null; this.tenso = 0; this.apunta += (0 - this.apunta) * 0.2; j.cam.aim = this.apunta; return c; }
     const aim = c.aim && !this.recarga && this.saca > 0.35; if (c.action || aim) this.tenso = aim ? 0.45 : 1.1; else this.tenso = Math.max(0, this.tenso - DT);
     // la mira sube y baja con inercia, sin saltos: llega antes de lo que se va
-    this.apunta += ((aim ? 1 : 0) - this.apunta) * (aim ? 0.15 : 0.11); if (this.apunta < 0.002) this.apunta = 0; j.cam.aim = this.apunta; this.frio -= DT; this.atras *= 0.7; this.seco -= DT; this.gatillo *= 0.8;
+    this.apunta += ((aim ? 1 : 0) - this.apunta) * (aim ? 0.15 : 0.11); if (this.apunta < 0.002) this.apunta = 0; j.cam.aim = this.apunta; j.cam.lupa = util('mira') ? 7 : 0; this.frio -= DT; this.atras *= 0.7; this.seco -= DT; this.gatillo *= 0.8;
     const sb = this.sube * 0.34; this.sube -= sb; j.cam.pitch -= sb; this.vuelve += sb * 0.55; const vb = this.frio > 0 ? 0 : this.vuelve * 0.07; this.vuelve -= vb; j.cam.pitch += vb;
     if (this.tenso > 0 || this.recarga) j.player.face = Math.atan2(Math.sin(j.cam.yaw + Math.PI), Math.cos(j.cam.yaw + Math.PI)); else if (!j.shoot!.h.hands.on) j.player.face = null;
-    if (c.quarter && !this.recarga && this.saca > 0.9 && org.get().balas < CARGADOR) this.recargar(); if (this.recarga) this.pasosRecarga();
+    if (c.quarter && !this.recarga && this.saca > 0.9 && org.get().balas < CARGADOR()) this.recargar(); if (this.recarga) this.pasosRecarga();
     if (c.action && this.listo && this.frio <= 0) { this.gatillo = 1; if (org.get().balas > 0) this.fuego(); else if (this.seco <= 0) { this.seco = 0.3; j.audio.arma('seco'); if (lleva('cargador')) this.recargar(); else j.shoot!.h.hands.pop('Sin cargadores', false); } }
     return { ...c, action: false, hold: false, quarter: false, sprint: c.sprint && !this.tenso && !this.recarga };
   }
@@ -56,14 +64,14 @@ export class Arma {
   private pasosRecarga() {
     const A = this.game.audio, was = 1 - this.recarga; this.recarga = Math.max(0, this.recarga - DT / (this.vacio ? 2.15 : 1.7)); const u = 1 - this.recarga, pasa = (k: number) => was < k && u >= k;
     if (pasa(0.13)) { this.fuera = true; A.arma('suelta'); const v = _u.set(0, -1, -0.15).transformDirection(this.cuerpo.matrixWorld).multiplyScalar(0.9); v.x += this.game.player.s.vx; v.z += this.game.player.s.vz; this.restos.cargador(this.cargador, v.clone()); } if (pasa(0.27)) A.cloth(1.3); if (pasa(0.4)) A.arma('coge');
-    if (pasa(0.62)) { this.fuera = false; A.arma('mete'); this.kp.da(1.6); this.kb.da(-0.25); gasta('cargador'); org.set({ balas: CARGADOR }); } if (this.vacio && pasa(0.79)) A.arma('tira'); if (this.vacio && pasa(0.86)) { A.arma('corre'); this.atras = 1; this.kp.da(-1.2); } if (!this.recarga) this.fuera = false;
+    if (pasa(0.62)) { this.fuera = false; A.arma('mete'); this.kp.da(1.6); this.kb.da(-0.25); gasta('cargador'); org.set({ balas: CARGADOR() }); } if (this.vacio && pasa(0.79)) A.arma('tira'); if (this.vacio && pasa(0.86)) { A.arma('corre'); this.atras = 1; this.kp.da(-1.2); } if (!this.recarga) this.fuera = false;
   }
   private fuego() {
-    const j = this.game, cam = j.view.camera, S = j.player.s, libre = 1 - this.apunta; org.set({ balas: org.get().balas - 1 }); this.frio = 0.135; this.atras = 1; this.salto = 1; this.kb.da(1.15 + libre * 0.3); this.kp.da(4.2 + libre * 1.8 + Math.random()); this.kr.da((Math.random() - 0.35) * 3.2); j.cam.shake(0.07 + 0.05 * libre); this.sube += 0.017 + Math.random() * 0.007 + libre * 0.006; j.cam.yaw += (Math.random() - 0.42) * 0.007; j.audio.arma('tiro');
+    const j = this.game, cam = j.view.camera, S = j.player.s, libre = 1 - this.apunta, K = util('cachas') ? 0.7 : 1; org.set({ balas: org.get().balas - 1 }); this.frio = 0.135; this.atras = 1; this.salto = 1; this.kb.da((1.15 + libre * 0.3) * K); this.kp.da((4.2 + libre * 1.8 + Math.random()) * K); this.kr.da((Math.random() - 0.35) * 3.2 * K); j.cam.shake(0.07 + 0.05 * libre); this.sube += (0.017 + Math.random() * 0.007 + libre * 0.006) * K; j.cam.yaw += (Math.random() - 0.42) * 0.007; j.audio.arma('tiro');
     this.llama.scale.setScalar(0.24 + Math.random() * 0.16); this.llama.material.rotation = Math.random() * 6; this.cuerpo.updateWorldMatrix(true, false); const boca = this.cuerpo.localToWorld(_p.set(0, 0.056, 0.2)); this.destello.position.copy(boca); this.destello.intensity = 9; j.shoot!.fx.smoke(boca.x, boca.y, boca.z, { n: 2, size: 0.12, spread: 0.03, rise: 0.3, life: 0.9, k: 0.2, dark: 0.5 });
     // el casquillo sale por la derecha, arriba y un poco atrás
     const v = _r.set(-1.7 - Math.random() * 0.6, 1.5 + Math.random() * 0.7, -0.45 + Math.random() * 0.4).applyQuaternion(this.g.quaternion).clone(); v.x += S.vx; v.z += S.vz; this.restos.vaina(this.cuerpo.localToWorld(V(-0.018, 0.062, 0.035)), this.g.quaternion, v);
-    const spread = libre * 0.022 + Math.min(0.03, S.speed * 0.0045) + Math.abs(this.kp.x) * 0.02; cam.getWorldDirection(_d); _d.x += (Math.random() - 0.5) * spread; _d.y += (Math.random() - 0.5) * spread; _d.z += (Math.random() - 0.5) * spread; _d.normalize(); const back = Math.max(0, _u.set(S.x, S.y + 1.4, S.z).sub(cam.position).dot(_d)), o = cam.position.clone().addScaledVector(_d, back), dir = _d.clone();
+    const spread = (libre * 0.022 + Math.min(0.03, S.speed * 0.0045) + Math.abs(this.kp.x) * 0.02) * (util('mira') ? 0.65 : 1); cam.getWorldDirection(_d); _d.x += (Math.random() - 0.5) * spread; _d.y += (Math.random() - 0.5) * spread; _d.z += (Math.random() - 0.5) * spread; _d.normalize(); const back = Math.max(0, _u.set(S.x, S.y + 1.4, S.z).sub(cam.position).dot(_d)), o = cam.position.clone().addScaledVector(_d, back), dir = _d.clone();
     const gente = this.gente(), suyos = new Set(gente.map((a) => a.cuerpo.handle)); const h = j.ph.world.castRayAndGetNormal(new RAPIER.Ray(o, dir), 130, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups(0xffff, G.WORLD | G.PROP | G.SOFT), undefined, j.player.body, (q) => !suyos.has(q.parent()?.handle ?? -1)); const lejos = h?.timeOfImpact ?? 130;
     let a: Actor | null = null, b: ReturnType<Actor['golpe']['blanco']> = null; for (const q of gente) { const r = q.golpe.blanco(o, dir, q.s, b?.t ?? lejos); if (r) { a = q; b = r; } } if (a && b) { const p = o.clone().addScaledVector(dir, b.t); this.onTiro({ p, n: dir.clone().negate(), dir, body: a.cuerpo.handle, actor: a, zona: b.zona, lado: b.lado }); return; }
     if (!h) { this.onTiro(null); return; } const p = o.clone().addScaledVector(dir, h.timeOfImpact), n = V(h.normal.x, h.normal.y, h.normal.z), rb = h.collider.parent(), q = rb?.isKinematic() ? { s: 'metal' as Sup, n: null, p: null } : this.restos.superficie(p, dir); if (rb?.isDynamic()) rb.applyImpulseAtPoint({ x: dir.x * 3, y: dir.y * 3 + 0.6, z: dir.z * 3 }, p, true); const P = q.p && q.p.distanceTo(p) < 0.5 ? q.p : p, N = q.n ?? n; if (!rb || rb.isFixed()) this.restos.marca(P, N, q.s); this.restos.salta(P, N, q.s); j.audio.impacto(q.s, P); this.onTiro({ p: P.clone(), n: N, dir, body: rb?.handle ?? null, sup: q.s });

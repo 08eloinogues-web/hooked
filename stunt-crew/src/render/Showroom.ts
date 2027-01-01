@@ -1,16 +1,17 @@
 import * as THREE from 'three/webgpu';
 import { positionWorld, smoothstep, vec3, vec4 } from 'three/tsl';
-import { ItemId, VehicleId, VEHICLES } from '../org/catalog';
+import { VehicleId, VEHICLES } from '../org/catalog';
 import type { MuebleId } from '../org/muebles';
 import { FORMA } from '../play/base/Muebles';
 import { Vehiculo } from '../play/Vehiculo';
+import { org } from '../org/org';
+import { acaba } from '../play/mundo/Arma';
 import type { Studio } from '../world/Studio';
 
 /** Where a part sits when it is shown with the rest of its thing: position, and turn about x, y and z. */
 const POSE: Record<string, [number, number, number, number?, number?, number?]> = { plato: [-0.2, 0.878, 0], volante: [-0.2, 0.7, 0.335], sello_v: [0.24, 1.05, 0], espejo_m: [0, 2.05, 0] };
 /** The way each thing looks best on arrival: yaw, pitch, and how much of the frame it may fill. */
 const VIEW: Record<string, [number, number, number]> = { kestrel: [0.75, 0.16, 1.1], kestrel_r: [0.75, 0.16, 1.1], gloves: [0.5, 0.45, 0.9], boots: [0.9, 0.3, 0.9], insurance: [0.35, 0.35, 0.85], rescoldo: [0.4, 0.2, 0.8], escarcha: [0.4, 0.25, 0.8], duermevela: [0.4, 0.15, 0.85], dosificadora: [0.5, 0.14, 0.9], prisma: [0.5, 0.12, 0.95], torno: [0.55, 0.24, 0.98], brea: [0.45, 0.62, 0.8], laca: [0.45, 0.62, 0.8], bronce: [0.45, 0.62, 0.8], masab: [0.4, 0.25, 0.85], masal: [0.4, 0.25, 0.85], masao: [0.4, 0.25, 0.85], matrizn: [0.4, 0.6, 0.9], matriza: [0.4, 0.6, 0.9], matrizg: [0.4, 0.6, 0.9], m_alfombra: [0.5, 0.8, 0.9], periodico: [0.4, 0.7, 0.9], bombones: [0.4, 0.5, 0.9], bancal: [0.5, 0.2, 0.95], tierra: [0.4, 0.2, 0.85], tyres: [0.3, 0.28, 0.95], cartera: [0.35, 0.75, 0.9], caudales: [0.45, 0.5, 0.95], llavero: [0.4, 0.8, 0.85], libreta: [0.4, 0.7, 0.9], movil: [0.5, 0.3, 0.85] };
-const DYE: Partial<Record<ItemId, [number, number, number]>> = { look_gris: [0.03, 0.031, 0.034], look_cuero: [0.012, 0.011, 0.01], look_traje: [0.016, 0.019, 0.026] };
 
 /** A dark room with a turntable, for looking at things before paying for them. Same models and materials as in the world. */
 export class Showroom {
@@ -26,15 +27,14 @@ export class Showroom {
     const g = new THREE.Group(); const V = id === 'kestrel' ? VEHICLES.cernicalo : id === 'kestrel_r' ? { modelo: 'turismo' as const, pintura: 'negro' } : VEHICLES[id as VehicleId]; if (V) { g.add(new Vehiculo(this.studio, V.modelo, V.pintura, true).root); return g; }
     if (id === 'tyres') { const W = new Vehiculo(this.studio, 'deportivo', 'negro', true), R = W.d.RW; W.ruedas.slice(0, 3).forEach((r, i) => { r.removeFromParent(); if (i < 2) { r.position.set(-0.28, 0.12 + i * 0.235, 0); r.rotation.set(-Math.PI / 2, 0, 0); } else { r.position.set(0.34, R, 0.18); r.rotation.set(-0.12, 0.5, 0); } g.add(r); }); return g; }
     if (id === 'glock') kinds = ['glock', 'glock_corredera', 'glock_cargador']; const M = id.startsWith('m_') ? FORMA[id.slice(2) as MuebleId] : undefined; for (const h of [...(M?.hojas ?? []), ...(M?.piezas ?? []).map((q) => ({ k: q.k, x: q.p[0], y: q.p[1], z: q.p[2] }))]) { const o = this.studio.make(h.k); o.position.set(h.x, h.y, h.z); g.add(o); }
-    for (const k of kinds) { const o = this.studio.make(k), p = POSE[k]; if (p) { o.position.set(p[0], p[1], p[2]); o.rotation.set(p[3] ?? 0, p[4] ?? 0, p[5] ?? 0); } g.add(o); }
-    const dye = DYE[id as ItemId]; if (dye) g.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh && (q.material as THREE.Material).name.endsWith('jersey')) { const n = (q.material as THREE.MeshStandardNodeMaterial).clone(); n.colorNode = null; n.color.setRGB(...dye); q.material = n; } });
+    for (const k of kinds) { const o = this.studio.make(k), p = POSE[k]; if (p) { o.position.set(p[0], p[1], p[2]); o.rotation.set(p[3] ?? 0, p[4] ?? 0, p[5] ?? 0); } g.add(o); } if (id === 'glock') g.children.forEach((o, i) => i === 1 && acaba(o, org.get().acabado));
     return g;
   }
   /** Nada sobre la peana, pero la sala sigue a oscuras. */
   vacia() { this.open = true; this.shown = ''; if (this.item) { this.turn.remove(this.item); this.item = null; } }
   show(id: string, kinds: string[], hecho?: () => THREE.Object3D) {
     if (this.open && this.shown === id) return; this.open = true; this.shown = id; if (this.item) this.turn.remove(this.item); const g = this.item = hecho ? new THREE.Group().add(hecho()) as THREE.Group : this.build(id, kinds); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g, true), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()); g.position.set(-c.x, -b.min.y, -c.z); const flat = Math.hypot(r.x, r.z) / 2; const R = Math.max(flat, r.y / 2) || 1; const k = 1 / R; g.scale.setScalar(k); g.position.multiplyScalar(k); this.turn.add(g); this.disc.scale.set(Math.max(0.75, flat * k * 1.12), 1, Math.max(0.75, flat * k * 1.12));
-    const [y, p, fill] = VIEW[id] ?? VIEW[id.replace(/\d+$/, '')] ?? [0.6, 0.18, 0.9]; this.yaw = -y; this.pitch = p; this.dist = 1.18 / Math.tan((this.camera.fov / 2) * (Math.PI / 180)) / fill; this.zoom = this.zoomTo = 1; this.mid.set(0, (r.y * k) / 2, 0); this.spin = 0.25; this.rest = 0; this.on = 0;
+    const [y, p, fill] = VIEW[id] ?? VIEW[id.replace(/\d+$/, '')] ?? (r.y < flat * 0.5 ? [0.6, 0.72, 1.0] : r.y < flat * 0.9 ? [0.6, 0.4, 0.95] : [0.6, 0.18, 0.9]); this.yaw = -y; this.pitch = p; this.dist = 1.18 / Math.tan((this.camera.fov / 2) * (Math.PI / 180)) / fill; this.zoom = this.zoomTo = 1; this.mid.set(0, (r.y * k) / 2, 0); this.spin = 0.25; this.rest = 0; this.on = 0;
   }
   hide() { this.open = false; this.shown = ''; }
   drag(dx: number, dy: number) { this.yaw += dx * 0.008; this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.005, -0.05, 1.25); this.spin = THREE.MathUtils.clamp(dx * 0.35, -5, 5); this.rest = 0; }

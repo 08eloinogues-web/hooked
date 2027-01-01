@@ -102,7 +102,9 @@ export class PlayerController {
     sweep(climb ? (-into / ny) * dt * cs : s.vy * dt);
     // now and then the solver swallows a whole step against a floor that is merely flat; the same step without the downward press goes through
     if (grounded && s.vy <= 0 && hs > 0.3) { const m0 = this.cc.computedMovement(); if (Math.hypot(m0.x, m0.z) < hs * dt * cs * 0.6) { let wall = false; for (let i = 0; i < this.cc.numComputedCollisions(); i++) if (this.cc.computedCollision(i)!.normal1.y < 0.95) wall = true; if (!wall) sweep(0.002); } }
-    const mv = this.cc.computedMovement(), g = this.cc.computedGrounded(); s.x += mv.x; s.y += mv.y; s.z += mv.z; this.body.setNextKinematicTranslation({ x: s.x, y: s.y + FOOT, z: s.z });
+    // a kerb or a doorstep: the round foot rests on the edge and the solver stalls there, so lift it the last centimetres
+    let kerb = false; if (grounded && !climb && s.vy <= 0 && hs > 0.25) { const m0 = this.cc.computedMovement(); if (Math.hypot(m0.x, m0.z) < hs * dt * 0.75) { const h = this.ph.world.castRayAndGetNormal(new RAPIER.Ray({ x: s.x + (s.vx / hs) * 0.36, y: s.y + 0.5, z: s.z + (s.vz / hs) * 0.36 }, { x: 0, y: -1, z: 0 }), 0.49, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups(G.PLAYER, G.WORLD)), up = h && h.timeOfImpact > 0.16 && h.normal.y > 0.97 ? 0.5 - h.timeOfImpact : 0; if (up > 0.015) { kerb = true; sweep(Math.min(up + 0.012, 0.034)); } } }
+    const mv = this.cc.computedMovement(), g = this.cc.computedGrounded() || kerb; s.x += mv.x; s.y += mv.y; s.z += mv.z; this.body.setNextKinematicTranslation({ x: s.x, y: s.y + FOOT, z: s.z });
     const rvx = mv.x / dt, rvz = mv.z / dt; const block = sp > 0.6 && !(climb && (rvx * s.vx + rvz * s.vz) / (sp * sp) > cs - 0.3) ? 1 - Math.min(1, (rvx * s.vx + rvz * s.vz) / (sp * sp)) : 0; if (block > 0.05) { s.vx = THREE.MathUtils.lerp(s.vx, rvx, 0.5); s.vz = THREE.MathUtils.lerp(s.vz, rvz, 0.5); }
     if (!grounded && s.vy > 0 && mv.y < s.vy * dt * 0.4) s.vy = 0;
     // pushing: contact with a loose prop ahead while driving forward

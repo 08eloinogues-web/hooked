@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { CRISTALES, Cristal as CristalId, PRODUCTS } from '../../org/catalog';
-import { mach, org, useRaw, working } from '../../org/org';
+import { mach, org, useRaw, util, working } from '../../org/org';
 import type { Handle, Point, Socket } from '../hands/Hands';
 import { clamp } from '../Stage';
 import { canto, Trozos } from './Trozos';
@@ -82,7 +82,7 @@ export class Cristal extends Modulo {
     // la costra y su veta, que canta cuando el golpe es el justo
     this.esquirlas.tick(dt); this.polvillo.tick(dt); const tallo = H.busy?.t === 'point' ? this.costra.find((q) => H.busy?.o === q.p) : undefined, w = tallo ? this.alza : 0; this.brazoV += (w - this.brazoV) * (w < this.brazoV ? 0.55 : 0.4); if (tallo) { const f = Math.abs(this.alza - tallo.ideal); h.audio.loop('tambor', this.alza > 0.05 ? 0.045 + clamp(1 - f * 5) * 0.05 : 0, Math.min(0.99, this.alza * 0.8 + 0.1) + Math.floor(Math.min(14, f * 30))); this.tallaba = true; } else if (this.tallaba) { this.tallaba = false; h.audio.loop('tambor', 0); }
     for (const q of this.costra) { q.g.visible = this.fase === 'pulir' && !!this.atril.by && q.p.v < 1; if (!q.g.visible) continue; const k = q === tallo ? clamp(1 - Math.abs(this.alza - q.ideal) / 0.24) : 0; (q.veta.material as THREE.MeshBasicNodeMaterial).color.set(HAZ[this.p_]).multiplyScalar(0.4 + Math.sin(this.t * 2 + q.ideal * 9) * 0.08 + k * k * 5); }
-    if (this.fase === 'pulir' && this.atril.by && this.pelado && this.frota.every((f) => f.v >= 1) && this.b.manda && !this.cerrando) { this.cerrando = true; const at = this.mw(0, 1.05, 0.05); h.fx.spark(at.x, at.y, at.z, 36, 3); h.audio.sting('good'); const n = (mach('prisma') >= 3 ? 3 : 2) * this.b.doble; const q = this.notas.foco * 0.32 + this.notas.memoria * 0.2 + this.notas.golpe * 0.26 + this.notas.talla * 0.22; h.after(0.9, () => { this.cerrando = false; this.b.produced(this.p_, this.nota(q), n, [at.x, at.y, at.z]); this.ensucia(0.18); this.va('vacia'); }); }
+    if (this.fase === 'pulir' && this.atril.by && this.pelado && this.frota.every((f) => f.v >= 1) && this.b.manda && !this.cerrando) { this.cerrando = true; const at = this.mw(0, 1.05, 0.05); h.fx.spark(at.x, at.y, at.z, 36, 3); h.audio.sting('good'); const n = (mach('prisma') >= 3 ? 3 : 2) * this.b.doble; const q = this.notas.foco * 0.32 + this.notas.memoria * 0.2 + this.notas.golpe * 0.26 + this.notas.talla * 0.22 + (util('lente') ? 0.08 : 0); h.after(0.9, () => { this.cerrando = false; this.b.produced(this.p_, this.nota(q), n, [at.x, at.y, at.z]); this.ensucia(0.18); this.va('vacia'); }); }
     this.aviso += dt;
   }
   guia(): Guia | null {

@@ -1,6 +1,7 @@
 import { Store } from '../core/store';
 import type { Entry } from '../org/org';
 import type { PersonId } from '../org/catalog';
+import type { TiendaId } from '../org/tiendas';
 
 export type Screen = 'loading' | 'cover' | 'menu' | 'play' | 'paused' | 'error';
 export type PromptKey = 'interact' | 'action' | 'jump' | 'sprint' | 'move' | 'look' | 'hold' | 'turn' | 'trazo' | 'updown' | 'pull' | 'rotate' | 'leave' | 'aim' | 'phone' | 'bolsa' | 'recarga' | 'guardar' | 'drive' | 'handbrake' | 'yes' | 'no' | 'click' | 'quarter' | 'tip' | 'crouch' | 'view';
@@ -17,7 +18,7 @@ export interface Night { day: number; in: number; out: number; made: number; wag
 export interface UiState {
   screen: Screen; settings: boolean; progress: number; prompts: Prompt[]; zone: string; zoneId: number; device: 'keys' | 'pad'; backend: string; quality: string; entering: boolean; error: string;
   phase: Phase; line: { id: number; who: string; role: string; text: string; hold: number } | null; tasks: TaskView[]; meter: { label: string; v: number; lo?: number; hi?: number } | null;
-  /** alguien llama */ llamada: { who: PersonId; n: number } | null; /** quién está escribiendo */ escribe: PersonId[]; clock: string; banner: { id: number; text: string; hot: boolean } | null; card: { top: string; title: string; note: string } | null; phone: boolean; /** el móvil sube hasta la vista, o ya está delante */ enMano: '' | 'sube' | 'lista'; /** por dónde se abre */ pagina: { app: string; id?: string } | null; /** lo que se ha marcado en el mapa */ meta: string; /** el inventario abierto */ bolsa: boolean; /** los recibos de hoy, en la mano */ recibo: boolean; dialogo: Dialogo | null; /** la pistola en la mano */ arma: { balas: number; cargadores: number; apunta: boolean; recarga: number; abre: number } | null; /** velocidad al volante, en km/h */ coche: { v: number; chapa: number } | null; toast: { id: number; top: string; title: string; text: string } | null;
+  /** alguien llama */ llamada: { who: PersonId; n: number } | null; /** quién está escribiendo */ escribe: PersonId[]; clock: string; banner: { id: number; text: string; hot: boolean } | null; card: { top: string; title: string; note: string } | null; phone: boolean; /** el móvil sube hasta la vista, o ya está delante */ enMano: '' | 'sube' | 'lista'; /** por dónde se abre */ pagina: { app: string; id?: string } | null; /** lo que se ha marcado en el mapa */ meta: string; /** el inventario abierto */ bolsa: boolean; /** los recibos de hoy, en la mano */ recibo: boolean; /** lo que se mira en una tienda */ tienda: { id: TiendaId | 'autos'; sel: string } | null; /** delante del espejo; `mio`, con ropa ya pagada */ probador: { mio: boolean; cat: string; n: number } | null; dialogo: Dialogo | null; /** la pistola en la mano */ arma: { balas: number; cargadores: number; apunta: boolean; recarga: number; abre: number } | null; /** velocidad al volante, en km/h */ coche: { v: number; chapa: number } | null; toast: { id: number; top: string; title: string; text: string } | null;
   /** el día que se acaba de cerrar */ night: Night | null; alert: string;
   /** quién más está en la partida */
   /** una escena en marcha: subtítulo y rótulo */ cine: { id: number; who: string; text: string; hold: number; tu: boolean; rotulo: [string, string] | null; skip: boolean } | null;
@@ -26,5 +27,5 @@ export interface UiState {
   hand: { label: string; v: number; band: [number, number] | null; kind: string; busy: boolean; mudo?: boolean } | null; pop: { id: number; text: string; good: boolean } | null;
 }
 /** Todo lo que la interfaz sabe del juego. */
-export const IDLE = { phase: '' as Phase, line: null, tasks: [], meter: null, clock: '', banner: null, card: null, night: null, alert: '', phone: false, enMano: '' as '' | 'sube' | 'lista', pagina: null, meta: '', bolsa: false, recibo: false, dialogo: null, llamada: null, escribe: [] as PersonId[], cine: null, arma: null, coche: null, toast: null, hand: null, pop: null };
+export const IDLE = { phase: '' as Phase, line: null, tasks: [], meter: null, clock: '', banner: null, card: null, night: null, alert: '', phone: false, enMano: '' as '' | 'sube' | 'lista', pagina: null, meta: '', bolsa: false, recibo: false, tienda: null, probador: null, dialogo: null, llamada: null, escribe: [] as PersonId[], cine: null, arma: null, coche: null, toast: null, hand: null, pop: null };
 export const ui = new Store<UiState>({ screen: 'loading', settings: false, progress: 0, prompts: [], zone: '', zoneId: 0, device: 'keys', backend: '', quality: '', entering: false, error: '', coop: false, crew: { status: 'off', code: '', reach: '', mates: [] }, ...IDLE });

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { PRODUCTS, Resina as ResinaId, RESINAS } from '../../org/catalog';
-import { mach, org, useRaw, working } from '../../org/org';
+import { mach, org, useRaw, util, working } from '../../org/org';
 import type { Prop } from '../../physics/Props';
 import type { Point, Socket } from '../hands/Hands';
 import { clamp } from '../Stage';
@@ -108,7 +108,7 @@ export class Resina extends Modulo {
     this.gira += this.w * dt * 17; this.plato.rotation.y = this.s.yaw + this.gira; this.rueda.rotation.z = -this.gira; h.audio.loop('torno', h.dist(this.s.x, this.s.z) < 7 ? this.w * 0.2 : 0, this.w); const c = this.v(V(), PX, 0, 0); for (const m of this.malla) { m.position.set(c.x, 0, c.z); m.rotation.y = this.s.yaw + this.gira; }
     if (mia !== this.prensa) this.baja = Math.max(0, this.baja - dt * 2.2); const y = this.selloY; this.sello.position.copy(this.v(V(), SX, y, 0)); this.sello.rotation.y = this.s.yaw + this.ang; const b = this.yunque.by, ok = b && this.sellada[b.net!] === undefined; (this.brillo.material as THREE.SpriteMaterial).opacity = ok ? (this.hondo > 0.05 ? (this.hondo > 0.4 && this.hondo < 0.8 ? 0.75 : 0.25) : Math.abs(this.ang) < this.fino ? 0.3 : 0.04) : 0; if (b) { const q = this.hondo; b.scale.set(1 + q * 0.06, 1 - q * 0.2, 1 + q * 0.06); b.moving = true; }
     if (this.fase === 'sellar') for (let i = 0; i < this.nP; i++) { const o = this.H.names.get(`rs.${this.n}.${i}`); if (o && o !== b && o.scale.x !== 1) { o.scale.set(1, 1, 1); o.moving = true; } }
-    if (this.fase === 'sellar' && this.b.manda && !this.cerrando && this.bandeja.slice(0, this.nP).every((s) => s.by)) { this.cerrando = true; h.after(1, () => { this.cerrando = false; if (this.fase !== 'sellar') return; const L = Object.values(this.sellada), q = this.suma.forma * 0.5 + this.suma.corte * 0.2 + (L.reduce((a, v) => a + v, 0) / Math.max(1, L.length)) * 0.3 + (mach('torno') - 1) * 0.03; this.b.produced(this.p_, this.nota(q), this.nP * this.b.doble, this.p(0.52, 1.1, 0.1)); this.ensucia(0.2); this.va('vacia'); }); }
+    if (this.fase === 'sellar' && this.b.manda && !this.cerrando && this.bandeja.slice(0, this.nP).every((s) => s.by)) { this.cerrando = true; h.after(1, () => { this.cerrando = false; if (this.fase !== 'sellar') return; const L = Object.values(this.sellada), q = this.suma.forma * 0.5 + this.suma.corte * 0.2 + (L.reduce((a, v) => a + v, 0) / Math.max(1, L.length)) * 0.3 + (mach('torno') - 1) * 0.03 + (util('galibo') ? 0.08 : 0); this.b.produced(this.p_, this.nota(q), this.nP * this.b.doble, this.p(0.52, 1.1, 0.1)); this.ensucia(0.2); this.va('vacia'); }); }
   }
   guia(): Guia | null {
     if (!working('torno')) return null; const s = org.get(), o: Prop | null = this.H.held; if (this.fase === 'vacia') { const masa = o?.kind.startsWith('masa'); return RESINAS.some((p) => s.raws[PRODUCTS[p].raw]) ? { text: masa ? 'Centra la masa en el plato' : 'Coge una masa', spot: masa ? this.p(PX, 1.15, 0) : this.p(-0.52, 1.12, 0.05) } : { text: 'Compra masas de resina con el móvil', spot: null }; }

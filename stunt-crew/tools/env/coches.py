@@ -15,6 +15,9 @@ MODELOS = {
  # deportivo bajo y ancho
  'deportivo': dict(L=4.45,W=.965,H=1.24,xn=2.22,xt=-2.18,xf=1.34,xr=-1.27,RW=.345,B=-.28,cowl=.94,head=.12,C=-.80,rr=-.92,dk=-1.72,Wr=.545,belt=[(-2.2,.90),(-1.25,.885),(-.4,.82),(.9,.78)],hood=[(.9,.82),(1.35,.81),(1.8,.70),(2.22,.55)],deck=[(-2.2,.90),(-1.72,.935)],
    plan=[(-2.18,.86),(-2.0,.94),(-1.3,1.0),(-.5,.965),(.4,.965),(1.35,1.0),(1.85,.92),(2.22,.76)],cara=(.02,.03,.02,-.03,-.12),cola=(-.10,-.03,.0,.0,-.02),z=(.14,.27,.39,.47),nervio=.6,puertas=3,llanta='turbina',caida=.10,hombro=.06,flare=.035,cubre=.09,bow=.17),
+ # gran turismo: capó largo, cabina atrás y cola corta
+ 'gran': dict(L=4.74,W=.955,H=1.335,xn=2.46,xt=-2.24,xf=1.54,xr=-1.26,RW=.365,B=-.40,cowl=.82,head=-.02,C=-.92,rr=-1.12,dk=-1.80,Wr=.56,belt=[(-2.3,.955),(-1.25,.945),(-.4,.90),(.9,.865)],hood=[(.78,.905),(1.5,.89),(2.05,.80),(2.46,.645)],deck=[(-2.3,.94),(-1.80,.985)],
+   plan=[(-2.24,.82),(-2.02,.93),(-1.3,1.0),(-.5,.962),(.5,.958),(1.5,.995),(2.05,.90),(2.46,.72)],cara=(-.02,.02,.02,-.02,-.08),cola=(-.08,-.02,.01,.0,-.03),z=(.155,.30,.44,.545),nervio=.7,puertas=3,llanta='radios',caida=.09,hombro=.055,flare=.03,bow=.15),
  # todocamino
  'suv': dict(L=4.70,W=.955,H=1.74,xn=2.32,xt=-2.32,xf=1.42,xr=-1.42,RW=.385,B=-.02,cowl=1.06,head=.44,C=-1.12,rr=-1.98,dk=-2.22,Wr=.665,belt=[(-2.4,1.16),(-1.2,1.135),(1.0,1.09)],hood=[(.9,1.13),(1.7,1.09),(2.15,1.0),(2.32,.90)],deck=[(-2.4,1.19),(-2.2,1.22)],
    plan=[(-2.32,.84),(-2.15,.93),(-1.7,.98),(-.8,1),(1.0,1),(1.7,.98),(2.12,.89),(2.32,.78)],cara=(-.07,.01,.02,.01,-.02),cola=(-.05,.02,.02,.0,-.04),z=(.29,.46,.64,.745),nervio=.8,puertas=5,llanta='cinco',caida=.05,barras=True,plastico=True),
@@ -68,6 +71,7 @@ def rueda(k, est, R=.33, w=.21):
     if est == 'cinco':
         for i in range(5): a = 2*PI*i/5+PI/2; radio(a,a,.075,.052); [radio(a+s*.10,a+s*.30,.03,.024,-.004) for s in SY]
     elif est == 'diez': [radio(2*PI*i/10,2*PI*i/10,.034,.026) for i in range(10)]
+    elif est == 'radios': [radio(2*PI*i/7+q,2*PI*i/7+q*.35,.026,.022) for i in range(7) for q in (-.17,.17)]
     elif est == 'turbina': [radio(2*PI*i/9,2*PI*i/9+.38,.036,.05) for i in range(9)]
     else:
         k.lathe('llanta',[(0,yf-.01),(r0*.42,yf-.01),(r0*.52,yf+.012),(r0*.66,yf-.004),(r0*.93,yf-.03)],36,axis=1); [k.lathe('car_trim',[(0,yf+.006),(.022,yf+.006)],10,(math.cos(a)*r0*.72,0,math.sin(a)*r0*.72),axis=1) for a in np.arange(12)*PI/6]
@@ -91,7 +95,7 @@ def asiento(k, x, y, w=.50, banco=False, alto=1.):
 def viste(k, c, kind):
     d = c.d; S = c.S; pick = lambda f: [n for n in c.cells if f(n)]; side = lambda n: n[0] not in ('F','T'); num = d['puertas']; van = kind in ('furgoneta','camion')
     faro = {('F',5,3),('F',6,3),(0,3)}; piloto = {('T',5,3),('T',6,3),(12,3)} if not van else {('T',5,3),('T',5,2)}
-    reja = {('F',7,3),('F',8,3)}|({('F',7,2),('F',8,2)} if kind in ('suv','berlina','furgoneta','camion') else set()); toma = {('F',7,0),('F',8,0)}|({('F',6,0)} if kind not in ('turismo','suv','taller') else set())|({('F',7,1),('F',8,1)} if kind in ('turismo','suv','taller') else set())|({('F',5,0),('F',5,1),('F',7,1),('F',8,1)} if kind == 'deportivo' else set())
+    reja = {('F',7,3),('F',8,3)}|({('F',7,2),('F',8,2)} if kind in ('suv','berlina','gran','furgoneta','camion') else set()); toma = {('F',7,0),('F',8,0)}|({('F',6,0)} if kind not in ('turismo','suv','taller') else set())|({('F',7,1),('F',8,1)} if kind in ('turismo','suv','taller') else set())|({('F',5,0),('F',5,1),('F',7,1),('F',8,1)} if kind == 'deportivo' else set())
     V = {'par': [(5,r) for r in (6,7,8)], 'luna': [(10,r) for r in (6,7,8)] if not van else [], 'd1': [(6,5)], 'd2': [(8,5)] if num == 5 else [], 'q': [(9,5)] if kind in ('suv','turismo','berlina','taller') else [], 'd3': [(8,5)] if num == 3 else []}
     win = {q for v in V.values() for q in v}; pil = {(7,5)}|({(5,5)} if True else set())
     RUE = (c.xf,c.xr); bajo = d.get('plastico')
@@ -135,7 +139,7 @@ def viste(k, c, kind):
     for q in reja|toma:
         for sy in SY:
             n = (*q,sy); c.patch('car_trim',[n],4,4,-.045); m = 4 if q in reja else 3
-            for i in range(m): v = (i+.5)/m; c.patch('car_cromo' if q in reja and kind in ('berlina','suv') else 'car_trim',[n],6,1,-.006,(0,v-.07,1,v+.07)); c.patch('car_trim',[n],6,1,-.03,(0,v-.10,1,v-.07))
+            for i in range(m): v = (i+.5)/m; c.patch('car_cromo' if q in reja and kind in ('berlina','suv','gran') else 'car_trim',[n],6,1,-.006,(0,v-.07,1,v+.07)); c.patch('car_trim',[n],6,1,-.03,(0,v-.10,1,v-.07))
             for e in ((0,0,1,.05),(0,.95,1,1)): c.patch('car_trim',[n],6,1,.001,e)
     # juntas, tiradores, molduras
     xw = c.xf-c.RA-.02; B = d['B']; zb = lambda x: float(np.interp(x,[p[0] for p in d['belt']],[p[1] for p in d['belt']])); z0 = d['z'][0]+.10; xr = c.xr+c.RA; A = xw-.13
@@ -167,11 +171,11 @@ def viste(k, c, kind):
     hx = lambda x, y: c.top(x,y); cw = d['cowl']; xn, xt = d['xn'], d['xt']; W = d['W']
     for sy in SY if kind != 'taller' else (): c.seam(dens([(cw+.02,sy*W*.80),(xn-.42,sy*W*.76),(xn-.22,sy*W*.60)]),hx)
     kind == 'taller' or c.seam(dens([(xn-.22+.06*(1-(y/W/.6)**2),y) for y in np.linspace(-W*.6,W*.6,13)],.1),hx)
-    if kind in ('berlina','deportivo'): [c.seam(dens([(d['dk']-.10,sy*W*.72),(xt+.16,sy*W*.70)]),hx) for sy in SY]
+    if kind in ('berlina','deportivo','gran'): [c.seam(dens([(d['dk']-.10,sy*W*.72),(xt+.16,sy*W*.70)]),hx) for sy in SY]
     fr = lambda y, z: c.front(y,z,-1)
     if kind in ('turismo','suv','taller'):
         zz = d['belt'][0][1]; c.seam(dens([(-W*.62,zz-.02),(-W*.66,zz*.72),(-W*.5,d['z'][1]+.12),(W*.5,d['z'][1]+.12),(W*.66,zz*.72),(W*.62,zz-.02)]),fr)
-    if kind in ('berlina','deportivo'): c.seam(dens([(-W*.62,d['z'][2]+.03),(W*.62,d['z'][2]+.03)]),fr)
+    if kind in ('berlina','deportivo','gran'): c.seam(dens([(-W*.62,d['z'][2]+.03),(W*.62,d['z'][2]+.03)]),fr)
     if van: c.seam(dens([(0,d['z'][0]+.1),(0,2.0)]),fr); [c.seam(dens([(sy*W*.86,d['z'][0]+.12),(sy*W*.86,1.98)]),fr) for sy in SY]; (lambda h: h and k.box('car_trim',h[0]+np.array((-.012,0,0)),(.03,.05,.20),b=.01))(fr(-.09,1.06))
     # matrículas
     for sg in (1,-1):
@@ -182,7 +186,7 @@ def viste(k, c, kind):
         Q = [hx(lerp(cw+.03,cw-.04,t),lerp(y0,y1,t)*W) for t in np.linspace(0,1,7)]; Q = [p+n*.018 for p,n in [q for q in Q if q]]; k.sweep('car_trim',Q,.007,6) if len(Q) > 2 else None
     h = hx(d['rr']+.18,0)
     if h: p, n = h; k.lathe('car_paint',[(.05,-.02),(.045,.0),(.018,.045),(0,.05)],12,p)
-    for sy in ((1,-1) if kind in ('deportivo','berlina') else (1,)): k.lathe('car_cromo',[(.036,0),(.040,.01),(.040,.14),(.034,.14),(.032,.02)],16,(xt+.10,sy*W*.55,d['z'][0]+.02),axis=0); 
+    for sy in ((1,-1) if kind in ('deportivo','berlina','gran') else (1,)): k.lathe('car_cromo',[(.036,0),(.040,.01),(.040,.14),(.034,.14),(.032,.02)],16,(xt+.10,sy*W*.55,d['z'][0]+.02),axis=0); 
     k.box('car_well',((xn+xt)/2,0,d['z'][0]+.015),(d['L']-.80,W*1.60,.03),b=.004)
     if kind == 'deportivo':
         k.box('car_trim',(xt+.10,0,d['z'][0]+.02),(.22,W*1.3,.05),b=.012); [k.box('car_trim',(xt+.07,y,d['z'][0]+.045),(.20,.014,.07),b=.004) for y in (-.45,-.27,-.09,.09,.27,.45)]

@@ -8,6 +8,7 @@ from puerto import container, stack, crane, mast
 from rotulos import RR
 from fachadas import *
 from urbano import *
+import locales
 import oeste; from oeste import mark, MARKS, hierba
 PI = math.pi
 H = (64.0, 10.0, -50.0); V = (-96.0, -40.0, 30.0, 92.0); RW, LF = 4.0, 6.6         # media calzada y línea de fachada
@@ -38,7 +39,7 @@ def interior(k, w, d, room, door, win, name):
     for c,s in (((w/2,d+.0,2),(w,.3,4)),((0,d/2,2),(.3,d,4)),((w,d/2,2),(.3,d,4)),((door[0]/2,.09,2),(door[0],.2,4)),(((door[1]+w)/2,.09,2),(w-door[1],.2,4)),((w/2,d/2,h+2),(w,d,3.9))): k.col(c,s)
     k.col((w/2,d/2,-.4),(w,d,.84),tag='floor'); n = max(1,round(d/4.2))
     for i in range(n): y = d*(i+.5)/n; k.box('emis_int',(w/2,y,h-.05),(1.5,.24,.05),b=.01); k.box('cal_blanco',(w/2,y,h-.02),(1.6,.34,.05),b=.01); p = k.R@np.array((w/2,y,h-.14))+k.T; q = k.R@np.array((w/2,y,0))+k.T; INT.append((tuple(p),tuple(q),w))
-    fill(k,w,d); mark(k,'puerta_'+name,(door[0]+door[1])/2,-1.4,PAV,0); mark(k,'dentro_'+name,(door[0]+door[1])/2,1.5,.02,0)
+    fill(k,w,d); locales.apunta(k,name,w,d,h,door); mark(k,'puerta_'+name,(door[0]+door[1])/2,-1.4,PAV,0); mark(k,'dentro_'+name,(door[0]+door[1])/2,1.5,.02,0)
 def mostrador(k, x, y, L, rz=0, top='wood_dark', m='panel_wood'):
     with k.at(x,y,0,rz): k.box(m,(0,0,.5),(L,.55,1.0),b=.012); [k.box(m,(-L/2+(i+.5)*L/4,-.285,.5),(L/4-.12,.02,.74),b=.01) for i in range(4)]; k.box(top,(0,-.03,1.03),(L+.1,.68,.05),b=.014); k.col((0,0,.52),(L,.6,1.05))
 def estanteria(k, x, y, L, rz, rnd, kinds, hh=2.1, dep=.4):
@@ -90,6 +91,9 @@ def lavanderia(k,w,d):
     mark(k,'caja_lavanderia',w*.72,d-1.5,0,PI); mark(k,'mostrador_lavanderia',w*.72,d-2.0,0,PI); k.box('steel_dark',(w*.78,d-.5,.6),(.7,.5,1.2),b=.02); k.box('emis_led',(w*.78,d-.755,1.0),(.3,.01,.1)); k.col((w*.78,d-.5,.6),(.7,.5,1.2))
 def caseta_in(k,w,d):
     r = random.Random(8); estanteria(k,w*.42,d-.42,w*.65,0,r,('rollo','caja'),2.0); k.box('wood_plank',(.7,d*.4,.75),(.7,1.6,.05)); [k.box('wood_pine',(.7+sx*.28,d*.4+sy*.7,.37),(.06,.06,.74)) for sx in (-1,1) for sy in (-1,1)]; k.col((.7,d*.4,.4),(.7,1.6,.8)); mark(k,'mesa_caseta',1.6,d*.4,0,-PI/2)
+
+def vacio(k,w,d): pass                                             # lo amuebla el juego: src/world/locales
+def L_(w, h, mat, f, name, muro, suelo, sign=None, **q): return (w,h,mat,f,'local',{**({'sign':sign} if sign else {}),'room':(muro,suelo,vacio),'name':name,**q})
 
 # ------------------------------------------------------------------ calles
 def suelo(k):
@@ -195,14 +199,14 @@ def manzanas(k):
     # Barrio Viejo, sur: aquí empieza todo
     x0,x1 = X[0]; y0,y1 = YS; L = x1-x0; W = y1-y0
     r1 = [(8.6,10.6,'cal_ocre',2,'casa'),(9.4,9.9,'cal_verde',2,'local',{'sign':'ferreteria','room':('cal_blanco','baldosa',ferreteria),'name':'ferreteria'}),(3.4,0,'',0,'hueco'),(7.8,10.0,'cal_rosa',2,'tienda',{'sign':'puri','extra':casa_puri}),(6.4,12.6,'set_brick',3,'casa')]; r1.append((L-sum(c[0] for c in r1),10.4,'cal_blanco',2,'tienda',{'sign':'pan'}))
-    hilera(k,x1,y1,PI,r1,cab=(True,True)); hilera(k,x0,y0,0,relleno(L*.5,31,('farmacia','bazar'))+[(3.2,0,'',0,'hueco')]+relleno(L*.5-3.2,33,('estanco','empeno')),cab=(True,True)); hilera(k,x1,y0+D,PI/2,relleno(W-2*D,35,('fruta',))); hilera(k,x0,y1-D,-PI/2,relleno(W-2*D,37,('zapatos',)))
+    hilera(k,x1,y1,PI,r1,cab=(True,True)); hilera(k,x0,y0,0,relleno(9.3,31,('farmacia',))+[L_(10.9,9.9,'cal_ocre',2,'empeno','cal_teja','wood_floor','empeno',d=11.0),(3.2,0,'',0,'hueco')]+relleno(L-23.4,33,('estanco','bazar')),cab=(True,True)); hilera(k,x1,y0+D,PI/2,relleno(W-2*D,35,('fruta',))); hilera(k,x0,y1-D,-PI/2,relleno(W-2*D,37,('zapatos',)))
     # Barrio Viejo, norte
     y0,y1 = YN; W = y1-y0
     r2 = [(7.6,10.2,'cal_blanco',2,'casa'),(9.6,9.8,'cal_teja',2,'local',{'sign':'gamba','room':('cal_ocre','baldosa_bar',bar),'name':'bar'}),(3.2,0,'',0,'hueco'),(8.4,9.9,'cal_rosa',2,'local',{'sign':'lavanderia','room':('cal_blanco','baldosa',lavanderia),'name':'lavanderia'})]; r2 += relleno(L-sum(c[0] for c in r2),41,('pelu',))
-    hilera(k,x0,y0,0,r2,cab=(True,True)); hilera(k,x1,y1,PI,relleno(L,43,('libros','relojes','pizza')),cab=(True,True)); hilera(k,x1,y0+D,PI/2,relleno(W-2*D,45,('musica',))); hilera(k,x0,y1-D,-PI/2,relleno(W-2*D,47))
+    hilera(k,x0,y0,0,r2,cab=(True,True)); hilera(k,x1,y1,PI,relleno(10.4,43,('libros',))+[L_(9.6,9.8,'cal_gris',2,'oculta','plaster_old','baldosa_bar','relojes',d=11.0)]+relleno(7.0,44,('pizza',))+[L_(9.4,12.4,'cal_rosa',3,'piso','cal_blanco','wood_floor')]+relleno(L-36.4,45),cab=(True,True)); hilera(k,x1,y0+D,PI/2,relleno(W-2*D,45,('musica',))); hilera(k,x0,y1-D,-PI/2,relleno(W-2*D,47))
     # Centro: la plaza, con el museo al norte
     x0,x1 = X[1]; L = x1-x0
-    hilera(k,x1,y1,PI,relleno(L,51,('hotel','cine_no','libros')) if False else relleno(17,51,('hotel','cafe'),('ensanche',))+[(3.4,0,'',0,'hueco')]+[(15.5,13.2,'piedra',2,'casa',{'sign':'museo','signw':7.0,'st':'ensanche'})]+[(3.0,0,'',0,'hueco')]+relleno(L-17-3.4-15.5-3.0,53,('cafe','sastre'),('ensanche',)),cab=(True,True))
+    hilera(k,x1,y1,PI,relleno(L,51,('hotel','cine_no','libros')) if False else [L_(9.8,13.4,'cal_ocre',3,'cafe','cal_blanco','baldosa_bar','cafe',st='ensanche')]+relleno(7.2,51,('hotel',),('ensanche',))+[(3.4,0,'',0,'hueco')]+[(15.5,13.2,'piedra',2,'casa',{'sign':'museo','signw':7.0,'st':'ensanche'})]+[(3.0,0,'',0,'hueco')]+relleno(L-17-3.4-15.5-3.0,53,('sastre',),('ensanche',)),cab=(True,True))
     fuente(k,-5,28); reloj(k,-24,22.4); MARKS['fuente'] = [-5,.16,-28,0]
     for i,(x,y) in enumerate(((-29,20),(-29,28),(-29,36),(-17,20.5),(-17,37),(8,20.5),(8,37),(18,21),(18,29),(18,37),(-5,38.5))): arbol(k,x,y,r_(i),60+i,True,'platano' if i%3 else 'olmo')
     for x,y,rz in ((-11,24,PI),(1,24,PI),(-11,32.4,0),(1,32.4,0),(-24,29,PI/2),(13.5,29,-PI/2),(-24,34,PI/2),(13.5,24,-PI/2)): banco(k,x,y,rz)
@@ -212,12 +216,12 @@ def manzanas(k):
     # Alta Vega
     AV_ = ('ensanche','moderno','ensanche','viejo')
     x0,x1 = X[2]; L = x1-x0
-    r3 = [(8.6,12.4,'piedra',2,'casa',{'st':'ensanche'}),(9.8,10.2,'cal_verde',2,'local',{'st':'ensanche','sign':'ultra','room':('cal_blanco','baldosa',ultramarinos),'name':'ultra'}),(3.2,0,'',0,'hueco'),(15.0,11.6,'cal_teja',1,'casa',{'st':'ensanche','sign':'bingo','signw':8.0,'extra':bingo})]; r3 += relleno(L-sum(c[0] for c in r3),55,('joyas','clinica'),AV_)
-    hilera(k,x0,y0,0,r3,cab=(True,True)); hilera(k,x1,y1,PI,relleno(L,57,('muebles','movil','joyas','oficina'),AV_),cab=(True,True)); hilera(k,x1,y0+D,PI/2,relleno(W-2*D,59,('flores',),AV_)); hilera(k,x0,y1-D,-PI/2,relleno(W-2*D,61,('musica','clinica'),AV_))
+    r3 = [(8.6,12.4,'piedra',2,'casa',{'st':'ensanche'}),(9.8,10.2,'cal_verde',2,'local',{'st':'ensanche','sign':'ultra','room':('cal_blanco','baldosa',ultramarinos),'name':'ultra'}),(3.2,0,'',0,'hueco'),(15.0,11.6,'cal_teja',1,'casa',{'st':'ensanche','sign':'bingo','signw':8.0,'extra':bingo})]; r3.append(L_(L-sum(c[0] for c in r3),14.2,'piedra',3,'ropa','cal_blanco','floor_pulido','ropa',st='moderno'))
+    hilera(k,x0,y0,0,r3,cab=(True,True)); hilera(k,x1,y1,PI,relleno(16.0,57,('muebles','joyas'),AV_)+[L_(9.8,13.6,'cal_blanco',3,'oficina','panel_wood','wood_floor','oficina',st='ensanche')]+relleno(L-25.8,58,('clinica','movil'),AV_),cab=(True,True)); hilera(k,x1,y0+D,PI/2,relleno(W-2*D,59,('flores',),AV_)); hilera(k,x0,y1-D,-PI/2,relleno(W-2*D,61,('musica','clinica'),AV_))
     # Alta Vega sur: club de tiro, coches y aparcamiento
     y0,y1 = YS
-    r4 = relleno(11,63,('flores',),AV_)+[(8.4,9.4,'cal_gris',2,'local',{'sign':'tiro','room':('panel_int','cemento',tiro),'name':'tiro','d':23.0})]+[(3.4,0,'',0,'hueco')]; r4 += relleno(L-sum(c[0] for c in r4),65,('optica','movil'),AV_)
-    hilera(k,x1,y1,PI,r4,cab=(True,True)); aparcamiento(k); poligono(k); muelle(k)
+    r4 = relleno(11,63,('flores',),AV_)+[(8.4,9.4,'cal_gris',2,'local',{'sign':'tiro','room':('panel_int','cemento',tiro),'name':'tiro','d':23.0})]+[(3.4,0,'',0,'hueco')]; r4.append(L_(12.6,11.2,'aplacado',2,'cultivo','set_brick','cemento','cultivo',st='moderno',d=13.6)); r4 += relleno(L-sum(c[0] for c in r4),65,('optica','movil'),AV_)
+    hilera(k,x1,y1,PI,r4,cab=(True,True)); aparcamiento(k); poligono(k); muelle(k); locales.sueltos(k,mark,LAMPS,INT,farola)
     # el cierre del pueblo: casas mirando hacia dentro
     hilera(k,V[0]-LF,H[2]+LF,PI/2,relleno(H[1]-10.2-H[2]-LF,71,('fruta','relojes','pelu','zapatos')),7,cab=(True,True)); hilera(k,V[0]-LF,H[1]+10.2,PI/2,relleno(H[0]-LF-H[1]-10.2,72,('cafe','libros')),7,cab=(True,True)); hilera(k,V[3]+LF,H[0]+LF,-PI/2,relleno(H[0]-H[2]+2*LF,73,('sastre','libros','flores','trasteros'),AV_),7,cab=(True,True)); hilera(k,V[0]-LF,H[0]+LF,0,relleno(V[3]-V[0]+2*LF,75,('hotel','farmacia','joyas','optica','pan','musica','fruta','cine_s'),('viejo','ensanche','viejo')),7,cab=(True,True))
     oeste.gasolinera(k); oeste.bloques(k,hilera); oeste.parque(k); oeste.afueras(k)
@@ -242,9 +246,9 @@ def puesto(k, x, y):
 def aparcamiento(k):
     for i in range(8): k.sheet('line_white',(41.5+i*5,-41.0,.006),(.12,0,0),(0,5.0,0),1,2)
     for i in range(8): k.sheet('line_white',(41.5+i*5,-27.0,.006),(.12,0,0),(0,5.0,0),1,2)
-    with k.at(82.2,-33,0,-PI/2): k.box('cal_gris',(0,1.6,1.5),(9,3,3),b=.02); k.box('concrete',(0,1.4,3.08),(9.6,3.8,.18),b=.02); glass(k,'escaparate',(-3.6,.08,.8),(4.6,0,0),(0,0,1.7)); k.box('puerta_azul',(2.8,.06,1.15),(1.1,.1,2.3),b=.01); k.box('letrero',(0,-.02,3.5),(5.4,.12,.72),b=.02); rot(k,'autos',(0,-.09,3.5),5.0); k.col((0,1.6,1.5),(9,3,3)); mark(k,'autos',.6,-1.6,0,0)
+    with k.at(82.2,-33,0,-PI/2): k.box('cal_gris',(0,1.6,1.5),(9,3,3),b=.02); k.box('concrete',(0,1.4,3.08),(9.6,3.8,.18),b=.02); glass(k,'escaparate',(-3.6,.08,.8),(4.6,0,0),(0,0,1.7)); k.box('puerta_azul',(2.8,.06,1.15),(1.1,.1,2.3),b=.01); k.col((0,1.6,1.5),(9,3,3)); mark(k,'autos',.6,-1.6,0,0)
     for i in range(6): mark(k,f'plaza_venta{i}',44+i*5,-24.4,0,0); mark(k,f'plaza_libre{i}',44+i*5,-38.4,0,PI)
-    farola(k,41,-31,-PI/2); farola(k,61,-20.9,0) 
+    farola(k,41,-31,-PI/2); farola(k,63.4,-20.9,0) 
     for i in range(9): x = 40.8+i*5.1; pbox(k,'steel_galv',(x,-43.0,.55),(.07,.07,.8)); i < 8 and pbox(k,'steel_galv',(x+2.55,-43.0,.85),(5.1,.05,.18)) if i not in (3,) else None
 def poligono(k):
     # taller, con el portón siempre abierto
@@ -268,7 +272,7 @@ def poligono(k):
     for y0,y1,x in ((-22.4,1.9,-18.5),(-22.4,1.9,23.2)): k.grp = 'lm'; [k.sheet('set_brick',(x+s*.12,y0 if s > 0 else y1,0),(0,s*(y1-y0),0),(0,0,2.3),2,1) for s in (1,-1)]; k.grp = 'vc'; pbox(k,'concrete',(x,(y0+y1)/2,2.36),(.36,y1-y0+.1,.14)); k.col((x,(y0+y1)/2,1.2),(.3,y1-y0,2.5))
     for s,x in ((-1,-3.2),(1,11.2)): k.box('concrete',(x,1.9,1.35),(.5,.5,2.7),b=.03)
     k.box('steel_dark',(4,1.9,5.0),(15,.3,.3),b=.03); [k.box('steel_dark',(4+s*7.3,1.9,2.5),(.24,.24,5.0),b=.02) for s in (-1,1)]; k.box('letrero',(4,1.72,5.7),(8.2,.14,1.2),b=.02); rot(k,'norte',(4,1.80,5.7),7.8,(-1,0,0)); rot(k,'norte',(4,1.645,5.7),7.8)
-    for x,y in ((-17.4,-19),(21.8,-19)): farola(k,x,y,0)
+    for x,y in ((-6.9,-21.4),(12.2,-21.4)): farola(k,x,y,0)
     mark(k,'patio',4,-1,0,PI); mark(k,'iker',-6,0.2,0,PI)
     # la nave: fachada al muelle y portón
     x0,x1,y0,y1,h = -17.6,23.2,H[2]+LF,-22.9,9.6; k.grp = 'lm'; w = x1-x0
@@ -377,4 +381,4 @@ def build():
     for f in (suelo, manzanas, calle_vida, mobiliario, lejos): f(k); assert not k.stack, f.__name__
     return k
 LAMP_W = 560
-ALB = dict(aplacado=(.42,.40,.36), cesped=(.085,.13,.04), albero=(.42,.31,.18), seto=(.06,.11,.03), zinc=(.3,.31,.32), naranja=(.7,.28,.03), pintura=(.4,.4,.4), rotulo_luz=(.4,.4,.4), semaforo_off=(.03,.03,.03), car_pantalla=(.02,.03,.06), lejos_b=(.4,.39,.37), lejos_c=(.34,.24,.18), calzada=(.075,.075,.08), baldosa=(.3,.28,.25), adoquin=(.2,.18,.16), cemento=(.24,.235,.225), bordillo=(.32,.31,.29), cal_ocre=(.55,.38,.18), cal_teja=(.45,.2,.11), cal_blanco=(.66,.63,.56), cal_rosa=(.56,.34,.27), cal_gris=(.36,.37,.37), cal_verde=(.3,.38,.29), zocalo=(.25,.24,.22), teja=(.42,.17,.09), piedra=(.42,.38,.31), corteza=(.12,.085,.06), follaje=(.09,.16,.045), lejos=(.2,.21,.23), monte=(.1,.13,.09), persiana=(.34,.33,.3), contra=(.08,.14,.11), puerta_verde=(.04,.12,.08), puerta_azul=(.05,.12,.22), puerta_roja=(.32,.05,.035), letrero=(.03,.035,.035), agua=(.05,.1,.11), baldosa_bar=(.3,.2,.14), ventana=(.05,.06,.07), escaparate=(.1,.08,.06), soil=(.03,.02,.013), terracotta=(.42,.155,.075), decal3=(.4,.4,.4), brass=(.5,.36,.16), glaze=(.05,.16,.2), duck=(.8,.5,.05), paper=(.7,.68,.62), rubber_tyre=(.03,.03,.03), car_glass=(.02,.02,.02), car_trim=(.02,.02,.02), wood_floor=(.2,.12,.06), cont_rust=(.24,.075,.035), cont_navy=(.035,.06,.095), cont_bone=(.46,.43,.37), cont_char=(.05,.053,.057), cont_red=(.42,.06,.03), cont_grey=(.17,.19,.2), panel_wood=(.05,.088,.076), plaster_old=(.5,.45,.36), line_white=(.5,.49,.45), decal2=(.4,.4,.4))
+ALB = dict(aplacado=(.42,.40,.36), cesped=(.085,.13,.04), albero=(.42,.31,.18), seto=(.06,.11,.03), zinc=(.3,.31,.32), naranja=(.7,.28,.03), pintura=(.4,.4,.4), rotulo_luz=(.4,.4,.4), semaforo_off=(.03,.03,.03), car_pantalla=(.02,.03,.06), lejos_b=(.4,.39,.37), lejos_c=(.34,.24,.18), calzada=(.075,.075,.08), baldosa=(.3,.28,.25), adoquin=(.2,.18,.16), floor_pulido=(.3,.295,.285), cemento=(.24,.235,.225), bordillo=(.32,.31,.29), cal_ocre=(.55,.38,.18), cal_teja=(.45,.2,.11), cal_blanco=(.66,.63,.56), cal_rosa=(.56,.34,.27), cal_gris=(.36,.37,.37), cal_verde=(.3,.38,.29), zocalo=(.25,.24,.22), teja=(.42,.17,.09), piedra=(.42,.38,.31), corteza=(.12,.085,.06), follaje=(.09,.16,.045), lejos=(.2,.21,.23), monte=(.1,.13,.09), persiana=(.34,.33,.3), contra=(.08,.14,.11), puerta_verde=(.04,.12,.08), puerta_azul=(.05,.12,.22), puerta_roja=(.32,.05,.035), letrero=(.03,.035,.035), agua=(.05,.1,.11), baldosa_bar=(.3,.2,.14), ventana=(.05,.06,.07), escaparate=(.1,.08,.06), soil=(.03,.02,.013), terracotta=(.42,.155,.075), decal3=(.4,.4,.4), brass=(.5,.36,.16), glaze=(.05,.16,.2), duck=(.8,.5,.05), paper=(.7,.68,.62), rubber_tyre=(.03,.03,.03), car_glass=(.02,.02,.02), car_trim=(.02,.02,.02), wood_floor=(.2,.12,.06), cont_rust=(.24,.075,.035), cont_navy=(.035,.06,.095), cont_bone=(.46,.43,.37), cont_char=(.05,.053,.057), cont_red=(.42,.06,.03), cont_grey=(.17,.19,.2), panel_wood=(.05,.088,.076), plaster_old=(.5,.45,.36), line_white=(.5,.49,.45), decal2=(.4,.4,.4))

@@ -7,22 +7,24 @@ import { Animator } from '../player/Animator';
 import { Cara } from '../player/Cara';
 import { CrewModel } from '../player/CrewModel';
 import { dressCrew } from '../player/crewMaterials';
+import { Vestuario } from '../player/Vestuario';
+import { Aspecto, DE_SERIE } from '../org/ropa';
 import type { Mode, P3 } from '../player/PlayerController';
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const MODES: Mode[] = ['ground', 'air', 'recover', 'seat'];
 export const GESTURES: Gesture[] = ['', 'wave', 'clap', 'shrug', 'facepalm', 'cheer', 'point'];
-const DYE: Record<string, [number, number, number]> = { look_gris: [0.03, 0.031, 0.034], look_cuero: [0.012, 0.011, 0.01], look_traje: [0.016, 0.019, 0.026] };
 export interface Body { x: number; y: number; z: number; vx: number; vz: number; yaw: number; speed: number; mode: number; lands: number; hit: number; carry: number; look: number; pitch: number; bend: number; L: P3 | null; R: P3 | null; gest: number; soft: boolean; /** el coche que lleva: número, sitio, giro, velocidad y volante */ auto: number[] | null }
 
 /** Otra persona en la partida: the same body and the same animator, led by what their own game says they are doing. */
 export class Mate {
-  s = blank(); private m: CrewModel; private cara: Cara; private anim: Animator; private fx: ReturnType<typeof dressCrew>; private to: Body | null = null; private fresh = true; private t = 0; private look = ''; visible = false; name = '';
+  s = blank(); private m: CrewModel; private cara: Cara; private anim: Animator; private fx: ReturnType<typeof dressCrew>; private to: Body | null = null; private fresh = true; private t = 0; private look = ''; private ropa: Vestuario; visible = false; name = '';
   constructor(crew: THREE.Object3D, tex: Record<string, THREE.Texture>, ph: Physics, private scene: THREE.Object3D) {
-    const c = clone(crew); this.fx = dressCrew(c as THREE.Group, tex); this.cara = new Cara(c); this.m = new CrewModel(c); this.anim = new Animator(this.m, (x, y, z) => { const h = ph.world.castRay(new RAPIER.Ray({ x, y: y + 0.55, z }, { x: 0, y: -1, z: 0 }), 1.1, true, undefined, groups(G.PLAYER, G.WORLD | G.SOFT)); return h ? y + 0.55 - h.timeOfImpact : null; });
+    const c = clone(crew); this.fx = dressCrew(c as THREE.Group, tex); this.ropa = new Vestuario(c, this.fx); void this.ropa.pon(DE_SERIE()); this.cara = new Cara(c); this.m = new CrewModel(c); this.anim = new Animator(this.m, (x, y, z) => { const h = ph.world.castRay(new RAPIER.Ray({ x, y: y + 0.55, z }, { x: 0, y: -1, z: 0 }), 1.1, true, undefined, groups(G.PLAYER, G.WORLD | G.SOFT)); return h ? y + 0.55 - h.timeOfImpact : null; });
     this.m.root.visible = false; scene.add(this.m.root);
   }
-  wear(look: string) { if (look === this.look) return; this.look = look; const d = DYE[look]; this.fx.dye(...(d ?? [1, 1, 1]) as [number, number, number], !!d); }
+  /** Se viste como diga su partida. */
+  wear(a: Aspecto) { const k = JSON.stringify(a); if (k === this.look) return; this.look = k; void this.ropa.pon(a); }
   hear(b: Body | null) { if (!b) { this.to = null; this.fresh = true; return; } this.to = b; if (this.fresh || Math.hypot(b.x - this.s.x, b.z - this.s.z) > 4) { Object.assign(this.s, { x: b.x, y: b.y, z: b.z, yaw: b.yaw }); this.anim.reset(); this.fresh = false; } }
   tick(dt: number) {
     const b = this.to, s = this.s; this.t += dt; this.visible = !!b && MODES[b.mode] !== 'seat'; if (!b) return;

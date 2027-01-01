@@ -5,6 +5,7 @@ import type { Game } from '../game/Game';
 import { Prompt, ui } from '../game/state';
 import { org, resetOrg } from '../org/org';
 import { Inventario } from './Inventario';
+import { Probador, Tienda } from './Tienda';
 import { Charla, Llamando, GameHud, NightLayer, TravelCard } from './Hud';
 import { Cine, Recibos } from './Escena';
 import { Phone, phoneBack } from './Phone';
@@ -73,7 +74,7 @@ function Hud() {
 export function App({ game }: { game: Game }) {
   const s = useStore(ui, (v) => v.screen), set = useStore(ui, (v) => v.settings), prog = useStore(ui, (v) => v.progress), err = useStore(ui, (v) => v.error), coop = useStore(ui, (v) => v.coop); const hover = () => game.audio.ui('hover'), started = useStore(org, (v) => v.met), day = useStore(org, (v) => v.day), [sure, setSure] = useState(false); useEffect(() => { if (s !== 'menu') setSure(false); }, [s]);
   useEffect(() => {
-    const back = () => { const v = ui.get(); if (v.coop) ui.set({ coop: false }); else if (v.dialogo) game.shoot?.cierra(); else if (v.recibo) ui.set({ recibo: false }); else if (v.bolsa) game.shoot?.bolsa(false); else if (v.phone) { if (!phoneBack.current?.()) game.shoot?.phone(false); } else if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
+    const back = () => { const v = ui.get(); if (v.coop) ui.set({ coop: false }); else if (v.dialogo) game.shoot?.cierra(); else if (v.tienda || v.probador) game.shoot?.mundo?.com.cierra(); else if (v.recibo) ui.set({ recibo: false }); else if (v.bolsa) game.shoot?.bolsa(false); else if (v.phone) { if (!phoneBack.current?.()) game.shoot?.phone(false); } else if (v.settings) game.closeSettings(); else if (v.screen === 'paused') game.resume(); else if (v.screen === 'menu') game.toCover(); };
     const key = (e: globalThis.KeyboardEvent) => { if (e.defaultPrevented) return; if (/^(Tab|Arrow)/.test(e.key)) document.documentElement.dataset.keys = ''; const flecha = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as const)[e.code as 'ArrowUp']; if (flecha && (!game.input.enabled || game.input.soft) && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); game.input.onMenu(flecha); return; } if (e.code === 'Escape' && !e.repeat && (!game.input.enabled || game.input.soft)) back(); }; addEventListener('keydown', key);
     game.input.onMenu = (a) => { const root = [...document.querySelectorAll('.layer.on')].pop(); if (!root) return; if (a === 'ok') (document.activeElement as HTMLElement)?.click(); else if (a === 'back') back(); else { document.documentElement.dataset.keys = ''; mueve(root, a); } };
     const mouse = () => delete document.documentElement.dataset.keys; addEventListener('pointerdown', mouse);
@@ -83,7 +84,7 @@ export function App({ game }: { game: Game }) {
     <Layer on={s === 'cover'} className="shade"><div className="column"><div className="rise"><Wordmark /><p className="tagline">DOCE PRODUCTOS. UNA CIUDAD. NINGÚN TESTIGO.</p></div><button className="btn" data-first style={{ marginTop: 'var(--s6)' }} onClick={() => game.toMenu()}>JUGAR</button></div></Layer>
     <Layer on={s === 'menu' && !set && !coop} className="shade"><div className="column"><div style={{ marginBottom: 'var(--s6)' }}><Wordmark small /></div><Nav onHover={hover} items={[{ label: started ? 'CONTINUAR' : 'JUGAR', note: started ? `Día ${day}` : 'Una ciudad nueva y nadie que te conozca', run: () => game.career() }, { label: 'COOPERATIVO', note: 'Un pueblo, de dos a cuatro personas', run: () => ui.set({ coop: true }) }, ...(started ? [{ label: sure ? '¿BORRAR TODO?' : 'PARTIDA NUEVA', note: sure ? 'Pulsa otra vez para confirmar' : 'Desde cero', run: () => { if (sure) { resetOrg(); setSure(false); game.again(); } else setSure(true); } }] : []), { label: 'AJUSTES', run: () => game.openSettings() }]} /></div></Layer>
     {s === 'play' && <Hud />}{s === 'play' && <GameHud game={game} />}<Cine /><Recibos game={game} />
-    <TravelCard /><Phone game={game} /><Inventario game={game} /><Charla game={game} /><Llamando game={game} /><NightLayer game={game} />
+    <TravelCard /><Phone game={game} /><Inventario game={game} /><Tienda game={game} /><Probador game={game} /><Charla game={game} /><Llamando game={game} /><NightLayer game={game} />
     <Layer on={s === 'paused' && !set} className="paused"><div className="column"><h2>Pausa</h2><Nav onHover={hover} items={[{ label: 'SEGUIR', run: () => game.resume() }, { label: 'AJUSTES', run: () => game.openSettings() }, { label: 'MENÚ PRINCIPAL', run: () => game.quit() }]} /></div></Layer>
     <SettingsSheet game={game} on={set} /><Together game={game} on={coop} />
     <Layer on={s === 'loading' || s === 'error'} className="loading"><div className="column"><Wordmark small />{s === 'error' ? <p>{err}</p> : <div className="bar" role="progressbar" aria-label="Cargando" aria-valuenow={Math.round(prog * 100)}><i style={{ transform: `scaleX(${prog})` }} /></div>}</div></Layer>

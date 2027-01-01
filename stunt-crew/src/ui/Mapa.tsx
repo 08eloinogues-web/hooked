@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../core/store';
 import type { Game } from '../game/Game';
 import { ui } from '../game/state';
-import { BARRIO_IDS, BARRIOS, BarrioId, NAMES } from '../org/catalog';
-import { MANDO, org } from '../org/org';
+import { BARRIO_IDS, BARRIOS, BarrioId, NAMES, NEGOCIO_IDS, PropertyId } from '../org/catalog';
+import { has, MANDO, org, presentado } from '../org/org';
+import { deQuien, esProv, ProvId } from '../org/tiendas';
 import { chapa, flecha, MARCO, plano, PX, puntos, Punto, rotulos, ruta, TINTE, DIBUJO, ZONA } from '../play/mundo/Plano';
 import type { P2 } from '../play/mundo/Grafo';
 import { cara } from './marks';
@@ -13,7 +14,7 @@ import type { Nav } from './Phone';
 const destino = (game: Game): P2 | null => { const t = game.shoot?.ready ? game.shoot.target() : null; return t ? { x: t.x, z: t.z } : null; };
 /** La brújula del pueblo: gira contigo, enseña la calle de verdad y lo que te interesa. */
 export function Minimapa({ game }: { game: Game }) {
-  const ref = useRef<HTMLCanvasElement>(null), phase = useStore(ui, (s) => s.phase), tapa = useStore(ui, (s) => s.phone || s.bolsa || !!s.dialogo), zona = useStore(ui, (s) => s.zone); const on = phase === 'mundo' && !tapa;
+  const ref = useRef<HTMLCanvasElement>(null), phase = useStore(ui, (s) => s.phase), tapa = useStore(ui, (s) => s.phone || s.bolsa || !!s.dialogo || !!s.tienda || !!s.probador), zona = useStore(ui, (s) => s.zone); const on = phase === 'mundo' && !tapa;
   useEffect(() => {
     const c = ref.current; if (!on || !c) return; const g = c.getContext('2d')!; let id = 0, last = 0, P: Punto[] = [], tp = -1e9, L: P2[] = [], tr = -1e9, zoom = 2.5, rumbo = game.cam.yaw; const f = (t: number) => {
       id = requestAnimationFrame(f); if (t - last < 30) return; const dt = Math.min(0.1, (t - last) / 1000); last = t; const d = game.pueblo?.data.plano; if (!d) return; const css = c.clientWidth, k = Math.min(2, devicePixelRatio); if (!css) return; if (c.width !== Math.round(css * k)) c.width = c.height = Math.round(css * k); const s = game.player.s, coche = game.shoot?.mundo?.conduce ?? null, R = css / 2; if (t - tp > 600) { tp = t; P = puntos(game); }
@@ -50,9 +51,10 @@ export function Mapa({ nav }: { nav: Nav }) {
   }, [game]);
   useEffect(() => { game.input.onStick = (x, y, z) => { const o = v.current; o.x += (x * 420) / o.k; o.z += (y * 420) / o.k; if (z) acerca(Math.exp(z * 1.8)); else acota(); }; return () => { game.input.onStick = null; }; }, [game]);
   const elige = (p: Punto) => { set(p.k); setLibre(null); game.audio.ui('hover'); }, ve = (p: Punto) => filtro === 'todo' || (filtro === 'gente' ? p.clase === 'gente' || p.clase === 'encargo' : filtro === 'tienda' ? p.clase === 'tienda' || p.clase === 'sitio' : ['mio', 'casa', 'coche', 'venta'].includes(p.clase)); const marcar = () => { if (q) sh?.marca(q.img ? { id: q.id!, name: q.name } : { p: [q.x, 1.9, q.z], name: q.name }); else if (libre) sh?.marca({ p: [libre.x, 1.9, libre.z], name: 'Punto marcado' }); sh?.phone(false); };
+  const ficha = !q ? null : q.k.startsWith('p:') ? { app: has(q.k.slice(2) as PropertyId, s) && NEGOCIO_IDS.includes(q.k.slice(2) as PropertyId) ? 'negocios' as const : 'propiedades' as const, id: q.k.slice(2) } : q.id && q.clase === 'tienda' && deQuien(q.id) && (!esProv(deQuien(q.id)!) || presentado(deQuien(q.id) as ProvId, s)) ? { app: 'tiendas' as const, id: deQuien(q.id)! } : null;
   return <><div className="plano" ref={caja} role="group" aria-label="Mapa de Villagrís"><canvas ref={lona} />{!d && <p className="espera">Desplegando el mapa</p>}<div ref={pin} hidden={!d}>{filtro === 'todo' && BARRIO_IDS.map((k) => <button key={k} className={'barrio' + (s.control === k ? ' control' : '')} data-x={ZONA[k][0]} data-z={ZONA[k][1]} onClick={() => { set('b:' + k); setLibre(null); }}><b>{BARRIOS[k].name}</b><i><u style={{ width: s.barrios[k] + '%' }} /></i></button>)}{P.filter(ve).map((p) => <button key={p.k} className={'pin ' + p.clase + (p.k === sel ? ' on' : '')} data-x={p.x} data-z={p.z} aria-label={p.name} onClick={() => elige(p)} style={{ ['--c' as string]: TINTE[p.clase] }}>{p.img ? <img src={cara(p.img)} alt="" draggable={false} /> : <svg viewBox="0 0 24 24" aria-hidden><path fillRule="evenodd" d={DIBUJO[p.icono]} /></svg>}</button>)}</div>
     <div className="zoom"><button onClick={() => acerca(1.5)} aria-label="Acercar">+</button><button onClick={() => acerca(1 / 1.5)} aria-label="Alejar">−</button>{fuera && <button onClick={() => { Object.assign(v.current, { x: yo.x, z: yo.z, k: Math.max(2.6, v.current.k) }); acota(); }} aria-label="Dónde estoy"><svg viewBox="0 0 24 24" aria-hidden><path d="M12 3 19 20l-7-4-7 4Z" /></svg></button>}</div></div>
     <div className="filtros">{([['todo', 'Todo'], ['gente', 'Gente'], ['tienda', 'Tiendas'], ['mio', 'Propiedades']] as const).map(([k, t]) => <button key={k} className={filtro === k ? 'on' : ''} onClick={() => setF(k)}>{t}</button>)}</div>
-    {q || (libre && sel === 'libre') ? <div className="lugar" key={sel}>{q?.id ? <img src={cara(q.id)} alt="" /> : null}<div><b>{q?.name ?? 'Punto marcado'}</b><small>{q?.note ?? 'Donde tú has dicho'}{fuera ? `, a ${Math.round(metros)} m` : ''}</small></div><button className="go small" onClick={marcar}>Ir</button></div> : b ? <div className="lugar" key={b}><div><b>{BARRIOS[b].name}</b><small>{MANDO(s.barrios[b])}. Pagan {Math.round(BARRIOS[b].pay * 100)}%{s.control === b ? '. Ledesma ronda por aquí' : ''}</small></div></div> : <p className="vacio">Toca un punto, o cualquier sitio, para marcar la ruta.</p>}</>;
+    {q || (libre && sel === 'libre') ? <div className="lugar" key={sel}>{q?.id ? <img src={cara(q.id)} alt="" /> : null}<div><b>{q?.name ?? 'Punto marcado'}</b><small>{q?.note ?? 'Donde tú has dicho'}{fuera ? `, a ${Math.round(metros)} m` : ''}</small></div><button className="go small" onClick={marcar}>Ir</button>{ficha && <button className="link" onClick={() => nav.go(ficha)}>Ficha</button>}</div> : b ? <div className="lugar" key={b}><div><b>{BARRIOS[b].name}</b><small>{MANDO(s.barrios[b])}. Pagan {Math.round(BARRIOS[b].pay * 100)}%{s.control === b ? '. Ledesma ronda por aquí' : ''}</small></div></div> : <p className="vacio">Toca un punto, o cualquier sitio, para marcar la ruta.</p>}</>;
 }
 void NAMES; void PX;

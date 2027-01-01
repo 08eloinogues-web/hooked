@@ -10,7 +10,7 @@ export class PlayerCamera {
   pos = new THREE.Vector3(); target = new THREE.Vector3(); roll = 0; private rollT = 0;
   constructor(private ph: Physics) {}
   /** first person can look almost straight down */
-  eye = false; /** apuntando: más cerca y con menos ángulo */ aim = 0;
+  eye = false; /** apuntando: más cerca y con menos ángulo */ aim = 0; /** lo que acerca de más una mira */ lupa = 0;
   look(dx: number, dy: number) { const s = settings.get(), k = 0.0021 * s.sensitivity; this.yaw -= dx * k; this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * (s.invertY ? -1 : 1), this.eye ? -1.3 : -0.75, this.eye ? 1.42 : 1.25); if (Math.abs(dx) + Math.abs(dy) > 0.5) this.still = 0; }
   zoom(d: number) { this.want = THREE.MathUtils.clamp(this.want * (1 + d * 0.0011), 1.7, 6.2); }
   swap() { this.shoulder *= -1; }
@@ -33,7 +33,7 @@ export class PlayerCamera {
     // handheld breath + impact shake
     this.trauma = Math.max(0, this.trauma - dt * 1.7); const q = this.trauma * this.trauma * cfg.cameraShake, n = (f: number, o: number) => Math.sin(this.t * f + o) * 0.6 + Math.sin(this.t * f * 1.73 + o * 2.1) * 0.4; const br = 0.0035 * cfg.cameraShake + run * 0.004 * cfg.cameraShake;
     this.rollT += (THREE.MathUtils.clamp(-s.yawRate * s.speed * 0.0016, -0.03, 0.03) - this.rollT) * damp(4, dt); cam.up.set(0, 1, 0); cam.lookAt(this.target); cam.rotateX(n(0.9, 0) * br + n(31, 1) * q * 0.03); cam.rotateY(n(0.7, 2) * br + n(27, 4) * q * 0.03); cam.rotateZ(this.rollT + n(23, 7) * q * 0.035);
-    const f = cfg.fov - this.aim * 13 + run * 7 + sat(-s.vy / 14) * 6 * smooth(s.airTime * 2); this.fov += (f - this.fov) * damp(4, dt); if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); } this.pos.copy(cam.position);
+    const f = cfg.fov - this.aim * (13 + this.lupa) + run * 7 + sat(-s.vy / 14) * 6 * smooth(s.airTime * 2); this.fov += (f - this.fov) * damp(4, dt); if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); } this.pos.copy(cam.position);
   }
   private cast(x: number, y: number, z: number, dx: number, dy: number, dz: number, d: number) {
     const h = this.ph.world.castShape({ x, y, z }, { x: 0, y: 0, z: 0, w: 1 }, { x: dx, y: dy, z: dz }, this.ball, 0, d, true, undefined, groups(G.PLAYER, G.WORLD)); return h ? Math.max(0, h.time_of_impact - 0.02) : d;

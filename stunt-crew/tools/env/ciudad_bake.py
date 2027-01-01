@@ -62,7 +62,9 @@ if mode == 'junta':
     LISO = {n.split('__')[1] for n in list(names)+list(extra) if n[:2] in ('vc','dt')}; import re; LISO = sorted(m for m in LISO if not re.match(r'^(emis_|glass|ventana|escaparate|follaje|fronda|agua|decal|pintura|rotulo|line_|lejos|monte|corteza|teja|roof|set_brick|calzada|baldosa|adoquin|cesped|albero|seto|cladding|wood_floor|cemento)',m)); meta['paleta'] = LISO; PAL = {}; print('paleta', len(LISO))
     cas = [];
     for R_, T_, w_, h_, d_, f_, m_ in W.FILAS: q = np.array([R_@np.array(c)+T_ for c in ((0,0,0),(w_,d_,0))]); lo, hi = q.min(0), q.max(0); cas.append([round(float(v),1) for v in (lo[0],-hi[1],hi[0]-lo[0],hi[1]-lo[1])]+[0])
-    cas += [[-33.4,3.4,13.4,13,1],[-17.6,22.9,40.8,20.5,1],[-138.5,20,17,6.6,1],[-137,4.5,17,11,2],[79.2,28.5,3,9,1]]+[[-175.5,-y-14,9.5,12,0] for y in (27,43,-23,-39,-55)]; meta['plano'] = dict(casas=cas, arboles=[[round(x,1),round(-y,1)] for x,y in W.TREES])
+    
+    for q in W.locales.PLANO: lo, hi = np.min(q,0), np.max(q,0); cas.append([round(float(v),1) for v in (lo[0],-hi[1],hi[0]-lo[0],hi[1]-lo[1])]+[1])
+    cas += [[-33.4,3.4,13.4,13,1],[-17.6,22.9,40.8,20.5,1],[-138.5,20,17,6.6,1],[-137,4.5,17,11,2],[79.2,28.5,3,9,1]]+[[-175.5,-y-14,9.5,12,0] for y in (27,43,-23,-39)]; meta['plano'] = dict(casas=cas, arboles=[[round(x,1),round(-y,1)] for x,y in W.TREES])
     M = []
     def trocea(n, at, F):
         F = np.asarray(F).reshape(-1,3); c = at['POSITION'][F].mean(1); far = (c[:,0] < -214)|(c[:,0] > 124)|(c[:,1] > 84)|(c[:,1] < -92); cell = (np.floor((c[:,0]+214)/CELL)*100+np.floor((c[:,1]+92)/CELL)).astype(int); cell[far] = 9000+(np.floor((np.arctan2(c[far][:,1],c[far][:,0]+45)+math.pi)*8/math.pi)).astype(int)
@@ -98,7 +100,7 @@ if mode == 'geo':
             D[f'{n}|TEXCOORD_1'] = uv
     np.savez(out+'/geo.npz', **D); A = np.array([[1,0,0],[0,0,1],[0,-1,0.0]]); cols = []
     for c in k.cols: q = mathutils.Matrix((A@np.array(c['R'])@A.T).tolist()).to_quaternion(); h = c['h']; p = A@np.array(c['p']); cols.append(dict(p=[round(float(x),3) for x in p], h=[round(h[0],3),round(h[2],3),round(h[1],3)], q=[round(x,5) for x in (q.x,q.y,q.z,q.w)]))
-    json.dump(dict(colliders=cols, bounds=W.BOUNDS, puntos=W.MARKS, farolas=[[round(float(a),2),round(float(c),2),round(float(-b),2)] for a,b,c in W.LAMPS]), open(out+'/world.json','w')); print('geo', round(dens,1), 'texeles/m', round(time.time()-t0)); sys.exit()
+    json.dump(dict(colliders=cols, bounds=W.BOUNDS, puntos=W.MARKS, locales=W.locales.LOCS, farolas=[[round(float(a),2),round(float(c),2),round(float(-b),2)] for a,b,c in W.LAMPS]), open(out+'/world.json','w')); print('geo', round(dens,1), 'texeles/m', round(time.time()-t0)); sys.exit()
 sc, objs, lights, dens = S.make(k, size); sc.cycles.samples = spp; sc.cycles.use_denoising = False; bg = sc.world.node_tree.nodes['Background']; sc.cycles.max_bounces = 4; sc.cycles.diffuse_bounces = 3; sc.cycles.use_adaptive_sampling = False
 def lamp(kind, p, e, c, **q): d = bpy.data.lights.new('l', kind); d.energy = e; d.color = c; o = bpy.data.objects.new('l', d); o.location = p; sc.collection.objects.link(o); [setattr(d,a,v) for a,v in q.items()]; return o
 for p, _, w in W.INT: lamp('AREA', p, 135, (1,1,1), shape='RECTANGLE', size=1.6, size_y=.5)
@@ -107,7 +109,7 @@ if night: [lamp('POINT' if p[2] < 9 else 'SPOT', p, W.LAMP_W if p[2] < 9 else 14
 else: bg.inputs[0].default_value = (1,1,1,1); bg.inputs[1].default_value = 1.0
 if mode == 'foto':
     sc.cycles.use_denoising = True; sun = lamp('SUN',(0,0,50),3.2,(1,.93,.8)); sun.rotation_euler = (.75,.2,.9); bg.inputs[0].default_value = (.5,.66,.95,1)
-    for n,(p,l,f) in dict(casa=((-62,12,1.7),(-78,-3,3),70), plaza=((-30,16,1.7),(5,38,4),75), muelle=((-60,-58,1.7),(10,-74,4),75), alta=((38,8,1.7),(66,18,4),75), aire=((-120,-120,95),(0,0,0),55), tienda=((-62.0,2.6,1.65),(-57.5,-5,1.1),85), bar=((-75.6,17.6,1.65),(-79,24,1.1),85), glorieta=((-122,-1,7),(-156,14,1),70), gaso=((-150,-24,1.7+6),(-126,-10,2),70), parque=((-140,22,3),(-126,42,1),75), afueras=((-150,52,2.2),(-164,34,2),75), oeste=((-250,-60,70),(-130,10,0),55), calle=((-60,7.4,1.75),(-88,14,4),75), calle2=((52,60.5,1.75),(80,66,5),75), bloques=((-104,-55,1.75),(-130,-44,6),75), zapa=((-93,40,1.75),(-101,60,5),75), tiro=((46,2.4,1.7),(43,-16,1.3),80), taller=((-24.5,9,1.8),(-28,-9,1.5),75)).items():
+    for n,(p,l,f) in dict(casa=((-62,12,1.7),(-78,-3,3),70), plaza=((-30,16,1.7),(5,38,4),75), muelle=((-60,-58,1.7),(10,-74,4),75), alta=((38,8,1.7),(66,18,4),75), aire=((-120,-120,95),(0,0,0),55), tienda=((-62.0,2.6,1.65),(-57.5,-5,1.1),85), bar=((-75.6,17.6,1.65),(-79,24,1.1),85), glorieta=((-122,-1,7),(-156,14,1),70), gaso=((-150,-24,1.7+6),(-126,-10,2),70), parque=((-140,22,3),(-126,42,1),75), afueras=((-150,52,2.2),(-164,34,2),75), oeste=((-250,-60,70),(-130,10,0),55), calle=((-60,7.4,1.75),(-88,14,4),75), calle2=((52,60.5,1.75),(80,66,5),75), bloques=((-104,-55,1.75),(-130,-44,6),75), zapa=((-93,40,1.75),(-101,60,5),75), tiro=((46,2.4,1.7),(43,-16,1.3),80), taller=((-24.5,9,1.8),(-28,-9,1.5),75), expo=((55,-33,1.7),(50,-15,2.0),80), poli=((-3,-3,3.2),(-14,-16,1.5),85), poli2=((2,-4,3.0),(16,-15,1.5),80), gar=((-38,-31,3.2),(-24,-24,1),85), gar2=((-34,-25,3),(-27,-37,1),85), este=((60,-81,1.7),(61,-65,2),85), astil=((-43,-81,1.7),(-42,-65,2),85), olmeda=((-188,12,1.7),(-196,-2,1.5),85), inv=((-192,8,1.7),(-195,22,1.5),85), villa=((-151,-44,1.9),(-168,-48,2),85), ropa=((78,8,1.7),(79.5,22,1.8),85), cult=((54,11,1.7),(56.5,-8,1.5),80), emp=((-74,-52,1.7),(-73.5,-34,1.5),85)).items():
         if len(sys.argv) > 5 and n not in sys.argv[5:]: continue
         S.camera(sc,p,l,f); sc.render.filepath = f'{out}/{n}.png'; bpy.ops.render.render(write_still=True)
     sys.exit()
