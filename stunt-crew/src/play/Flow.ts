@@ -18,6 +18,7 @@ import { VECINOS } from '../gente/Persona';
 import { enchufa, ficha } from '../gente/Vida';
 import * as Contacto from '../gente/Contacto';
 import { Conversa } from './Conversa';
+import { Venta } from './Venta';
 import { Arma } from './mundo/Arma';
 import { Calle } from './mundo/Calle';
 import { clamp, Stage } from './Stage';
@@ -31,7 +32,7 @@ const CAFE = 1.22;
 /** Lo tumbado que se sujeta el móvil, y lo que mide la pieza. */
 const INCLINA = 0.95, MOVIL_ALTO = 0.152, _qm = new THREE.Quaternion(), _qn = new THREE.Quaternion();
 export class Flow {
-  h!: Stage; fx = new Fx(); cast = {} as Partial<Record<Who | PersonId, Actor>>; base: Base | null = null; mundo: Calle | null = null; arma!: Arma; foco!: THREE.SpotLight; marcha = new Marcha(); conversa = new Conversa(this); private gente = 0; phase: Phase = 'base'; place: PlaceId = 'trastienda'; ready = false;
+  h!: Stage; fx = new Fx(); cast = {} as Partial<Record<Who | PersonId, Actor>>; base: Base | null = null; mundo: Calle | null = null; arma!: Arma; foco!: THREE.SpotLight; marcha = new Marcha(); conversa = new Conversa(this); venta = new Venta(this); private gente = 0; phase: Phase = 'base'; place: PlaceId = 'trastienda'; ready = false;
   private t = 0; private queue: { who: PersonId; text: string; g?: Gesture; at?: P3 | null }[] = []; private lineT = 0; private lineId = 0; private bannerId = 0; private toastId = 0; private pointer = new THREE.Vector3(); private busy = false; private obra = ''; private agotado = false; private cama: 'base' | 'caseta' = 'base'; private guardado: { planta: string; cells: ReturnType<Stage['hands']['cells']['all']> } | null = null; private ops: Op[] = []; private dialogoId = 0; private vuelvoFP = false; private cafe = 0;
   cine = new Cine(this); historia = new Historia(this);
   private ambiente: Ambiente;
@@ -70,10 +71,10 @@ export class Flow {
   sube(n: number) { if (n < 1) return; this.toast(LEVELS[n].name, LEVELS[n].opens); this.historia.sube(n); }
 
   // ------------------------------------------------------------------ conversaciones cara a cara
-  charla(who: string, role: string, text: string, ops: Op[]) { if (this.busy || this.cine.on) return; if (ui.get().phone) this.phone(false); if (this.h.hands.on) { this.h.hands.leave(true); this.vuelvoFP = true; } this.ops = ops; this.queue = []; this.lineT = 0; ui.set({ line: null, prompts: [], dialogo: { id: ++this.dialogoId, who, role, text, ops: ops.map(({ f: _f, ...o }) => o) } }); this.suave(true); }
+  charla(who: string, role: string, text: string, ops: Op[]) { if (this.busy || this.cine.on) return; this.venta.suelta(); if (ui.get().phone) this.phone(false); if (this.h.hands.on) { this.h.hands.leave(true); this.vuelvoFP = true; } this.ops = ops; this.queue = []; this.lineT = 0; ui.set({ line: null, prompts: [], dialogo: { id: ++this.dialogoId, who, role, text, ops: ops.map(({ f: _f, ...o }) => o) } }); this.suave(true); }
   elige(i: number) { const o = this.ops[i]; if (!o || !ui.get().dialogo) return; if (o.off) { this.g.audio.sting('bad'); return; } this.g.audio.ui('select'); o.f(); }
   /** Se acaba la conversación. Sin elegir nada, se queda como estaba. */
-  cierra(seco = false) { if (!ui.get().dialogo) return; this.ops = []; this.conversa.suelta(); ui.set({ dialogo: null }); this.g.player.face = null; if (!seco) { this.suave(false); if (this.vuelvoFP) this.h.hands.enter(); } this.vuelvoFP = false; }
+  cierra(seco = false) { if (!ui.get().dialogo) return; this.ops = []; this.conversa.suelta(); this.venta.suelta(); ui.set({ dialogo: null }); this.g.player.face = null; if (!seco) { this.suave(false); if (this.vuelvoFP) this.h.hands.enter(); } this.vuelvoFP = false; }
   /** El ratón pasa a ser de una pantalla, o vuelve a la mirada. */
   private suave(on: boolean) { const i = this.g.input; if (i.soft === on) return; i.soft = on; if (on) i.release(); else if (i.enabled) i.lock(); }
 
@@ -203,7 +204,7 @@ export class Flow {
   after(vivo = true) {
     if (!this.ready) return; const dt = 1 / 60, p = this.g.player.s; if (!vivo && this.t > 1.5) { for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.g.coop.on) { this.company(dt); if (this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); } return; }
     this.suena(dt); this.t += dt; this.cine.tick(dt); if (vivo) this.historia.tick(dt); this.mano(dt); this.gestos.tick(dt); this.company(dt); for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.phase !== 'night' && this.phase !== 'travel') this.h.update(dt); if (this.mundo && this.phase === 'mundo') { this.mundo.despues(); this.mundo.tick(dt); this.arma.despues(dt); }
-    this.conversa.tick(dt); if (vivo && !this.busy && !this.cine.on && ['base', 'mundo'].includes(this.phase) && (this.gente += dt) >= 1) { this.gente -= 1; if (org.get().min < DIA) Contacto.pasa(0.9); if (ui.get().llamada && Math.floor(this.t) % 3 === 0) this.timbra(); } if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && !this.cine.on && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && !this.cine.on && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
+    this.conversa.tick(dt); this.venta.tick(dt); if (vivo && !this.busy && !this.cine.on && ['base', 'mundo'].includes(this.phase) && (this.gente += dt) >= 1) { this.gente -= 1; if (org.get().min < DIA) Contacto.pasa(0.9); if (ui.get().llamada && Math.floor(this.t) % 3 === 0) this.timbra(); } if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && !this.cine.on && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && !this.cine.on && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
     if (this.phase === 'base') this.enBase();
   }
   /** Lo que se oye alrededor. */

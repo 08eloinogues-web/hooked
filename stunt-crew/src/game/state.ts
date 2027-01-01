@@ -8,8 +8,10 @@ export interface Prompt { key: PromptKey; text: string }
 /** Dónde está quien juega: en su local, en la calle o de paso. '' es sin empezar. */
 export type Phase = '' | 'base' | 'mundo' | 'travel' | 'night';
 export interface Opcion { text: string; note?: string; precio?: string; img?: string; off?: boolean; main?: boolean }
+/** Una venta cara a cara: cómo va, con qué y a qué precio. */
+export interface Trato { fase: 'habla' | 'elige' | 'manos' | 'opina' | 'precio' | 'fin'; interes: number; interesT: string; estado: string; val: { v: number; t: string; de: string } | null; prod: { p: string; q: number; name: string; cal: string; hay: number } | null; n: number; max: number; pr: number; base: number; contra: number; final: boolean }
 /** Una conversación con alguien que está delante. */
-export interface Dialogo { id: number; who: string; role: string; text: string; ops: Opcion[]; /** se le puede decir algo con palabras propias */ libre?: boolean; /** está pensando qué contestar */ piensa?: boolean; id_?: string }
+export interface Dialogo { id: number; who: string; role: string; text: string; ops: Opcion[]; /** se le puede decir algo con palabras propias */ libre?: boolean; /** está pensando qué contestar */ piensa?: boolean; id_?: string; trato?: Trato }
 export interface TaskView { id: string; text: string; count: string; done: boolean }
 export interface Night { day: number; in: number; out: number; made: number; wages: number; rent: number; orders: number; oops: number; lost: number; balance: number; books: Entry[]; guest?: boolean }
 export interface UiState {

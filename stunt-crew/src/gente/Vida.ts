@@ -88,7 +88,7 @@ function amanece(day: number) { const v = vida(), P = { ...v.p }; for (const [id
 const G = (p?: string) => (p ? PRODUCTS[p as keyof typeof PRODUCTS]?.name ?? 'género' : 'género');
 export function enchufa() {
   escucha((e: Pasa) => {
-    if (e.t === 'dia') return amanece(e.day); const id = e.id; if (!PERSONAS[id]) return;
+    if (e.t === 'dia') { amanece(e.day); for (const f of alba.f) f(e.day); return; } const id = e.id; if (!PERSONAS[id]) return;
     if (e.t === 'conoce') { pon(id, { tel: true, s: true, pri: ficha(id).pri || org.get().day, ult: org.get().day }); recuerda(id, 'presento', 'me diste tu número', 4); mueve(id, { cer: 12 }); }
     else if (e.t === 'entrega') { recuerda(id, e.bien ? 'entrega' : 'fallo', e.bien ? `me trajiste ${e.n} de ${G(e.p)} y salió bien` : e.tarde ? `me llegó tarde lo de ${G(e.p)}` : `lo de ${G(e.p)} vino flojo`, e.bien ? 4 : 7, { q: e.p }); mueve(id, e.bien ? { cer: 7, ten: -6 } : { ten: 12 }); conmueve(id, e.bien ? 'contento' : 'enfadado', e.bien ? 0.6 : 0.7, e.bien ? 'lo bien que salió lo último' : 'lo del último pedido'); }
     else if (e.t === 'trato') recuerda(id, 'trato', `cerramos ${e.n} de ${G(e.p)}`, 3, { q: e.p }); else if (e.t === 'venta') { recuerda(id, 'trato', `me vendiste ${e.n} de ${G(e.p)} en mano`, 4, { q: e.p }); mueve(id, { cer: 5 }); }
@@ -97,6 +97,7 @@ export function enchufa() {
     else if (e.t === 'contrata') { pon(id, { tel: true, s: true }); recuerda(id, 'trato', 'me diste trabajo', 7); mueve(id, { cer: 20, conf: 6 }); } else if (e.t === 'despide') { recuerda(id, 'discusion', 'me echaste', 8); mueve(id, { ten: 30, conf: -12 }, 'Le despediste'); }
   });
 }
+/** Lo que hay que repasar cada mañana y vive en otra parte. */ export const alba: { f: ((d: number) => void)[] } = { f: [] };
 /** Os habéis visto las caras. */
 export function veros(id: PersonId, l: string) { const f = ficha(id), s = org.get(); pon(id, { ult: s.day, pri: f.pri || s.day, n: f.n + 1 }); recuerda(id, 'visto', `nos vimos en ${l}`, 2, { l }); }
 /** La gente del pueblo que ya te conoce lo bastante como para tener tu número. */

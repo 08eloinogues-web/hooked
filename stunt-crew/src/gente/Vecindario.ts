@@ -7,11 +7,12 @@ import { Actor, Gesture, invite } from '../play/Cast';
 import { NODOS, type P2 } from '../play/mundo/Grafo';
 import type { CastMap } from './tipos';
 import { Corrillo, Hablante } from './Corrillo';
-import { alPasar, hilo, saludo } from './Charla';
+import { alPasar } from './Charla';
+import { recibe } from './Comercio';
 import { Navega } from './Navega';
 import { PERSONAS, suerte, VECINOS } from './Persona';
 import * as R from './Rutina';
-import { animo, CARA, citaDe, etapa, ficha, importante, pon, presencia, reloj, seLlevan, sonado } from './Vida';
+import { animo, CARA, citaDe, etapa, ficha, pon, presencia, reloj, seLlevan, sonado } from './Vida';
 
 /** Alguien del pueblo, esté a la vista o no. */
 export interface Vivo { id: PersonId; a: Actor | null; pide: boolean; /** a qué rato del día está yendo, o en cuál está */ t: R.Tramo | null; llego: boolean; /** en la tienda a la que va o en la que está */ tienda?: string; dentro?: boolean; /** ocupado contigo hasta */ hasta: number; /** parado a lo suyo */ charla: number; /** no quiere más conversación hasta */ harto: number; /** le toca cambiar de postura */ pose: number; ojo: number; /** entra o sale por su puerta */ puerta: number; detras: number; /** viene hacia ti */ viene: number; saludado: number; atasco: number; choca: number; /** turnos sin poder aparecer porque se le vería */ espera: number }
@@ -63,10 +64,14 @@ export class Vecindario {
   private lider(v: Vivo) { const t = v.t; if (!t?.vuelta || !t.con || v.id < t.con) return null; const o = this.vivos.get(t.con); return o?.a?.visible && o.t?.vuelta && o.t.en === t.en && !o.a.golpe.activo && D(o.a.s.x - v.a!.s.x, o.a.s.z - v.a!.s.z) < 14 ? o : null; }
 
   // ------------------------------------------------------------------ cada instante
+  /** Nadie ocupa el sitio de nadie: si dos cuerpos se tocan, cede quien anda, o los dos un poco. Quien está sentado no se mueve. */
+  private separa(L: Vivo[], dt: number) {
+    const A = L.filter((v) => v.a?.visible && !v.a.golpe.activo && !v.a.ciego && !v.puerta); for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const a = A[i].a!, b = A[j].a!, dx = b.s.x - a.s.x, dz = b.s.z - a.s.z, d = Math.hypot(dx, dz); if (d > 0.56) continue; const sa = (a.s.sentado ?? 0) > 0.05 || a.sentado, sb = (b.s.sentado ?? 0) > 0.05 || b.sentado; if (sa && sb) continue; const nx = d > 0.01 ? dx / d : Math.cos(i), nz = d > 0.01 ? dz / d : Math.sin(i), f = Math.min(0.56 - d, dt * 1.6), ka = sa ? 0 : sb ? 1 : a.busy === b.busy ? 0.5 : a.busy ? 0.8 : 0.2, tx = nz * f * 0.35, tz = -nx * f * 0.35; const pon = (s: { x: number; z: number }, x: number, z: number) => { if (this.nav.libre(s.x + x, s.z + z)) { s.x += x; s.z += z; } }; pon(a.s, -(nx * f - tx) * ka, -(nz * f - tz) * ka); pon(b.s, (nx * f - tx) * (1 - ka), (nz * f - tz) * (1 - ka)); }
+  }
   tick(dt: number, gentes: Iterable<Vivo>) {
     this.t += dt; const s = this.e.yo(), o = org.get(), L = [...gentes]; const salto = this.min >= 0 && (o.day !== this.dia || Math.abs(o.min - this.min) > 12); this.min = o.min; this.dia = o.day; if (salto) { this.cuenta.saltos++; this.brinco = this.t; for (const c of this.corrillos) c.acaba(); this.corrillos = []; for (const v of L) { v.hasta = v.viene = 0; if (v.a && !v.a.golpe.activo) { v.puerta = 0; v.a.ciego = false; this.situa(v, true); } } }
     for (const v of L) { const a = v.a; if (!a?.visible) continue; this.anda(v, a, dt, s); }
-    for (const c of this.corrillos) c.tick(dt); if (this.corrillos.some((c) => c.fin)) this.corrillos = this.corrillos.filter((c) => !c.fin); this.puertas = this.puertas.filter((p) => { const v = this.vivos.get(p.id); if (p.on && p.t > 1 && !(v?.puerta ?? 0)) p.on = false; if (p.t > 9) p.on = false; if (p.tick(dt)) return true; this.e.grupo.remove(p.g); return false; });
+    this.separa(L, dt); for (const c of this.corrillos) c.tick(dt); if (this.corrillos.some((c) => c.fin)) this.corrillos = this.corrillos.filter((c) => !c.fin); this.puertas = this.puertas.filter((p) => { const v = this.vivos.get(p.id); if (p.on && p.t > 1 && !(v?.puerta ?? 0)) p.on = false; if (p.t > 9) p.on = false; if (p.tick(dt)) return true; this.e.grupo.remove(p.g); return false; });
     if ((this.lento += dt) < 0.45) return; this.lento = 0; const cerca = [...this.vivos.values()].filter((v) => this.esVecino(v.id)).map((v) => { const d = v.a?.visible ? v.a.s : R.donde(v.id); return { v, d: d && !('t' in d && (d as R.Donde).t.casa && !(d as R.Donde).anda) ? this.lejos(d) : 1e9 }; }).sort((a, b) => a.d - b.d); let n = 0; for (const { v, d } of cerca) { if (v.a?.visible) { n++; this.situa(v); continue; } if (d > 88 || n >= this.e.max) continue; n++; if (!v.a) void this.trae(v); else this.situa(v); }
     for (const v of L) if (!this.esVecino(v.id)) this.situa(v); this.junta(L.filter((v) => v.a?.visible));
   }
@@ -76,7 +81,7 @@ export class Vecindario {
     const l = this.lider(v); if (l && libre) { const o = l.a!.s, fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), x = o.x + fz * 0.84 + fx * 0.75, z = o.z - fx * 0.84 + fz * 0.75, e = (x - a.s.x) * fx + (z - a.s.z) * fz; a.prisa = Math.max(0.55, Math.min(1.7, (l.a!.paso / a.paso) * (1 + (e - 0.45) * 0.55))); if (l.a!.busy || D(x - a.s.x, z - a.s.z) > 1.2) a.go(x, z); } else if (v.viene <= 0) a.prisa = animo(v.id).k === 'cansado' ? 0.86 : etapa(v.id) === 'enfrentado' && d < 7 ? 1.25 : 1;
     if (a.atasco > 1.4) { a.atasco = 0; if (++v.atasco > 2 && !this.visto(a.s.x, a.s.z)) { v.atasco = 0; const q = R.donde(v.id); if (q) this.coloca(v, q); } else if (t && !v.puerta) { const g = this.nav.rodea(a.s, { x: a.s.x + Math.cos(a.s.yaw) * 1.1, z: a.s.z - Math.sin(a.s.yaw) * 1.1 })[0]; a.ruta([g], false, () => this.camina(v)); } }
     if (v.charla > 0 && (v.charla -= dt) <= 0 && libre && !a.busy) this.camina(v);
-    if (v.viene > 0) { v.viene -= dt; a.ojos = s; if (d < 1.75) { a.para(); a.watch(s); v.viene = 0; v.hasta = this.t + 9; v.saludado = reloj(); const q = saludo(hilo(v.id)); a.cara.animo = q.cara as never; if (q.g) a.gesture(q.g, 1.3); this.e.di(v.id, q.t, 0.8 + q.t.length * 0.05, true); } else if (v.viene <= 0 || d > 16 || this.e.hablando()) { v.viene = 0; this.camina(v); } else if (!a.busy || this.t % 0.5 < dt) { const k = (d - 1.5) / d; a.go(a.s.x + (s.x - a.s.x) * k, a.s.z + (s.z - a.s.z) * k); } return; }
+    if (v.viene > 0) { v.viene -= dt; a.ojos = s; if (d < 1.75) { a.para(); a.watch(s); v.viene = 0; v.hasta = this.t + 9; v.saludado = reloj(); const q = recibe(v.id); a.cara.animo = q.cara as never; a.gesture(q.k === 'molesto' ? 'cross' : 'hail', 1.3); this.e.di(v.id, q.t, 0.8 + q.t.length * 0.05, true); } else if (v.viene <= 0 || d > 16 || this.e.hablando()) { v.viene = 0; this.camina(v); } else if (!a.busy || this.t % 0.5 < dt) { const k = (d - 1.5) / d; a.go(a.s.x + (s.x - a.s.x) * k, a.s.z + (s.z - a.s.z) * k); } return; }
     if (!libre) { if (v.hasta >= this.t && quieto) a.watch(s); return; }
     // cada cual te mira, te saluda o te evita según lo que haya entre vosotros
     if (d < 4.2 && !this.e.hablando() && reloj() - v.saludado > 70 && Math.cos(Math.atan2(s.x - a.s.x, s.z - a.s.z) - a.s.yaw) > 0.1) { v.saludado = reloj(); const q = alPasar(v.id); if (q) { a.ojos = s; v.ojo = 2.4; a.cara.animo = q.cara as never; if (q.g) a.gesture(q.g, 1.4); else a.cabezada('asiente'); this.e.di(v.id, q.t, 0.7 + q.t.length * 0.05, true); } this.quiereHablar(v, a, d); }
@@ -87,8 +92,8 @@ export class Vecindario {
     if ((v.pose -= dt) <= 0) { v.pose = 5 + Math.random() * 9; a.postura = this.postura(v, t); if (t.que === 'movil' && Math.random() < 0.18) { a.gesture('llama', 6); a.speak(5, 'bueno ya te digo luego lo hablamos'); } if (t.que === 'mira' && !t.sienta) { const y = t.yaw + (Math.random() - 0.5) * 1.2; a.watch({ x: a.s.x + Math.sin(y) * 5, z: a.s.z + Math.cos(y) * 5 }); } }
   }
   private postura(v: Vivo, t: R.Tramo): Gesture { const r = PERSONAS[v.id].r, k = Math.random(); if (t.sienta) return k < 0.25 ? 'pantalla' : ''; if (t.que === 'movil') return k < 0.8 ? 'pantalla' : 'bolsillo'; if (t.que === 'estira') return k < 0.8 ? 'estira' : 'cadera'; if (t.que === 'trabaja') return k < 0.25 ? 'cadera' : k < 0.45 ? 'cross' : ''; if (k < 0.22) return 'pantalla'; if (k < 0.22 + r.desconfiado * 0.28) return 'cross'; if (k < 0.66) return r.timido > 0.4 ? 'junta' : 'bolsillo'; return k < 0.84 && r.sociable > 0.5 ? 'cadera' : ''; }
-  /** Quien tiene algo que decirte se acerca: una cita, algo que le prometiste, lo que vio. Una vez al día, y solo si hay confianza. */
-  private quiereHablar(v: Vivo, a: Actor, d: number) { const f = ficha(v.id), e = etapa(v.id), s = org.get(); if (!['cercano', 'intimo', 'conocido'].includes(e) || a.s.sentado || v.harto > 0 || d > 9 || v.t?.que === 'trabaja') return; const c = citaDe(v.id), cita = !!c && c.d === s.day && Math.abs(s.min - c.m) < 110, m = importante(v.id, 6); if (!cita && !(m && m.d < s.day && f.ult < s.day) && !(f.ult && s.day - f.ult >= 3)) return; if (!cita && suerte(v.id, s.day, 'viene') > 0.35 + PERSONAS[v.id].r.sociable * 0.5) return; v.viene = 9; v.harto = 120; }
+  /** Quien tiene algo que tratar se acerca: un encargo, ganas de comprar, una queja. Una vez al día. */
+  private quiereHablar(v: Vivo, a: Actor, d: number) { const f = ficha(v.id), e = etapa(v.id), s = org.get(); if (e === 'enfrentado' || a.s.sentado || v.harto > 0 || d > 9 || v.t?.que === 'trabaja') return; const c = citaDe(v.id), cita = !!c && c.d === s.day && Math.abs(s.min - c.m) < 110, k = f.com, gana = !!k && (!!k.pide?.ok || (k.int >= 55 && f.ult < s.day) || (k.sat >= 0 && k.sat < 30 && f.ult < s.day)); if (!cita && !gana) return; if (!cita && suerte(v.id, s.day, 'viene') > 0.35 + PERSONAS[v.id].r.sociable * 0.5) return; v.viene = 9; v.harto = 120; }
   /** Quién se pone a hablar con quién. */
   private junta(L: Vivo[]) {
     const libre = (v: Vivo) => v.hasta < this.t && !v.viene && !v.puerta && v.harto <= 0 && !this.enCorro(v.id) && !v.a!.golpe.activo && !this.e.susto(v.a!) && v.t?.que !== 'trabaja' && v.id !== 'ledesma'; if (this.corrillos.length > 4 || this.pausa) return;
