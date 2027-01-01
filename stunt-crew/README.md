@@ -42,13 +42,19 @@ Detrás de cada orden se puede poner el nombre de una prueba, y `LANES=1` las ha
 
 **Inventario en la mano.** Cada cosa con su modelo, que se gira y se mira de cerca. Lo que sueltas se queda en el suelo donde lo dejaste.
 
-**Un pueblo abierto**, con centro, plaza, polígono, ensanche, chalets, parque, rotonda, gasolinera y puerto. Se entra en las tiendas, hay tráfico, vecinos con horario, día, noche y lluvia.
+**Un pueblo abierto**, con centro, plaza, polígono, ensanche, chalets, parque, rotonda, gasolinera y puerto. Se entra en cinco negocios amueblados, hay tráfico, día, noche y lluvia. Unas cuarenta personas con cara, oficio y horario propios andan, entran, se sientan, quedan y vuelven a casa.
+
+**Vender en persona.** Te acercas a alguien, le ofreces una muestra y la pieza pasa de tu mano a la suya: la mira, la valora y quizá compra. Propones precio y cantidad, contraoferta, se cierra o se va. Cada cliente tiene gustos, bolsillo, paciencia y memoria, y si confía te da su contacto: después encarga, repite, se queja o te recomienda por el móvil.
 
 **Tu local**, una trastienda al principio. Se amueblan, se abren armarios y cajones, se guarda dentro, y cada máquina trae su toma y su cable. Después, cuarto trasero, garaje, puesto, caseta, lavandería y una nave a la que mudarse.
 
 **Tres familias, nueve productos.** Vegetal (Rescoldo, Escarcha, Duermevela), polvo (Bruma, Óxido, Cobalto) y cristal (Noctis, Ámbar, Glaciar), cada uno en tres calidades. Se cultiva, se clasifica pieza a pieza, se trabaja en máquinas inventadas y se envasa a mano, en primera persona.
 
 **Pedidos, personal y territorio.** Clientes con historial que regatean y cambian de trato, contactos que aparecen solos, trabajadores que se equivocan a la vista, averías, inspecciones, reputación por barrio y un balance cada noche.
+
+**Una sola cámara para trabajar.** E entra en un puesto, V sale. Cada familia tiene su mecánica inventada, y salir a medias no gasta ni pierde nada. Las mesas se ensucian y se limpian.
+
+**Un arma, con consecuencias.** Desenfundar, apuntar, retroceso, casquillos y una recarga abstracta. La gente se asusta, se cubre, huye, cae y se levanta, y se acuerda.
 
 **Coches** con interior, mejoras y abolladuras. **Alijos** y venta en la calle. **Móvil** con diez aplicaciones. **Cooperativo** de dos a cuatro.
 

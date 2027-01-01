@@ -22,7 +22,7 @@
 
 **Dos luces horneadas.** Cielo y farolas se calculan por separado y se mezclan según la hora. Los detalles pequeños solo se dibujan cerca.
 
-**Un único reparto.** `tools/character/reparto.sh` viste a las 26 personas con cuerpo, ropa y pelo distintos; el rapado y la barba de días van pintados en la piel, que aguanta mejor el primer plano que una peluca de tarjetas.
+**Un único reparto.** `tools/character/reparto.sh` viste a las 48 personas con cuerpo, ropa y pelo distintos; el rapado y la barba de días van pintados en la piel, que aguanta mejor el primer plano que una peluca de tarjetas.
 
 **Los coches comparten malla.** Cada modelo se funde en una sola pieza con el acabado en los vértices; la pintura es un material.
 
@@ -40,7 +40,25 @@
 
 **Las partidas antiguas se conservan.** `org.ts` traduce los dos personajes retirados a Rafa y Julia al cargar; es el único sitio donde quedan sus nombres.
 
+**Hablar es comerciar.** `gente/Comercio.ts` lleva la cuenta de cada cliente (gustos, bolsillo del día, confianza, satisfacción, compras, precios rechazados) y decide; `play/Venta.ts` es la conversación cara a cara y `gente/Contacto.ts` la del móvil. La charla social que hubo antes se quitó a propósito.
+
+**El trato lo cierran las manos.** `play/Trueque.ts` mueve la pieza de una mano a otra. Mientras no ha cambiado de mano, cancelar no gasta nada; en cuanto ha cambiado, el trato se completa aunque se corte la escena.
+
+**Cada persona está siempre en algún sitio.** `gente/Rutina.ts` calcula dónde está cualquiera a cualquier hora a partir de su plan del día; solo quien está cerca tiene cuerpo. `gente/Vecindario.ts` lo mueve, evita que dos ocupen el mismo sitio y guarda la posición.
+
+**La IA es opcional y nunca manda.** Solo interpreta lo que se escribe a mano si el juego no lo entiende, y hay que activarla en Ajustes. Precios, memoria y respuestas salen siempre de las reglas del juego.
+
+**El mobiliario de los negocios se monta al cargar.** `world/Interiores.ts` construye muebles, rótulos y choques de los cinco locales; cada uno es una malla y solo se dibuja de cerca. No lleva luz calculada de antemano, así que su propio material imita los fluorescentes.
+
+**El pelo y la piel se afinan en el material.** `player/crewMaterials.ts` dibuja mechones, brillo y puntas sobre las pelucas existentes, y poros y rubor sobre la piel.
+
+**El ragdoll dura poco.** Una caída es física; después el cuerpo vuelve a la animación y los sólidos se retiran.
+
 ## Límites conocidos
+
+- Las caras, el pelo y la ropa salen de una base libre: son personas distintas y sobrias, pero no fotorrealistas. De muy cerca se nota en el pelo y en las costuras.
+- La interpretación con IA del texto escrito no se ha podido probar fuera de Claude; sin ella el juego funciona entero.
+- Nadie dispara al jugador.
 
 - El cooperativo se ha probado con dos partidas en un mismo ordenador. Con tres o cuatro personas, o por internet, no.
 - En cooperativo el tráfico y los peatones se simulan en cada pantalla por separado: no son los mismos para todos.
