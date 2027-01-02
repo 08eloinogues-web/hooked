@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-preview
+data
+.env
+*.log
+test-results
+pipeline/__pycache__
+tests/fixtures/_local*
+public/wasm

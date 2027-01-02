@@ -1,0 +1,2 @@
+export const cameraAvailable = () => !!navigator.mediaDevices?.getUserMedia && isSecureContext
+export function cameraError(e: unknown): string { const n = (e as DOMException)?.name; return n === 'NotAllowedError' ? 'No tenemos permiso para usar la cámara. Actívalo en el navegador o sube una foto.' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'No encontramos ninguna cámara. Puedes subir una foto.' : n === 'NotReadableError' ? 'Otra aplicación está usando la cámara. Ciérrala y vuelve a intentarlo.' : 'La cámara no ha arrancado. Puedes subir una foto.' }

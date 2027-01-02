@@ -1,0 +1,19 @@
+import { PALETTE } from '../color'
+import { CAT } from '../taxonomy'
+import type { CategoryId, Wearable } from '../types'
+import { parseRequest } from './parse'
+/** Deduce atributos de una prenda a partir de su nombre. Siempre editable después. */
+const EN: [RegExp, string][] = [[/\bt-?shirts?\b|\btees?\b|tank top/g, 'camiseta'], [/\bsweatshirts?\b/g, 'sudadera'], [/\b(over)?shirts?\b/g, 'camisa'], [/\b(sweaters?|jumpers?|cardigans?|knitwear|pullovers?)\b/g, 'jersey'], [/\b(jackets?|blazers?)\b/g, 'chaqueta'], [/\b((over|rain|top)?coats?|trench|parkas?)\b/g, 'abrigo'], [/\b(trousers?|pants?|chinos?|joggers?|leggings?)\b/g, 'pantalon'], [/\b(skirts?)\b/g, 'falda'], [/\b(dress(es)?)\b/g, 'vestido'], [/\b(trainers?|running shoes?|sneakers?)\b/g, 'zapatillas'], [/\b(boots?)\b/g, 'botas'], [/\b(loafers?|shoes?|oxfords?|derb(y|ies)|heels?|sandals?)\b/g, 'zapatos'], [/\b(watch(es)?)\b/g, 'reloj'], [/\b(bags?|totes?|backpacks?)\b/g, 'bolso'], [/\b(belts?|scar(f|ves)|sunglasses|beanies?|caps?)\b/g, 'cinturon'], [/\bblack\b/g, 'negro'], [/\b(off.?white|cream|ecru|ivory)\b/g, 'crudo'], [/\bwhite\b/g, 'blanco'], [/\bcharcoal\b/g, 'antracita'], [/\bgr[ea]y\b/g, 'gris'], [/\bnavy\b/g, 'marino'], [/\bblue|indigo\b/g, 'azul'], [/\bolive|khaki\b/g, 'oliva'], [/\bgreen\b/g, 'verde'], [/\bbrown\b/g, 'marron'], [/\b(sand|stone|taupe|tan)\b/g, 'arena'], [/\bburgundy\b/g, 'burdeos'], [/\bred\b/g, 'rojo'], [/\bpink\b/g, 'rosa'], [/\byellow\b/g, 'amarillo'], [/\bpurple\b/g, 'lila']]
+const es = (s: string) => EN.reduce((a, [r, w]) => a.replace(r, w), s.toLowerCase())
+export function inferWearable(raw: string, color: string | null): Omit<Wearable, 'id' | 'name' | 'brand' | 'price'> & { certain: boolean } {
+  const name = es(raw); color = color && !color.startsWith('#') ? es(color) : color; const q = parseRequest(name); const w = q.wants.find((x) => x.category || x.slot); let c: CategoryId = w?.category ?? (w?.slot === 'bottom' ? 'pantalon' : w?.slot === 'shoes' ? 'zapatos' : 'camiseta'); const t = `${raw.toLowerCase()} ${name}`
+  if (/blazer|americana|cazadora|bomber|sobrecamisa|overshirt|jacket/.test(t)) c = 'chaqueta'
+  const d = CAT[c]; const col = parseRequest(color ?? '').wants[0]?.color ?? q.wants.find((x) => x.color)?.color ?? (color && /^#[0-9a-f]{6}$/i.test(color) ? color : null) ?? PALETTE[2]!.hex
+  const over = /oversize|oversized|boxy/.test(t), wide = /wide|ancho|amplio|relajad|relaxed|loose/.test(t), slim = /slim|skinny|pitillo/.test(t), fitd = /entallad|fitted/.test(t)
+  const fit = over ? 'oversize' : wide ? 'relajado' : slim ? 'slim' : fitd ? 'entallado' : 'regular'
+  let shape = d.shape
+  if (c === 'camiseta' && over) shape = 'tee_over'; if (c === 'camiseta' && /tirantes|sin mangas|tank/.test(t)) shape = 'tank'; if (c === 'camisa' && (over || wide)) shape = 'shirt_over'; if (c === 'punto' && /cuello (vuelto|alto)|turtle/.test(t)) shape = 'turtle'
+  if (c === 'chaqueta') shape = /bomber|cazadora|aviador/.test(t) ? 'bomber' : /sobrecamisa|overshirt|vaquera|denim/.test(t) ? 'overshirt' : 'blazer'; if (c === 'pantalon' && (wide || over)) shape = 'wide'; if (c === 'vaquero' && slim) shape = 'jeans_slim'
+  const casual = shape === 'bomber' || shape === 'overshirt'
+  return { category: c, color: col, fabric: /lino|linen/.test(t) ? 'popelina' : /lana|wool|cashmere/.test(t) ? (c === 'punto' ? 'punto' : 'lana') : /piel|leather/.test(t) ? 'piel' : shape === 'bomber' ? 'nailon' : shape === 'overshirt' ? 'sarga' : d.fabric, pattern: /rayas|striped?/.test(t) ? 'rayas' : /cuadros|check|plaid/.test(t) ? 'cuadros' : /estampad|print|floral/.test(t) ? 'estampado' : 'liso', fit, tags: d.formality >= 3.5 ? ['clasico', 'elegante-informal'] : casual || d.formality < 2 ? ['urbano', 'contemporaneo'] : ['contemporaneo', 'minimalista'], warmth: d.warmth, formality: casual ? 2.2 : d.formality, waterproof: /impermeable|gore-?tex|waterproof/.test(t), shape, certain: !!w || /blazer|americana|cazadora|bomber/.test(t) }
+}

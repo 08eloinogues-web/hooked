@@ -1,0 +1,55 @@
+{
+  "name": "dressup",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DRESSUP — Tu inteligencia personal de estilo",
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch --clear-screen=false server/main.ts",
+    "dev:web": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "NODE_ENV=production tsx server/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e.cjs",
+    "build:preview": "vite build --config vite.preview.config.ts",
+    "wasm": "node -e \"const f=require('fs');f.mkdirSync('public/wasm',{recursive:true});for(const x of ['wasm','mjs'])f.copyFileSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.'+x,'public/wasm/ort-wasm-simd-threaded.'+x)\"",
+    "predev": "npm run wasm",
+    "prebuild": "npm run wasm",
+    "prebuild:preview": "npm run wasm"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/manrope": "^6.0.1",
+    "@fontsource/instrument-serif": "^6.0.1",
+    "@hono/node-server": "^2.2.0",
+    "hono": "^5.0.8",
+    "motion": "^15.1.0",
+    "onnxruntime-web": "^1.31.1",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
