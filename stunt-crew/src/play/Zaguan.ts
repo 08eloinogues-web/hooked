@@ -96,6 +96,7 @@ export class Zaguan {
   tick(dt: number, mio: boolean, gente: { x: number; z: number; va?: boolean }[] = []) {
     const s = this.g.player.s, [x, z] = trae(this.en, s.x, s.z), vz = z - this.l.z; this.l = { x, z }; const calle = this.lado === 'calle', F = this.fuera, I = this.dentro, yo = Math.abs(s.y - this.en.y) < 2 ? this.l : { x: 99, z: 99 }, G_ = gente.map((q) => { const [a, b] = trae(this.en, q.x, q.z); return { x: a, z: b, va: q.va }; });
     if (Math.abs(x) < 9 && z > -LARGO - 9 && z < 9 || !F.cerrada || !I.cerrada) { F.paso(dt, calle ? G_ : [], yo); I.paso(dt, calle ? [] : G_, yo); }
+    if (mio && s.mode === 'ground' && !this.cambia) { const a = this.g.player.ansia, iz = a.x * Math.sin(this.en.yaw) + a.z * Math.cos(this.en.yaw); if (calle && F.empuja(dt, this.l, iz)) F.abre(this.l); else if (!calle && I.empuja(dt, this.l, iz)) I.abre(this.l); }
     this.claror.value += ((calle ? Math.min(1, F.rendija) * this.g.dia : 0) - this.claror.value) * Math.min(1, dt * 6);
     if (!mio || this.cambia || !this.cruzando) { this.ya = 0; return; }
     // en el pasillo, las puertas se abren con el cuerpo: si lo de detrás ya está, se empuja y se sale

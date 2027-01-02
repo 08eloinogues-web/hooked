@@ -20,7 +20,8 @@ export class Gestos {
 
   modelo(b: Hueco) { return this.g.studio.make(...(b.id === 'producto' ? [b.p! + (b.q ?? 0)] : b.id === 'glock' ? ['glock', 'glock_corredera', 'glock_cargador'] : [OBJETOS[b.id].model])); }
   /** La mano recorre los tramos con lo que lleve cogido por arriba. */
-  corre(o: THREE.Object3D | null, L: Paso[], de: P3 = BOLSILLO, fin?: () => void) { this.corta(); this.coge(o); this.L = L; this.i = this.k = 0; this.de = [...de]; this.deBaja = this.g.player.pone; this.fin = fin ?? null; }
+  /** lo que se hace al paso, como empujar una puerta, no deja clavado a nadie */ private paso_ = false; /** ¿hay que estarse quieto? */ get ata() { return this.on && !this.paso_; }
+  corre(o: THREE.Object3D | null, L: Paso[], de: P3 = BOLSILLO, fin?: () => void) { this.corta(); this.paso_ = false; this.coge(o); this.L = L; this.i = this.k = 0; this.de = [...de]; this.deBaja = this.g.player.pone; this.fin = fin ?? null; }
   private coge(o: THREE.Object3D | null) { this.o = o; if (!o) return; const p = o.position.clone(), q = o.rotation.clone(); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true); this.medio.set((b.min.x + b.max.x) / 2, Math.min(b.max.y, b.min.y + 0.16) - 0.012, (b.min.z + b.max.z) / 2); o.position.copy(p); o.rotation.copy(q); }
   /** Se deja a medias: lo que faltaba por pasar, pasa. */
   corta() { const L = this.L, i = this.i, fin = this.fin; this.L = []; this.fin = null; for (let k = i; k < L.length; k++) L[k].al?.(); if (this.o) this.g.view.scene.remove(this.o); this.o = null; if (L.length) { fin?.(); this.s.handR = null; this.g.player.pone = 0; } }
@@ -35,7 +36,7 @@ export class Gestos {
 
   // ------------------------------------------------------------------ gestos sueltos
   /** Alargar la mano a un tirador, un pomo o una estantería. */
-  alcanza(p: P3 | null, al?: () => void) { const a = p ?? DELANTE; this.corre(null, [{ t: 0.26, a, al }, { t: 0.14, a }, { t: 0.24, a: BOLSILLO }]); }
+  alcanza(p: P3 | null, al?: () => void) { const a = p ?? DELANTE; this.corre(null, [{ t: 0.26, a, al }, { t: 0.14, a }, { t: 0.24, a: BOLSILLO }]); this.paso_ = true; }
   bebe(o: THREE.Object3D, al: () => void) { this.corre(o, [{ t: 0.35, a: DELANTE }, { t: 0.38, a: CARA, al: () => this.g.audio.cloth(0.4) }, { t: 0.9, a: [0.05, 1.53, 0.17], al }, { t: 0.35, a: DELANTE }, { t: 0.3, a: BOLSILLO }]); }
   lee(o: THREE.Object3D, al: () => void) { this.corre(o, [{ t: 0.4, a: [0.06, 1.3, 0.34], al: () => this.g.audio.papel() }, { t: 1.3, a: [0.05, 1.32, 0.34], al }, { t: 0.4, a: BOLSILLO }]); }
   /** De donde esté a la bolsa. */

@@ -13,7 +13,7 @@ export interface Sitio2 { x: number; y: number; z: number; yaw: number }
 const AQUI: Sitio2 = { x: 0, y: 0, z: 0, yaw: 0 };
 export class Puerta {
   /** por el lado de −z apenas hay sitio: se cierra en cuanto se ha pasado */ corta = 0;
-  private hojas: Hoja[] = []; /** 0 cerrada; +1 abierta hacia dentro, −1 hacia la calle */ quiere = 0; /** segundos desde que pasó el último */ private nadie = 0; private sonado = true;
+  private hojas: Hoja[] = []; /** 0 cerrada; +1 abierta hacia la calle, −1 hacia dentro */ quiere = 0; /** segundos desde que pasó el último */ private nadie = 0; private sonado = true;
   /** `x, z`: el centro del paso. La calle está hacia +z. */
   constructor(private g: Game, public x: number, public z: number, public ancho: number, private alto: number, hojas: THREE.Group[], private y = 0.02, private en: Sitio2 = AQUI) {
     const hl = ancho / hojas.length / 2; this.hl = hl; hojas.forEach((h, i) => { const s = i ? 1 : -1, b = g.ph.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()), c = g.ph.world.createCollider(RAPIER.ColliderDesc.cuboid(hl - 0.01, alto / 2, 0.03).setFriction(0.2).setCollisionGroups(groups(G.WORLD, 0xffff)), b); const o: Hoja = { g: h, s, a: 0, v: 0, b, c }; h.matrixAutoUpdate = true; this.hojas.push(o); this.pone(o, true); });
@@ -26,8 +26,10 @@ export class Puerta {
   private pone(o: Hoja, ya = false) { const x = this.x + o.s * this.ancho / 2; o.g.rotation.y = o.a * o.s; const l = -o.s * this.hl, an = o.a * o.s, [px, pz] = this.al(x + Math.cos(an) * l, this.z - Math.sin(an) * l), p = { x: px, y: this.en.y + this.y + this.alto / 2, z: pz }, gi = (an + this.en.yaw) / 2, q = { x: 0, y: Math.sin(gi), z: 0, w: Math.cos(gi) }; if (ya) { o.b.setTranslation(p, true); o.b.setRotation(q, true); } else { o.b.setNextKinematicTranslation(p); o.b.setNextKinematicRotation(q); } }
   get abierta() { return Math.abs(this.hojas[0].a) > 1.1; } get cerrada() { return !this.quiere && this.hojas.every((h) => Math.abs(h.a) < 0.004); } /** cuánto se ve por ella */ get rendija() { return Math.max(...this.hojas.map((h) => Math.abs(h.a))); }
   /** Se empuja hacia el lado contrario al de quien llega. */
-  abre(p: P) { if (!this.quiere) { this.quiere = p.z > this.z ? 1 : -1; this.sonado = false; this.suena(false); } this.nadie = -1.5; }
+  abre(p: P) { if (!this.quiere) { this.quiere = p.z > this.z ? -1 : 1; this.sonado = false; this.suena(false); } this.nadie = -1.5; }
   cierra() { this.quiere = 0; }
+  /** ¿Se anda contra ella? `iz`: cuánto se quiere ir hacia la calle. Basta un instante: nadie se queda delante de una puerta porque se haya perdido una tecla. */
+  empuja(dt: number, yo: P, iz: number) { const d = this.z - yo.z, si = !this.quiere && Math.abs(yo.x - this.x) < this.ancho / 2 && Math.abs(d) < 0.62 && iz * d > 0 && Math.abs(iz) > 0.5; this.ansia = si ? this.ansia + dt : 0; return this.ansia > 0.12; } private ansia = 0;
   /** Cerrada con llave: las hojas ceden un dedo y vuelven. */
   tantea() { for (const h of this.hojas) h.v += 0.34; this.g.audio.clunk(0.6); }
   /** ¿Hay alguien en el camino de la hoja si gira hacia `d`? */

@@ -111,7 +111,8 @@
 
 ## Puertas y mundo continuo
 - **Casa y calle** no caben en el mismo sitio, así que se unen con un zaguán que se anda (`play/Zaguan.ts`): dos puertas, y el mundo cambia detrás de ellas con las dos cerradas. No hay negro ni se mueve a quien juega.
-- **Locales nuevos**: puerta física con hojas (`play/Puerta.ts`) sobre huecos abiertos en la fachada (`Huecos.ts`). El interior se levanta antes de llegar. Las tiendas antiguas ya eran parte de la calle y siguen teniendo el hueco abierto, sin hoja.
+- **Locales nuevos**: puerta física con hojas (`play/Puerta.ts`) sobre huecos abiertos en la fachada (`Huecos.ts`). El interior se levanta antes de llegar. Las tiendas antiguas, los pisos y los almacenes llevan dos hojas en su hueco (`play/mundo/Entradas.ts`), que se fabrican una sola vez. Los portones de garaje, almacén y varadero siguen abiertos.
+- **Toda puerta** gira alejándose de quien la abre, no le quita velocidad y también cede si se anda contra ella un instante: perder una tecla no puede dejar a nadie delante de una puerta cerrada.
 - **Ascensor** (`salas/Ascensor.ts`): cada planta tiene su cabina idéntica. Con las puertas cerradas se pasa de una a otra conservando posición y mirada.
 - **Reforma**: la casa se vuelve a montar en la misma tarea, alrededor de quien juega (unos 45 ms).
 - **Prueba de coche**: el coche espera en la explanada; al acabar se frena, se baja uno y el coche se retira cuando nadie lo ve.

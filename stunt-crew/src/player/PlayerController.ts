@@ -59,7 +59,9 @@ export class PlayerController {
   muda(x: number, y: number, z: number, d: number) { const s = this.s, c = Math.cos(d), q = Math.sin(d), dx = x - s.x, dy = y - s.y, dz = z - s.z, r = { x: this.prev.x - s.x, z: this.prev.z - s.z }; void dx; void dz; this.prev = { x: x + r.x * c + r.z * q, y: this.prev.y + dy, z: z - r.x * q + r.z * c, yaw: this.prev.yaw + d }; const vx = s.vx * c + s.vz * q, vz = -s.vx * q + s.vz * c; Object.assign(s, { x, y, z, vx, vz, yaw: s.yaw + d, lookYaw: s.lookYaw + d }); if (this.face !== null) this.face += d; this.body.setTranslation({ x, y: y + FOOT, z }, true); this.body.setNextKinematicTranslation({ x, y: y + FOOT, z }); }
 
   /** Advance one fixed tick. */
+  /** hacia dónde se está queriendo ir, se pueda o no */ ansia = { x: 0, z: 0 };
   step(c: Command) {
+    this.ansia.x = c.x; this.ansia.z = c.z;
     if (this.s.mode === 'seat') { Object.assign(this.prev, { x: this.s.x, y: this.s.y, z: this.s.z, yaw: this.s.yaw }); return; }
     if (this.dock) c = this.approach(c, this.dock);
     const s = this.s, dt = STEP; Object.assign(this.prev, { x: s.x, y: s.y, z: s.z, yaw: s.yaw }); s.modeTime += dt; s.lookYaw = c.lookYaw; s.lookPitch = c.lookPitch; this.shoveT = Math.max(0, this.shoveT - dt); s.shove = this.shoveT;
