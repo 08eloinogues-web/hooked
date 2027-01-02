@@ -31,6 +31,7 @@ Todo arranca sin claves. Copia `.env.example` como `.env` y rellena lo que quier
 | Claude | Estilista conversacional y reconocimiento de prendas en fotos | `ANTHROPIC_API_KEY` en el servidor. En local: ver abajo |
 | Open-Meteo | Clima por ciudad | Nada para pruebas. El uso comercial requiere su plan de pago |
 | Enlaces de tiendas | Leer la ficha de una prenda pegando su enlace | Nada. Hay tiendas que bloquean la lectura |
+| Descubrimiento en la web | Índice propio con fichas públicas de las tiendas que elijas | `DISCOVER_SITES`. Ver `docs/DESCUBRIMIENTO.md` |
 | Shopify | Catálogo de marcas que venden con Shopify | `PUBLIC_URL`: dirección pública https |
 | Awin | Catálogos oficiales de marcas | Cuenta de editor y aprobación de cada marca |
 | eBay | Prendas de muchas marcas | Claves de desarrollador y acceso a producción |
@@ -59,9 +60,13 @@ npm run build:preview             # versión estática sin servidor en dist-prev
 
 - `src/`: interfaz. `src/preview.tsx` arranca la versión sin servidor.
 - `shared/`: tipos, taxonomía y motor de estilo. Sin dependencias de navegador ni servidor.
+- `shared/engine3d/`: motor que calcula el volumen de una prenda a partir de sus fotos.
 - `server/`: API, sesiones, cifrado, IA y proveedores (`server/providers`).
 - `db/schema.sql`: tablas y políticas de seguridad por fila. Se aplica al arrancar.
-- `docs/ESTUDIO-VIRTUAL.md`: estado y plan del probador.
+- `docs/ESTADO.md`: qué funciona y qué no, fase a fase.
+- `docs/DESCUBRIMIENTO.md`: fuentes de productos y permisos de las tiendas.
+- `docs/TECNOLOGIAS-3D.md`: comparativa de motores, licencias y costes.
+- `docs/ESTUDIO-VIRTUAL.md`: contratos y plan del probador.
 - `pipeline/`: scripts que generaron las imágenes de muestra.
 
 ## Privacidad
@@ -74,4 +79,4 @@ npm run build:preview             # versión estática sin servidor en dist-prev
 
 ## Material de terceros
 
-Recorte: U²-Net (Apache-2.0) sobre ONNX Runtime (MIT). Fotografía editorial: Unsplash (licencia Unsplash), con los identificadores en `pipeline/photos.txt`; son ilustrativas y no representan productos a la venta. Prendas de muestra: renders propios a partir de modelos CC0 de MakeHuman. Tipografías Instrument Serif y Manrope (OFL). Las prendas del catálogo de muestra son ficticias y se etiquetan como «Demo».
+Recorte: U²-Net (Apache-2.0) sobre ONNX Runtime (MIT). Visor 3D: three.js (MIT). Fotografía editorial: Unsplash (licencia Unsplash), con los identificadores en `pipeline/photos.txt`; son ilustrativas y no representan productos a la venta. Prendas de muestra: renders propios a partir de modelos CC0 de MakeHuman. Tipografías Instrument Serif y Manrope (OFL). Las prendas del catálogo de muestra son ficticias y se etiquetan como «Demo».

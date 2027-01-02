@@ -42,6 +42,16 @@ describe('servidor', () => {
     const files = () => readdirSync(join(dir, 'fotos'), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)); const fs = files().filter((f) => !f.endsWith('.key') && !f.includes('clave')); expect(fs.some((f) => readFileSync(f).includes(Buffer.from([0xff, 0xd8, 0xff])) && readFileSync(f)[0] === 0xff)).toBe(false); const n = files().length
     expect((await a('POST', '/images?kind=prenda', new TextEncoder().encode('<svg onload=alert(1)>'))).s).toBeGreaterThanOrEqual(400); expect((await a('DELETE', '/account')).s).toBe(200); expect(files().length).toBeLessThan(n); expect((await a('GET', '/snapshot')).s).toBe(401)
   })
+  it('guarda los ángulos de una prenda 3D, los aísla y los borra con ella', async () => {
+    const a = await person('20'), b = await person('21'); await a('PUT', '/c/garments/v1', shirt); const img = async () => (await a('POST', '/images?kind=prenda', jpg)).j.id as string; const one = await img(), two = await img(); const m = { engine: 'silueta-1', backImageId: one, sideImageId: null, lengthCm: 70, depth: 1 }
+    expect((await a('PUT', '/c/garmentModels/v1', m)).s).toBe(200); expect((await a('PUT', '/c/garmentModels/nada', m)).s).toBe(422); expect((await b('PUT', '/c/garmentModels/v1', { ...m, backImageId: null })).s).toBe(422); expect((await b('GET', '/snapshot')).j.garmentModels).toHaveLength(0)
+    await a('PUT', '/c/garmentModels/v1', { ...m, backImageId: two }); expect((await a('GET', `/images/${one}`)).s).toBe(404); expect((await a('GET', '/snapshot')).j.garmentModels[0]).toMatchObject({ id: 'v1', backImageId: two, lengthCm: 70 })
+    await a('DELETE', '/c/garments/v1'); expect((await a('GET', `/images/${two}`)).s).toBe(404); expect((await a('GET', '/snapshot')).j.garmentModels).toHaveLength(0)
+  })
+  it('el índice común persiste y el rol de las personas no puede leerlo', async () => {
+    const at = '2027-01-02T10:00:00.000Z'; await store.indexPut([{ id: 'x1', source: 'a.test', item: { name: 'Camisa' }, checkedAt: at }]); await store.indexPut([{ id: 'x1', source: 'a.test', item: { name: 'Camisa nueva' }, checkedAt: at }]); expect(await store.indexAll('2027-01-01T00:00:00Z')).toEqual([{ id: 'x1', source: 'a.test', item: { name: 'Camisa nueva' }, checkedAt: at }])
+    await expect(store.as('alguien', async (q) => (await q.query('SELECT * FROM catalog_index')).rows)).rejects.toThrow(); await store.indexDrop('2027-01-03T00:00:00Z'); expect(await store.indexAll('2020-01-01T00:00:00Z')).toEqual([])
+  })
   it('no guarda fotos del cuerpo sin consentimiento y las purga al caducar', async () => {
     const a = await person('7'); expect((await a('POST', '/images?kind=cuerpo', jpg)).s).toBe(403); await a('PUT', '/c/consents/c1', { kind: 'fotos-cuerpo', granted: true }); const m = (await a('POST', '/images?kind=cuerpo', jpg)).j; expect(m.id).toBeTruthy(); await purge(deps, new Date(Date.now() + 32 * 864e5)); expect((await a('GET', `/images/${m.id}`)).s).toBe(404)
   })

@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import type { Challenge, Collection, Consent, Garment, Outfit, Product, ProductAction, Profile, Purchase, ShoppingPrefs, Snapshot, StyleEvent, Trip, Wearable, WearLog, Weather, Feedback, BodyProfile, OccasionId } from '../../shared/types'
+import type { Challenge, Collection, Consent, Garment, GarmentModel, Outfit, Product, ProductAction, Profile, Purchase, ShoppingPrefs, Snapshot, StyleEvent, Trip, Wearable, WearLog, Weather, Feedback, BodyProfile, OccasionId } from '../../shared/types'
 import { computeDna, feedbackFrom } from '../../shared/engine/dna'
 import { defaultContext } from '../../shared/engine/looks'
 import { emptyConstraints, engineInput, type World } from '../../shared/engine/stylist'
@@ -29,7 +29,7 @@ export async function leave() { await api.send('POST', '/auth/logout'); forgetBl
 export async function deleteAccount() { await api.send('DELETE', '/account'); forgetBlobs(); set({ status: 'fuera', data: null }) }
 
 // — escritura optimista con marcha atrás
-interface Tables { garments: Garment; outfits: Outfit; collections: Collection; events: StyleEvent; wears: WearLog; feedback: Feedback; productActions: ProductAction; purchases: Purchase; trips: Trip; consents: Consent; challenges: Challenge }
+interface Tables { garments: Garment; outfits: Outfit; collections: Collection; events: StyleEvent; wears: WearLog; feedback: Feedback; productActions: ProductAction; purchases: Purchase; trips: Trip; consents: Consent; challenges: Challenge; garmentModels: GarmentModel }
 type T = keyof Tables
 const patch = (p: Partial<Snapshot>) => { if (s.data) set({ data: { ...s.data, ...p } }) }
 const listOf = <K extends T>(t: K) => s.data![t] as unknown as Tables[K][]
@@ -44,6 +44,7 @@ export async function saveProfile(p: Partial<Profile>) { const old = s.data!.pro
 export async function saveShopping(p: Partial<ShoppingPrefs>) { const old = s.data!.shopping; const n = { ...old, ...p }; patch({ shopping: n }); try { await api.send('PUT', '/shopping', n) } catch (e) { patch({ shopping: old }); throw e } }
 export async function saveBody(p: Partial<BodyProfile>) { const old = s.data!.body; const n: BodyProfile = { ...(old ?? { heightCm: null, chestCm: null, waistCm: null, hipsCm: null, fit: 'regular', width: 1, length: 1, photoId: null }), ...p }; patch({ body: n }); const b = n as BodyProfile & { createdAt?: string }; const { createdAt: _c, ...body } = b; try { await api.send('PUT', '/body', body) } catch (e) { patch({ body: old }); throw e } }
 export async function capsule(on: boolean) { const g = await api.send<Garment[]>(on ? 'POST' : 'DELETE', '/capsule'); patch({ garments: g }) }
+export const replaceProduct = (p: Product) => patch({ products: s.data!.products.map((x) => (x.id === p.id ? { ...x, ...p } : x)) })
 export function addProduct(p: Product) { patch({ products: [p, ...s.data!.products.filter((x) => x.id !== p.id)] }) }
 export const hasConsent = (k: Consent['kind']) => s.data?.consents.find((c) => c.kind === k)?.granted ?? false
 export const setConsent = (kind: Consent['kind'], granted: boolean) => put('consents', { kind, granted })

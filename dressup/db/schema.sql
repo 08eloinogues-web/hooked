@@ -73,9 +73,16 @@ CREATE TABLE IF NOT EXISTS conversations (
   id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, title text NOT NULL, turns jsonb NOT NULL, context jsonb, constraints jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS conversations_user ON conversations(user_id, updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS garment_models (
+  id text PRIMARY KEY REFERENCES garments(id) ON DELETE CASCADE, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, engine text NOT NULL, back_image_id text REFERENCES images(id) ON DELETE SET NULL, side_image_id text REFERENCES images(id) ON DELETE SET NULL, length_cm double precision, depth double precision NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS garment_models_user ON garment_models(user_id);
+-- Índice común de productos reales. Solo datos públicos de tiendas: sin user_id ni acceso para el rol de las personas.
+CREATE TABLE IF NOT EXISTS catalog_index (id text PRIMARY KEY, source text NOT NULL, item jsonb NOT NULL, checked_at timestamptz NOT NULL);
+CREATE INDEX IF NOT EXISTS catalog_index_checked ON catalog_index(checked_at);
+
 GRANT USAGE ON SCHEMA public TO dressup_app;
 DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['profiles','shopping_prefs','images','garments','outfits','collections','events','wears','feedback','products','product_actions','purchases','body_profiles','trips','consents','challenges','conversations'] LOOP
+  FOREACH t IN ARRAY ARRAY['profiles','shopping_prefs','images','garments','outfits','collections','events','wears','feedback','products','product_actions','purchases','body_profiles','trips','consents','challenges','conversations','garment_models'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t); EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS propietario ON %I', t);
     EXECUTE format('CREATE POLICY propietario ON %I TO dressup_app USING (user_id = current_setting(''app.user_id'', true)) WITH CHECK (user_id = current_setting(''app.user_id'', true))', t);

@@ -1,12 +1,12 @@
 // Recorridos completos sobre la versión de producción. Uso: npm run build && npm run test:e2e
-const { chromium } = require('playwright'); const { spawn } = require('node:child_process'); const { mkdtempSync, writeFileSync } = require('node:fs'); const { join } = require('node:path'); const { tmpdir } = require('node:os')
+const { chromium } = require('playwright'); const { spawn } = require('node:child_process'); const { mkdtempSync, readFileSync, writeFileSync } = require('node:fs'); const { join } = require('node:path'); const { tmpdir } = require('node:os')
 const sharp = require('sharp'); const PORT = 8899, U = `http://localhost:${PORT}/#`; const dir = mkdtempSync(join(tmpdir(), 'dressup-e2e-')); const bad = []; let ok = 0
 const srv = spawn(process.execPath, ['--import', 'tsx', 'server/main.ts'], { env: { ...process.env, PORT: String(PORT), DATA_DIR: dir }, stdio: 'ignore' })
 const check = (v, m) => { if (v) ok++; else bad.push(m) }
 ;(async () => {
   for (let i = 0; i < 40; i++) { if (await fetch(`http://localhost:${PORT}/api/health`).then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 400)) }
   await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#d8cfc0' } }).composite([{ input: await sharp('public/img/p/d-tee-oliva.webp').resize({ height: 800 }).toBuffer() }]).jpeg().toFile(join(dir, 'foto.jpg'))
-  const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 1280, height: 860 }, locale: 'es-ES' })
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const c = await b.newContext({ viewport: { width: 1280, height: 860 }, locale: 'es-ES' })
   const page = async (n, ctx = c) => { const p = await ctx.newPage(); p.setDefaultTimeout(12000); p.on('pageerror', (e) => bad.push(`${n}: ${e.message}`)); p.on('console', (m) => m.type() === 'error' && !/401|502|422/.test(m.text()) && bad.push(`${n}: ${m.text()}`)); return p }
   const step = async (n, f, ctx) => { const p = await page(n, ctx); const t = Date.now(); try { await f(p); ok++ } catch (e) { bad.push(`${n}: ${e.message.split('\n').slice(0, 4).join(' ')}`); await p.screenshot({ path: join(dir, n + '.png') }) } console.log(n, Date.now() - t, 'ms'); await p.close() }
   const btn = (p, name, exact = false) => p.getByRole('button', { name, exact })
@@ -21,6 +21,7 @@ const check = (v, m) => { if (v) ok++; else bad.push(m) }
   ])
   await Promise.all([
     step('calendario', async (p) => { await p.goto(U + 'calendario'); await btn(p, 'Añadir plan').click(); await p.getByRole('dialog').locator('input').first().fill('Cena con amigos'); await p.getByRole('dialog').locator('button[type=submit]').click(); await p.getByText('Cena con amigos').first().waitFor() }),
+    step('volumen', async (p) => { await p.goto(U + 'estudio'); await p.getByText('Prendas en 3D').first().click(); await p.getByText('Volumen estimado').waitFor({ timeout: 40000 }); await p.getByText('nadie nos la ha enseñado').waitFor(); await p.getByLabel('Foto de otro ángulo').setInputFiles(join(dir, 'foto.jpg')); await p.getByText('Frente y espalda salen de fotos reales').waitFor({ timeout: 40000 }); await p.locator('[data-estado=listo] canvas').waitFor(); const d = p.waitForEvent('download'); await btn(p, 'Descargar GLB').click(); const f = readFileSync(await (await d).path()); check(f.subarray(0, 4).toString() === 'glTF' && f.length > 200000, 'el GLB no es válido'); await p.reload(); await p.getByText('Prendas en 3D').first().click(); await p.getByText('Frente y espalda salen de fotos reales').waitFor({ timeout: 40000 }) }),
     step('adn', async (p) => { await p.goto(U + 'adn'); const like = p.getByRole('button', { name: /^Me gusta|^Sí/ }).first(); for (let i = 0; i < 4; i++) { await like.click(); await p.waitForTimeout(500) } await p.getByText('señales aprendidas hasta hoy').waitFor() }),
     step('guardados', async (p) => { await p.goto(U + 'guardados'); await p.waitForTimeout(900); check(/Conjuntos \([1-9]/.test(await p.locator('main').innerText()), 'los conjuntos guardados no aparecen'); await p.getByText('Colecciones').click() }),
     step('retos', async (p) => { await p.goto(U + 'retos'); await btn(p, 'Empezar', true).first().click(); await p.waitForTimeout(600) }),

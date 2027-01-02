@@ -1,6 +1,6 @@
 /** Acceso a datos. Una sola interfaz con dos implementaciones: PostgreSQL (con RLS) y memoria (vista previa y pruebas). */
 export type Row = Record<string, unknown>
-export type Table = 'garments' | 'outfits' | 'collections' | 'events' | 'wears' | 'feedback' | 'products' | 'productActions' | 'purchases' | 'trips' | 'consents' | 'challenges' | 'conversations' | 'images'
+export type Table = 'garments' | 'outfits' | 'collections' | 'events' | 'wears' | 'feedback' | 'products' | 'productActions' | 'purchases' | 'trips' | 'consents' | 'challenges' | 'conversations' | 'images' | 'garmentModels'
 export type Single = 'profiles' | 'shoppingPrefs' | 'bodyProfiles'
 export interface UserRow { id: string; email: string | null; passwordHash: string | null; guest: boolean }
 export interface Store {
@@ -17,11 +17,20 @@ export interface Store {
   addSession(hash: string, user: string, expires: string): Promise<void>
   session(hash: string): Promise<string | null>
   dropSession(hash: string): Promise<void>
+  /** Índice común de productos. No contiene ningún dato de personas. */
+  indexPut(rows: IndexRow[]): Promise<void>
+  indexAll(since: string): Promise<IndexRow[]>
+  indexDrop(before: string): Promise<void>
   expiredImages(now: string): Promise<{ id: string; userId: string }[]>
 }
+export interface IndexRow { id: string; source: string; item: unknown; checkedAt: string }
 export class MemoryStore implements Store {
   users = new Map<string, UserRow>(); sessions = new Map<string, { user: string; expires: string }>(); rows = new Map<string, Map<string, Row>>(); singles = new Map<string, Row>()
   constructor(private onChange?: (s: MemoryStore) => void) {}
+  index = new Map<string, IndexRow>()
+  async indexPut(r: IndexRow[]) { for (const x of r) this.index.set(x.id, structuredClone(x)) }
+  async indexAll(since: string) { return [...this.index.values()].filter((x) => x.checkedAt >= since) }
+  async indexDrop(before: string) { for (const [k, x] of this.index) if (x.checkedAt < before) this.index.delete(k) }
   private t(u: string, t: string) { const k = `${u}/${t}`; let m = this.rows.get(k); if (!m) this.rows.set(k, (m = new Map())); return m }
   private ch() { this.onChange?.(this) }
   async list(u: string, t: Table) { return [...this.t(u, t).values()].map((r) => structuredClone(r)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) }

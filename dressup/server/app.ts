@@ -14,7 +14,7 @@ import { seasonalWeather } from '../shared/engine/insights'
 import { emptyConstraints, localStylist, verifyLooks, type World } from '../shared/engine/stylist'
 import { computeDna, dnaPhrase } from '../shared/engine/dna'
 import { CATEGORIES, FABRICS, FITS, OCCASIONS, STYLES } from '../shared/taxonomy'
-import type { Product, BodyProfile, Conversation, Garment, Integrations, LookContext, Profile, ShoppingPrefs, Snapshot, Weather } from '../shared/types'
+import type { Product, BodyProfile, Conversation, Garment, GarmentModel, Integrations, LookContext, Profile, ShoppingPrefs, Snapshot, Weather } from '../shared/types'
 
 export interface Deps {
   store: Store; blobs: Blobs; crypto: Crypto; weather: WeatherProvider | null; ai: AiClient | null; catalog?: Catalog | null
@@ -22,7 +22,7 @@ export interface Deps {
   /** sustituye a la cookie cuando la API corre dentro del navegador */ session?: { get(): string | undefined; set(v: string): void }
   secure: boolean; integrations: Integrations; /** comprobación en vivo: true responde, false falla, null sin probar */ health?: () => Record<string, boolean | null>; now?: () => Date; /** minutos */ bodyRetentionDays?: number; aiPerDay?: number
 }
-const live = (d: Deps): Integrations => { const h = d.health?.() ?? {}; return d.integrations.map((i) => (i.status === 'conectado' && i.id in h && h[i.id] !== true ? { ...i, status: h[i.id] === false ? ('sin-respuesta' as const) : ('sin-probar' as const) } : i)) }
+const live = (d: Deps): Integrations => { const h = d.health?.() ?? {}; return d.integrations.map((i) => (i.id === 'web' ? { ...i, status: d.catalog?.web?.ready ? ('conectado' as const) : i.status } : i.status === 'conectado' && i.id in h && h[i.id] !== true ? { ...i, status: h[i.id] === false ? ('sin-respuesta' as const) : ('sin-probar' as const) } : i)) }
 const COUNTRY: Record<string, string> = { España: 'ES', México: 'MX', Argentina: 'AR', Colombia: 'CO', Chile: 'CL', Perú: 'PE', Uruguay: 'UY', 'Estados Unidos': 'US', Francia: 'FR', Italia: 'IT', Portugal: 'PT', 'Reino Unido': 'GB' }
 type Env = { Variables: { user: string; guest: boolean; email: string | null } }
 const ids = <T extends { id: string }>(a: readonly T[]) => z.enum(a.map((x) => x.id) as [string, ...string[]])
@@ -39,11 +39,12 @@ const SCHEMAS = {
   productActions: z.object({ productId: id, kind: z.enum(['guardado', 'rechazado']) }),
   purchases: z.object({ productId: id, name: txt(120), price: z.number().min(0).nullable(), garmentId: id.nullable() }),
   trips: z.object({ destination: txt(120).min(1), from: date, to: date, tempMin: z.number(), tempMax: z.number(), rain: z.boolean(), activities: z.array(occ).max(10), maxPieces: z.number().int().min(3).max(40), pieceIds: idl, days: z.array(z.object({ date, occasion: occ, garmentIds: idl })).max(31) }),
+  garmentModels: z.object({ engine: z.string().max(40), backImageId: id.nullable(), sideImageId: id.nullable(), lengthCm: z.number().min(5).max(250).nullable(), depth: z.number().min(0.4).max(1.8) }),
   consents: z.object({ kind: z.enum(['fotos-cuerpo', 'ubicacion', 'ia-externa']), granted: z.boolean() }),
   challenges: z.object({ challengeId: z.string().max(40), status: z.enum(['activo', 'completado', 'abandonado']) }),
 } satisfies Partial<Record<Table, z.ZodType>>
 type Editable = keyof typeof SCHEMAS
-const REFS: Partial<Record<Editable, [string, Table][]>> = { garments: [['imageId', 'images']], events: [['outfitId', 'outfits']], wears: [['outfitId', 'outfits']], purchases: [['garmentId', 'garments']] }
+const REFS: Partial<Record<Editable, [string, Table][]>> = { garments: [['imageId', 'images']], garmentModels: [['backImageId', 'images'], ['sideImageId', 'images']], events: [['outfitId', 'outfits']], wears: [['outfitId', 'outfits']], purchases: [['garmentId', 'garments']] }
 const profileSchema = z.object({ name: txt(60), ageBand: txt(20), presentation: z.enum(['femenino', 'masculino', 'mixto']), country: txt(40), language: z.enum(['es', 'en']), styles: z.array(style_).max(10), colors: z.array(hex).max(25), avoidColors: z.array(hex).max(25), brands: z.array(txt(60)).max(60), stores: z.array(txt(60)).max(60), fits: z.array(fit).max(5), city: txt(120), cityLat: z.number().min(-90).max(90).nullable(), cityLon: z.number().min(-180).max(180).nullable(), manualTemp: z.number().min(-40).max(55).nullable(), manualRain: z.boolean(), onboarded: z.boolean(), notifications: z.boolean() })
 const shoppingSchema = z.object({ budget: z.number().min(0).max(1e5), categories: z.array(cat).max(20), sizeTop: txt(20), sizeBottom: txt(20), sizeShoes: txt(20), channel: z.enum(['online', 'fisica', 'ambas']), places: txt(200), useLocation: z.boolean() })
 const cm = (a: number, b: number) => z.number().min(a).max(b).nullable()
@@ -93,8 +94,8 @@ export function createApp(d: Deps) {
   const all = async <T,>(u: string, t: Table) => (await d.store.list(u, t)) as unknown as T[]
   const profileOf = async (u: string) => ((await d.store.one(u, 'profiles')) as unknown as Profile | null)
   app.get('/snapshot', async (c) => {
-    const u = c.get('user'); const [profile, shopping, body, garments, outfits, collections, events, wears, feedback, imported, productActions, purchases, trips, consents, challenges] = await Promise.all([profileOf(u), d.store.one(u, 'shoppingPrefs'), d.store.one(u, 'bodyProfiles'), all(u, 'garments'), all(u, 'outfits'), all(u, 'collections'), all(u, 'events'), all(u, 'wears'), all(u, 'feedback'), all(u, 'products'), all(u, 'productActions'), all(u, 'purchases'), all(u, 'trips'), all(u, 'consents'), all(u, 'challenges')])
-    return c.json({ user: { id: u, email: c.get('email'), guest: c.get('guest') }, profile, shopping: shopping ?? defaultShopping(), body: body as unknown as BodyProfile | null, garments, outfits, collections, events, wears, feedback, products: [...imported, ...(d.catalog?.sources.length ? [] : demoProducts)], productActions, purchases, trips, consents, challenges, integrations: live(d) } as unknown as Snapshot)
+    const u = c.get('user'); const [profile, shopping, body, garments, outfits, collections, events, wears, feedback, imported, productActions, purchases, trips, consents, challenges, garmentModels] = await Promise.all([profileOf(u), d.store.one(u, 'shoppingPrefs'), d.store.one(u, 'bodyProfiles'), all(u, 'garments'), all(u, 'outfits'), all(u, 'collections'), all(u, 'events'), all(u, 'wears'), all(u, 'feedback'), all(u, 'products'), all(u, 'productActions'), all(u, 'purchases'), all(u, 'trips'), all(u, 'consents'), all(u, 'challenges'), all(u, 'garmentModels')])
+    return c.json({ user: { id: u, email: c.get('email'), guest: c.get('guest') }, profile, shopping: shopping ?? defaultShopping(), body: body as unknown as BodyProfile | null, garments, outfits, collections, events, wears, feedback, products: [...imported, ...(d.catalog?.sources.length ? [] : demoProducts)], productActions, purchases, trips, consents, challenges, garmentModels, integrations: live(d) } as unknown as Snapshot)
   })
   app.put('/profile', async (c) => { const b = await json(c, profileSchema); await d.store.setOne(c.get('user'), 'profiles', b as Row); return c.json(b) })
   app.put('/shopping', async (c) => { const b = await json(c, shoppingSchema); await d.store.setOne(c.get('user'), 'shoppingPrefs', b as Row); return c.json(b) })
@@ -104,14 +105,16 @@ export function createApp(d: Deps) {
   app.put('/c/:table/:id', async (c) => {
     const t = c.req.param('table') as Editable; const s = SCHEMAS[t]; if (!Object.hasOwn(SCHEMAS, t) || !s) throw new Fail(404, 'No existe'); const key = id.parse(c.req.param('id')); const u = c.get('user'); const b = (await json(c, s)) as Row; const old = await d.store.get(u, t, key)
     for (const [f, rt] of REFS[t] ?? []) if (b[f] && !(await d.store.get(u, rt, b[f] as string))) throw new Fail(422, 'Hace referencia a algo que ya no existe.')
+    if (t === 'garmentModels') { if (!(await d.store.get(u, 'garments', key))) throw new Fail(422, 'Esa prenda ya no existe.'); for (const f of ['backImageId', 'sideImageId']) if (old?.[f] && old[f] !== b[f]) await dropImage(u, old[f] as string) }
     const row = { ...b, id: key, createdAt: old?.createdAt ?? now().toISOString() }; await d.store.put(u, t, row); return c.json(row)
   })
-  app.delete('/c/:table/:id', async (c) => { const t = c.req.param('table') as Editable | 'products' | 'conversations'; if (!Object.hasOwn(SCHEMAS, t) && t !== 'products' && t !== 'conversations') throw new Fail(404, 'No existe'); const u = c.get('user'), key = id.parse(c.req.param('id')); if (t === 'garments') { const g = (await d.store.get(u, t, key)) as unknown as Garment | null; if (g?.imageId) await dropImage(u, g.imageId) } await d.store.del(u, t, key); return c.json({ ok: true }) })
+  app.delete('/c/:table/:id', async (c) => { const t = c.req.param('table') as Editable | 'products' | 'conversations'; if (!Object.hasOwn(SCHEMAS, t) && t !== 'products' && t !== 'conversations') throw new Fail(404, 'No existe'); const u = c.get('user'), key = id.parse(c.req.param('id')); if (t === 'garments') { const g = (await d.store.get(u, t, key)) as unknown as Garment | null; if (g?.imageId) await dropImage(u, g.imageId); await dropModel(u, key) } if (t === 'garmentModels') await dropModel(u, key); await d.store.del(u, t, key); return c.json({ ok: true }) })
   app.post('/capsule', async (c) => { const u = c.get('user'); const have = await all<Garment>(u, 'garments'); if (have.some((g) => g.origin === 'muestra')) return c.json(have); const g = capsule(now().toISOString(), uid); for (const x of g) await d.store.put(u, 'garments', x as unknown as Row); return c.json([...have, ...g]) })
   app.delete('/capsule', async (c) => { const u = c.get('user'); for (const g of await all<Garment>(u, 'garments')) if (g.origin === 'muestra') await d.store.del(u, 'garments', g.id); return c.json(await all(u, 'garments')) })
 
   // — imágenes
   const dropImage = async (u: string, i: string) => { await d.blobs.del(`${u}/${i}`); await d.store.del(u, 'images', i) }
+  const dropModel = async (u: string, key: string) => { const m = (await d.store.get(u, 'garmentModels', key)) as unknown as GarmentModel | null; if (!m) return; for (const i of [m.backImageId, m.sideImageId]) if (i) await dropImage(u, i); await d.store.del(u, 'garmentModels', key) }
   const granted = async (u: string, kind: string) => (await all<{ kind: string; granted: boolean }>(u, 'consents')).find((x) => x.kind === kind)?.granted ?? false
   const saveImage = async (u: string, kind: string, body: Uint8Array) => { const mime = sniff(body); if (!mime) throw new Fail(422, 'Solo se admiten fotos JPG, PNG o WebP.'); const i = uid(); const expiresAt = kind === 'prenda' ? null : new Date(now().getTime() + (d.bodyRetentionDays ?? 30) * 864e5).toISOString(); await d.blobs.put(`${u}/${i}`, body); const row = { id: i, kind, mime, bytes: body.length, expiresAt, createdAt: now().toISOString() }; await d.store.put(u, 'images', row); return row }
   app.post('/images', async (c) => { const u = c.get('user'); limit('i' + u, 120, 36e5); const kind = z.enum(['prenda', 'cuerpo', 'resultado']).parse(c.req.query('kind')); if (kind !== 'prenda' && !(await granted(u, 'fotos-cuerpo'))) throw new Fail(403, 'Necesitamos tu consentimiento para guardar fotos tuyas.'); return c.json(await saveImage(u, kind, new Uint8Array(await c.req.arrayBuffer()))) })
@@ -158,6 +161,11 @@ export function createApp(d: Deps) {
     const row = { ...attrs, id: same?.id ?? uid(), name: p.name, brand: p.brand, price: p.price, source: 'verificado', priceWas: p.priceWas, currency: p.currency, sizes: p.sizes, store: p.store, url: p.url, imageUrl: p.image, availability: p.availability, checkedAt: now().toISOString(), sampleKey: null, description: p.description, feed: 'enlace', images: p.images, colors: p.colors, material: p.material, model3d: p.model3d, createdAt: now().toISOString() }
     await d.store.put(u, 'products', row); return c.json({ product: row, certain })
   })
+  /** Vuelve a leer la ficha en la tienda. Solo fichas leídas por DRESSUP: los catálogos autorizados se renuevan solos. */
+  app.post('/products/:id/refresh', async (c) => {
+    const u = c.get('user'); limit('p' + u, 40, 36e5); const pid = id.parse(c.req.param('id')); const saved = (await d.store.get(u, 'products', pid)) as unknown as (Product & { createdAt: string }) | null; const p = saved ?? d.catalog?.get(pid); if (!p?.url || p.source !== 'verificado') throw new Fail(404, 'No hay ficha que consultar.'); if (p.feed && !['enlace', 'web'].includes(p.feed)) throw new Fail(422, 'El precio de este catálogo se actualiza solo.'); if (!d.readProduct) throw new Fail(503, 'Necesita el servidor de DRESSUP.')
+    const f = await d.readProduct(p.url); const row = { ...p, price: f.price, priceWas: f.priceWas, currency: f.currency, sizes: f.sizes, availability: f.availability, images: f.images.length ? f.images : p.images, checkedAt: now().toISOString() }; if (saved) await d.store.put(u, 'products', row as unknown as Row); return c.json(row)
+  })
   app.get('/products/search', async (c) => {
     const u = c.get('user'); limit('b' + u, 240, 36e5); const q = z.object({ q: txt(120).min(2), max: z.coerce.number().positive().max(1e6).optional(), category: cat.optional(), limit: z.coerce.number().int().min(1).max(60).default(40) }).parse(c.req.query())
     if (!d.catalog?.sources.length) throw new Fail(503, 'Todavía no hay ninguna tienda conectada.'); const country = COUNTRY[(await profileOf(u))?.country ?? ''] ?? 'ES'
@@ -168,7 +176,7 @@ export function createApp(d: Deps) {
   app.get('/products/:id/image', async (c) => { const pid = id.parse(c.req.param('id')), n = Math.max(0, Math.min(7, Number(c.req.query('n')) || 0)); const p = (d.catalog?.get(pid) ?? (await d.store.get(c.get('user'), 'products', pid))) as unknown as Product | null; const src = p?.images?.[n] ?? (n ? null : p?.imageUrl); if (!src || !d.fetchImage) throw new Fail(404, 'Sin imagen'); const r = await d.fetchImage(src); const mime = r && sniff(r.body); if (!r || !mime) throw new Fail(404, 'Sin imagen'); return c.body(r.body as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': mime, 'Cache-Control': 'private, max-age=86400' }) })
 
   // — derechos sobre los datos
-  app.get('/export', async (c) => { const u = c.get('user'); const out: Record<string, unknown> = { perfil: await profileOf(u), compras: await d.store.one(u, 'shoppingPrefs'), cuerpo: await d.store.one(u, 'bodyProfiles') }; for (const t of ['garments', 'outfits', 'collections', 'events', 'wears', 'feedback', 'products', 'productActions', 'purchases', 'trips', 'consents', 'challenges', 'conversations', 'images'] as Table[]) out[t] = await all(u, t); return c.json(out, 200, { 'Content-Disposition': 'attachment; filename="dressup-mis-datos.json"' }) })
+  app.get('/export', async (c) => { const u = c.get('user'); const out: Record<string, unknown> = { perfil: await profileOf(u), compras: await d.store.one(u, 'shoppingPrefs'), cuerpo: await d.store.one(u, 'bodyProfiles') }; for (const t of ['garments', 'outfits', 'collections', 'events', 'wears', 'feedback', 'products', 'productActions', 'purchases', 'trips', 'consents', 'challenges', 'conversations', 'images', 'garmentModels'] as Table[]) out[t] = await all(u, t); return c.json(out, 200, { 'Content-Disposition': 'attachment; filename="dressup-mis-datos.json"' }) })
   app.delete('/account', async (c) => { const u = c.get('user'); for (const i of await all<{ id: string }>(u, 'images')) await d.blobs.del(`${u}/${i.id}`); await d.store.deleteUser(u); setCookie(c, '', 0); return c.json({ ok: true }) })
   return app
 }

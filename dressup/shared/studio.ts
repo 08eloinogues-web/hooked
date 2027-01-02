@@ -1,6 +1,7 @@
 /**
- * Contratos del Estudio virtual. Aún no hay ningún motor de prueba detrás: este archivo fija las piezas
- * para poder incorporar el que elijamos sin tocar el catálogo ni la interfaz. Ver docs/ESTUDIO-VIRTUAL.md.
+ * Contratos del Estudio virtual. El volumen de cada prenda ya funciona (shared/engine3d, motor «silueta-1»);
+ * el cuerpo y la prueba sobre la persona todavía no. Este archivo fija las piezas para incorporarlos
+ * sin tocar el catálogo ni la interfaz. Ver docs/ESTUDIO-VIRTUAL.md.
  */
 export type StudioMode = 'espejo' | 'modelo'
 /** Representación 3D de un producto real. `origin` distingue lo que facilita la marca de lo que reconstruimos nosotros. */
@@ -17,5 +18,5 @@ export interface ModelEngine { readonly id: string; mount(el: HTMLElement, body:
 export interface StudioStatus { mode: StudioMode; ready: boolean; missing: { title: string; line: string }[] }
 export const STUDIO: StudioStatus[] = [
   { mode: 'espejo', ready: false, missing: [{ title: 'Motor en directo', line: 'Elegir y contratar el sistema que viste el vídeo de la cámara sin retardo perceptible.' }, { title: 'Prendas reales', line: 'Conectar catálogos autorizados con fotografías limpias de cada producto.' }, { title: 'Prueba de realismo', line: 'Validar caída, giro y capas con personas y cuerpos distintos antes de abrirlo.' }] },
-  { mode: 'modelo', ready: false, missing: [{ title: 'Tu cuerpo en 3D', line: 'Crear un modelo realista a partir de tus fotos y tu altura, con tu consentimiento.' }, { title: 'Prendas en 3D', line: 'Reconstruir cada producto con sus costuras, tejido y volumen, u obtener el modelo de la marca.' }, { title: 'Simulación del tejido', line: 'Que cada tela caiga, se pliegue y se superponga como la de verdad.' }] },
+  { mode: 'modelo', ready: false, missing: [{ title: 'Tu cuerpo en 3D', line: 'Crear un modelo realista a partir de tus fotos y tu altura, con tu consentimiento.' }, { title: 'Prendas listas para vestir', line: 'Ya calculamos el volumen de tu ropa. Falta separar sus piezas y costuras para que se pueda poner.' }, { title: 'Simulación del tejido', line: 'Que cada tela caiga, se pliegue y se superponga como la de verdad.' }] },
 ]

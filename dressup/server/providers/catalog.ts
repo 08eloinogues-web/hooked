@@ -7,7 +7,7 @@ import { num, safeFetch } from './products'
  * Catálogo de productos reales. Cada fuente devuelve únicamente lo que publica la tienda o su red autorizada;
  * lo que falta se queda a null. La comisión, si la hay, no llega nunca al motor de recomendación.
  */
-export interface CatalogItem { ext: string; name: string; brand: string | null; price: number | null; priceWas: number | null; currency: string; color: string | null; colors: string[] | null; sizes: string[] | null; material: string | null; images: string[]; url: string; store: string; availability: Product['availability']; description: string; model3d: string | null }
+export interface CatalogItem { ext: string; name: string; brand: string | null; price: number | null; priceWas: number | null; currency: string; color: string | null; colors: string[] | null; sizes: string[] | null; material: string | null; images: string[]; url: string; store: string; availability: Product['availability']; description: string; model3d: string | null; /** cuándo se leyó, si viene de un índice */ checkedAt?: string }
 export interface CatalogQuery { q: string; max: number | null; category: CategoryId | null; country: string; limit: number }
 export interface CatalogSource { id: string; name: string; affiliate: boolean; search(q: CatalogQuery): Promise<CatalogItem[]> }
 
@@ -38,13 +38,19 @@ export function parseFeed(text: string, store: string): CatalogItem[] {
 }
 const SYN: [RegExp, string][] = [[/zapatill|deportiva/, 'sneaker trainer'], [/camiset/, 't-shirt tee'], [/camisa/, 'shirt'], [/pantalon/, 'trouser pant chino'], [/vaquer/, 'jean denim'], [/abrigo/, 'coat'], [/chaquet|americana|cazadora/, 'jacket blazer'], [/vestido/, 'dress'], [/falda/, 'skirt'], [/sudadera/, 'sweatshirt hoodie'], [/jersey|punto/, 'sweater jumper knit'], [/bota/, 'boot'], [/zapato|mocasin/, 'shoe loafer'], [/bolso/, 'bag'], [/reloj/, 'watch'], [/negr/, 'black'], [/blanc/, 'white'], [/azul/, 'blue navy'], [/verde/, 'green'], [/marron/, 'brown'], [/gris/, 'grey gray'], [/roj/, 'red']]
 const stem = (w: string) => w.replace(/(es|s|a|o)$/, '')
+const hay = new WeakMap<object, string>()
+/** Ordena por cuántas de las palabras pedidas contiene cada prenda. */
+export function rank(items: CatalogItem[], q: CatalogQuery): CatalogItem[] {
+  const txt = (i: CatalogItem) => { let t = hay.get(i); if (t === undefined) hay.set(i, (t = norm(`${i.name} ${i.brand ?? ''} ${i.store} ${i.color ?? ''} ${i.material ?? ''}`))); return t }
+  const ws = norm(q.q).split(' ').filter((w) => w.length > 2 && !/^(para|con|una|uno|unos|unas|del|los|las)$/.test(w)).map((w) => [stem(w), ...SYN.filter(([r]) => r.test(w)).flatMap(([, s]) => s.split(' '))]); return items.filter((i) => q.max == null || (i.price != null && i.price <= q.max)).map((i) => ({ i, n: ws.filter((alts) => alts.some((a) => txt(i).includes(a))).length })).filter((x) => x.n >= Math.max(1, Math.ceil(ws.length * 0.6)) || !ws.length).sort((a, b) => b.n - a.n).slice(0, q.limit).map((x) => x.i)
+}
 /** Índice en memoria para fuentes que entregan el catálogo entero. Se renueva cada doce horas. */
 export function feedSource(id: string, name: string, affiliate: boolean, feeds: { url: string; store: string; headers?: Record<string, string> }[], read = async (u: string, h?: Record<string, string>) => { const r = h ? await call(u, { headers: h }, name) : null; return r ? r.text() : new TextDecoder().decode((await safeFetch(u, '*/*', 120_000_000)).body) }): CatalogSource {
-  let at = 0, job: Promise<void> | null = null, idx: { i: CatalogItem; t: string }[] = []
-  const load = async () => { const out: typeof idx = []; for (const f of feeds) try { for (const i of parseFeed(await read(f.url, f.headers), f.store)) out.push({ i, t: norm(`${i.name} ${i.brand ?? ''} ${i.store} ${i.color ?? ''} ${i.material ?? ''}`) }) } catch (e) { console.error(`[catálogo ${name}]`, f.store, (e as Error).message) } if (out.length || !idx.length) idx = out; at = Date.now() }
+  let at = 0, job: Promise<void> | null = null, idx: { i: CatalogItem }[] = []
+  const load = async () => { const out: typeof idx = []; for (const f of feeds) try { for (const i of parseFeed(await read(f.url, f.headers), f.store)) out.push({ i }) } catch (e) { console.error(`[catálogo ${name}]`, f.store, (e as Error).message) } if (out.length || !idx.length) idx = out; at = Date.now() }
   return { id, name, affiliate, async search(q) {
     if (Date.now() - at > 432e5) { job ??= load().finally(() => (job = null)); if (!idx.length) await job }
-    const ws = norm(q.q).split(' ').filter((w) => w.length > 2 && !/^(para|con|una|uno|unos|unas|del|los|las)$/.test(w)).map((w) => [stem(w), ...SYN.filter(([r]) => r.test(w)).flatMap(([, s]) => s.split(' '))]); return idx.filter(({ i }) => q.max == null || (i.price != null && i.price <= q.max)).map(({ i, t }) => ({ i, n: ws.filter((alts) => alts.some((a) => t.includes(a))).length })).filter((x) => x.n >= Math.max(1, Math.ceil(ws.length * 0.6)) || !ws.length).sort((a, b) => b.n - a.n).slice(0, q.limit).map((x) => x.i)
+    return rank(idx.map((x) => x.i), q)
   } }
 }
 /** Awin: editor aprobado por cada marca. Límite de la red: 5 peticiones por minuto, sin concurrencia. */
@@ -74,12 +80,15 @@ export function ebay(id: string, secret: string, campaign: string | undefined, m
 }
 
 export const toProduct = (i: CatalogItem, src: string, now: string): { product: Product; certain: boolean } => {
-  const { certain, ...w } = inferWearable(i.name, i.color); return { certain, product: { ...w, id: 'p' + createHash('sha256').update(`${src}|${i.ext}`).digest('hex').slice(0, 30), name: i.name, brand: i.brand, price: i.price, source: 'verificado', feed: src as Product['feed'], priceWas: i.priceWas, currency: i.currency, colors: i.colors, sizes: i.sizes, material: i.material, images: i.images, store: i.store, url: i.url, imageUrl: i.images[0] ?? null, availability: i.availability, checkedAt: now, sampleKey: null, description: i.description, model3d: i.model3d } }
+  const { certain, ...w } = inferWearable(i.name, i.color); return { certain, product: { ...w, id: 'p' + createHash('sha256').update(`${src}|${i.ext}`).digest('hex').slice(0, 30), name: i.name, brand: i.brand, price: i.price, source: 'verificado', feed: src as Product['feed'], priceWas: i.priceWas, currency: i.currency, colors: i.colors, sizes: i.sizes, material: i.material, images: i.images, store: i.store, url: i.url, imageUrl: i.images[0] ?? null, availability: i.availability, checkedAt: i.checkedAt ?? now, sampleKey: null, description: i.description, model3d: i.model3d } }
 }
 /** Une todas las fuentes. Si una falla, las demás siguen; los resultados se intercalan para no favorecer a ninguna. */
 export class Catalog {
   readonly health: Record<string, boolean> = {}; private seen = new Map<string, Product>(); private cache = new Map<string, { at: number; v: Product[] }>()
-  constructor(readonly sources: CatalogSource[], private clock = () => new Date()) {}
+  constructor(private fixed: CatalogSource[], private clock = () => new Date()) {}
+  /** Índice propio de la web abierta: solo cuenta como fuente cuando ya tiene prendas. */
+  web: (CatalogSource & { ready: boolean }) | null = null
+  get sources(): CatalogSource[] { return this.web?.ready ? [...this.fixed, this.web] : this.fixed }
   async search(q: CatalogQuery): Promise<{ products: Product[]; failed: string[] }> {
     const k = JSON.stringify({ ...q, q: norm(q.q) }), hit = this.cache.get(k); if (hit && this.clock().getTime() - hit.at < 6e5) return { products: hit.v, failed: [] }
     const failed: string[] = []; const lists = await Promise.all(this.sources.map(async (s) => { try { const found = await s.search(q); this.health[s.id] = true; return found.map((i) => toProduct(i, s.id, this.clock().toISOString())).filter((x) => x.certain && x.product.images?.length && (!q.category || x.product.category === q.category)).map((x) => x.product) } catch (e) { console.error(`[catálogo ${s.name}]`, (e as Error).message); this.health[s.id] = false; failed.push(s.name); return [] } }))

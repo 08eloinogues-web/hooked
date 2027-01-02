@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { Row, Single, Store, Table, UserRow } from './store'
+import type { IndexRow, Row, Single, Store, Table, UserRow } from './store'
 
 /** Mínimo común entre `pg` y PGlite. */
 export interface Sql { query(text: string, params?: unknown[]): Promise<{ rows: Row[]; rowCount?: number | null; affectedRows?: number }> }
@@ -39,6 +39,9 @@ export class PostgresStore implements Store {
   async del(u: string, t: Table, id: string) { return this.as(u, async (q) => { const r = await q.query(`DELETE FROM ${snake(t)} WHERE id = $1 RETURNING id`, [id]); return r.rows.length > 0 }) }
   async one(u: string, t: Single) { return this.as(u, async (q) => { const r = (await q.query(`SELECT * FROM ${snake(t)}`)).rows[0]; return r ? out(r) : null }) }
   async setOne(u: string, t: Single, row: Row) { await this.as(u, (q) => q.query(...this.upsert(snake(t), 'user_id', u, row))) }
+  async indexPut(rows: IndexRow[]) { await this.db.tx(async (q) => { for (const r of rows) await q.query('INSERT INTO catalog_index (id,source,item,checked_at) VALUES ($1,$2,$3::jsonb,$4) ON CONFLICT (id) DO UPDATE SET source=$2, item=$3::jsonb, checked_at=$4', [r.id, r.source, JSON.stringify(r.item), r.checkedAt]) }) }
+  async indexAll(since: string) { return (await this.db.query('SELECT id, source, item, checked_at FROM catalog_index WHERE checked_at >= $1 ORDER BY checked_at DESC LIMIT 200000', [since])).rows.map((r) => ({ id: r.id as string, source: r.source as string, item: r.item, checkedAt: new Date(r.checked_at as string).toISOString() })) }
+  async indexDrop(before: string) { await this.db.query('DELETE FROM catalog_index WHERE checked_at < $1', [before]) }
   private user(r?: Row): UserRow | null { return r ? { id: r.id as string, email: r.email as string | null, passwordHash: r.password_hash as string | null, guest: r.guest as boolean } : null }
   async userById(id: string) { return this.user((await this.db.query('SELECT * FROM users WHERE id=$1', [id])).rows[0]) }
   async userByEmail(e: string) { return this.user((await this.db.query('SELECT * FROM users WHERE email=$1', [e])).rows[0]) }

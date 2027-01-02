@@ -46,6 +46,8 @@ export interface Garment extends Wearable {
   lastWorn: string | null
   createdAt: string
 }
+/** Fotos y correcciones con las que se reconstruye una prenda. La malla no se guarda: se recalcula, y mejora cuando mejora el motor. */
+export interface GarmentModel { id: string; /** motor con el que se vio por última vez */ engine: string; backImageId: string | null; sideImageId: string | null; lengthCm: number | null; depth: number; createdAt: string }
 export interface Product extends Wearable {
   /** demo: ficticio, generado por DRESSUP · verificado: leído de la página o el feed de una tienda */
   source: 'demo' | 'verificado'
@@ -60,7 +62,7 @@ export interface Product extends Wearable {
   sampleKey: string | null
   description: string
   /** por dónde llegó el producto */
-  feed?: 'enlace' | 'shopify' | 'awin' | 'ebay' | 'tienda'
+  feed?: 'enlace' | 'shopify' | 'awin' | 'ebay' | 'tienda' | 'web'
   images?: string[]; colors?: string[] | null; material?: string | null
   /** modelo 3D publicado por la propia tienda, si existe */
   model3d?: string | null
@@ -102,6 +104,7 @@ export interface Snapshot {
   profile: Profile | null; shopping: ShoppingPrefs; body: BodyProfile | null
   garments: Garment[]; outfits: Outfit[]; collections: Collection[]; events: StyleEvent[]; wears: WearLog[]; feedback: Feedback[]
   products: Product[]; productActions: ProductAction[]; purchases: Purchase[]; trips: Trip[]; consents: Consent[]; challenges: Challenge[]
+  garmentModels: GarmentModel[]
   integrations: Integrations
 }
 export interface Integration { id: string; name: string; status: 'conectado' | 'local' | 'sin-configurar' | 'sin-probar' | 'sin-respuesta'; detail: string; env: string[] }

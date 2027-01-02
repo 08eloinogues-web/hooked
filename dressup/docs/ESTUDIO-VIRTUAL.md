@@ -1,6 +1,6 @@
 # Estudio virtual: estado y plan
 
-**Estado: en desarrollo.** La aplicación no viste a nadie todavía. La sección Estudio ofrece una mesa de looks que sí funciona (componer, comparar, puntuar y guardar) y explica los dos modos pendientes. Los primeros experimentos con ropa superpuesta a la cámara se retiraron.
+**Estado.** El volumen de cada prenda ya funciona y se ve en Estudio > Prendas en 3D. Vestir a una persona, no: ni en directo ni sobre un modelo. La aplicación lo dice en los dos modos y no muestra ninguna simulación.
 
 ## Arquitectura
 
@@ -16,29 +16,28 @@
 
 `Product.images` y `Product.model3d` ya guardan todas las fotos y, si la tienda lo publica, su modelo 3D.
 
-## Modo 1: espejo en directo
+## Volumen de la prenda: motor «silueta-1»
 
-La vía con más futuro es un modelo generativo de vídeo que recibe la cámara y la foto de una prenda real. No necesita un modelo 3D por producto.
+Propio, sin dependencias y en el dispositivo (`shared/engine3d/volume.ts`).
 
-- [Decart, prueba virtual en tiempo real](https://docs.platform.decart.ai/models/realtime/virtual-try-on): cámara y foto de referencia por WebRTC.
-- [Comparativa de fal.ai](https://fal.ai/learn/tools/best-virtual-try-on-apis-2026): otros servicios trabajan sobre foto fija, no en directo. Es un proveedor quien compara.
+1. Recorta la prenda y obtiene su contorno.
+2. Resuelve una ecuación de Poisson dentro del contorno. Su raíz cuadrada da una sección redonda en mangas y perneras; las partes anchas se aplanan según el tipo de prenda.
+3. Deja abiertos cuello, puños, cintura y bajo: la prenda es hueca.
+4. La foto de espalda da la textura trasera. La de lado corrige el grosor fila a fila.
+5. Cada vértice guarda su certeza. Sin foto de espalda, esa cara va lisa y marcada como desconocida.
 
-Por comprobar antes de contratar: calidad con varias capas, calzado y giro completo; retardo desde España; precio por minuto; conservación del vídeo; derecho a usar las fotos de cada tienda como referencia. Nada de esto está verificado.
+Límites: no separa piezas ni costuras, no simula caída, y botones, cremalleras y logotipos solo están en la imagen. No admite relojes ni gafas. En calzado y bolsos la forma es muy aproximada. El grosor sin foto lateral es un cálculo, no una medida.
 
-## Modo 2: mi modelo 3D
+Se guardan las fotos y las correcciones, nunca la malla. Al mejorar el motor, todas las prendas mejoran solas. Otro motor solo tiene que devolver un `GarmentMesh` o, si trabaja en servidor, cumplir `GarmentModeler`.
 
-- **Cuerpo.** [SAM 3D Body, de Meta](https://huggingface.co/facebook/sam-3d-body-dinov3/blob/main/README.md) estima un cuerpo a partir de una foto. No reproduce cara, pelo ni piel con realismo: eso exige otra pieza. Hay que revisar su licencia. Los modelos basados en SMPL suelen requerir licencia comercial aparte.
-- **Prendas.** Reconstruir una prenda con costuras a partir de fotos sigue en fase de investigación: [Dress-1-to-3](https://arxiv.org/abs/2502.03449), [GarmageNet](https://arxiv.org/html/2504.01483v4), [ReWeaver](https://arxiv.org/html/2601.16672). Su uso comercial no está verificado.
-- **Alternativa fiable hoy:** encargar los modelos a un estudio de moda 3D a partir de patrones o muestras, con acuerdo de la marca.
+## Camino hasta el probador
 
-No damos por hecho que las tiendas ofrezcan modelos 3D. No hemos encontrado ninguna fuente general que los publique.
+1. **Cuerpo.** Prueba con SAM 3D Body y el modelo corporal MHR. Hace falta GPU y revisar la licencia.
+2. **Prendas que se puedan poner.** Separar piezas y costuras. Es la parte menos madura: hoy solo hay trabajos de investigación.
+3. **Simulación de tela** sobre ese cuerpo, con capas.
+4. **Espejo en directo.** Prueba de concepto con diez prendas y diez personas de cuerpos distintos. Se abre si cada persona reconoce la prenda y su caída.
 
-## Fases propuestas
-
-1. Conectar catálogos reales con varias fotos por producto.
-2. Prueba de concepto del espejo con diez prendas y diez personas de cuerpos distintos. Criterio de salida: que la persona reconozca la prenda y su caída.
-3. Si aprueba, abrirlo con las categorías que funcionen y decir cuáles no.
-4. Modelo 3D personal, primero con prendas modeladas por encargo.
+La comparativa con licencias y costes está en `TECNOLOGIAS-3D.md`.
 
 ## Datos personales
 
