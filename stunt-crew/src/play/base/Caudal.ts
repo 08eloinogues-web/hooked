@@ -1,3 +1,4 @@
+import { bombilla } from '../../render/bombilla';
 import * as THREE from 'three/webgpu';
 import { ui } from '../../game/state';
 import { aforo, euro, org, pide } from '../../org/org';
@@ -46,7 +47,7 @@ export class Caudal {
     this.tapaK += ((this.h_.v > 0.6 ? 1 : 0) - this.tapaK) * Math.min(1, dt * 6); this.tapa.rotation.x = -this.tapaK * 1.75;
     if (this.mira) this.luz.position.set(...(S && this.mira.safe ? this.p(0.12, 0.5, 0.5, S) : this.p(0.1, 0.98, 0.42))); this.luz.intensity += ((this.mira ? (this.mira.safe ? 1.5 : 0.35) : 0) - this.luz.intensity) * Math.min(1, dt * 5); if (this.alto) this.alto.o.visible = !!S && S.v > 0.02; for (const q of this.vuelo) { q.t += dt / 0.55; const k = Math.min(1, q.t), e = k * k * (3 - 2 * k); q.o.position.lerpVectors(q.a, q.b, e); q.o.position.y += Math.sin(e * Math.PI) * 0.06; q.o.rotation.x = (1 - e) * 0.25; if (q.t >= 1.05) this.b.h.fx.group.remove(q.o); } this.vuelo = this.vuelo.filter((q) => q.t < 1.05);
   }
-  /** un poco de luz para lo que se mira de cerca */ private luz = new THREE.PointLight('#ffe2bd', 0, 2.2, 1.4);
+  /** un poco de luz para lo que se mira de cerca */ private luz = bombilla('#ffe2bd', 0, 2.2, 1.4);
   private desde = V(); private hacia = V();
   camara(cam: THREE.PerspectiveCamera, dt: number) { const m = this.mira; if (!m) return false; if (!this.dentro) { this.desde.copy(cam.position); cam.getWorldDirection(this.hacia).add(cam.position); } this.dentro = Math.min(1, this.dentro + dt / 0.7); const e = 1 - Math.exp(-dt * 6.5); this.desde.lerp(V(...m.p), e); this.hacia.lerp(V(...m.f), e); cam.position.copy(this.desde); cam.up.set(0, 1, 0); cam.lookAt(this.hacia); cam.fov += (36 - cam.fov) * e; cam.updateProjectionMatrix(); return true; }
 }

@@ -15,6 +15,8 @@ export class PlayerCamera {
   zoom(d: number) { this.want = THREE.MathUtils.clamp(this.want * (1 + d * 0.0011), 1.7, 6.2); }
   /** primera persona, un hombro, el otro, y vuelta */ swap() { const v = settings.get().vista; if (v === 'primera') { settings.set({ vista: 'tercera' }); this.shoulder = 1; } else if (this.shoulder > 0) this.shoulder = -1; else { this.shoulder = 1; settings.set({ vista: 'primera' }); } }
   shake(a: number) { this.trauma = Math.min(1, this.trauma + a); }
+  /** El mundo ha girado `d` alrededor de quien juega: se sigue mirando a lo mismo. */
+  muda(d: number) { this.yaw = Math.atan2(Math.sin(this.yaw + d), Math.cos(this.yaw + d)); this.init = false; }
   snap(yaw: number) { this.yaw = yaw; this.pitch = 0.12; this.init = false; this.trauma = this.dip = this.dipV = 0; }
 
   update(s: PlayerState, x: number, y: number, z: number, dt: number, cam: THREE.PerspectiveCamera) {

@@ -52,7 +52,7 @@ export class Stage {
   clearTimers() { this.timers.length = 0; this.vivos.length = 0; }
   /** Take everything back out. */
   strike() {
-    this.leave(); this.hands.strike(); this.player.onUse = () => false; for (const b of this.solids) this.ph.world.removeRigidBody(b); for (const m of this.movers) this.fx.group.remove(m); for (const m of this.markers) this.fx.remove(m);
+    this.leave(); this.hands.strike(); this.player.onUse = () => false; for (const b of this.solids) this.ph.world.removeRigidBody(b); for (const m of this.movers) this.fx.group.remove(m); for (const m of this.markers) this.fx.remove(m); this.fx.strike();
     this.solids = []; this.movers = []; this.markers = []; this.stations = []; this.tick = []; this.timers = []; this.vivos = []; this.meterNow = null;
   }
 

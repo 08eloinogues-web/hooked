@@ -1,3 +1,4 @@
+import { recogeBombillas } from '../render/bombilla';
 import * as THREE from 'three/webgpu';
 import { smoothstep, uniform, uv } from 'three/tsl';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -16,8 +17,12 @@ export class Fx {
     const sm = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(7, 3.2, 0.9) }); this.sparkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.014, 0.014, 0.09), sm, 90); this.sparkMesh.frustumCulled = false; this.sparkMesh.visible = false; for (let i = 0; i < 90; i++) this.sparks.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0 });
     this.dropMat = new THREE.MeshStandardNodeMaterial({ color: 0x9fb4bd, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.62 }); this.drops = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), this.dropMat, 14); this.drops.frustumCulled = false; this.drops.visible = false;
     for (let i = 0; i < 26; i++) { const o = uniform(0); const m: N = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false }); m.colorNode = uniform(new THREE.Color(0.3, 0.29, 0.28)); m.opacityNode = (smoothstep as N)(0.5, 0.02, (uv() as N).sub(0.5).length()).mul(o); const s = new THREE.Sprite(m); s.visible = false; s.renderOrder = 18; this.group.add(s); this.puffs.push({ s, o, v: new THREE.Vector3(), life: 0, max: 1, size: 1, grow: 1 }); }
-    this.group.add(this.sparkMesh, this.drops);
+    this.group.add(this.sparkMesh, this.drops); for (const o of this.group.children) this.fijo.add(o);
   }
+  /** Lo que es del propio sistema y no se recoge nunca. */
+  private fijo = new Set<THREE.Object3D>();
+  /** Se va todo lo que alguien haya dejado puesto: antes se quedaba allí, encendido y pesando, viaje tras viaje. */
+  strike() { for (const o of [...this.group.children]) if (!this.fijo.has(o)) this.group.remove(o); recogeBombillas(); this.drops.visible = false; }
   private flatMat() { const c = uniform(PAPER.clone()), k = uniform(0.9); const m: N = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); m.colorNode = c; m.opacityNode = k; m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4; return { m: m as THREE.Material, c, k }; }
   private marker(build: (add: (w: number, d: number, x: number, z: number, r?: number) => void) => void): Marker {
     const { m, c, k } = this.flatMat(), group = new THREE.Group(); build((w, d, x, z, r = 0) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), m); q.position.set(x, 0, z); q.rotation.y = r; q.renderOrder = 3; group.add(q); }); this.group.add(group);

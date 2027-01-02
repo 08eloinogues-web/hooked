@@ -1,6 +1,7 @@
 import { huecaLocales } from '../play/salas/Salas';
 import { Showroom } from '../render/Showroom';
 import { LOOKS } from '../world/places';
+import { abrePortal } from '../play/Zaguan';
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Audio } from '../audio/Audio';
@@ -54,7 +55,7 @@ export class Game {
     ui.set({ backend: this.view.backend }); this.autoTier = lig ? 'low' : this.view.backend === 'WebGPU' && !SAFARI ? 'high' : 'medium';
     const forced = q.get('quality'); if (forced && forced in TIERS) this.autoTier = forced as Quality;
     const a = await loadAssets((p) => ui.set({ progress: p * 0.86 })); const scene = this.view.scene;
-    this.assets = a; this.ph = await Physics.create(a.world.colliders); this.studio = this.studioNow = new Studio(a, scene); registra(this.studio, cartel); this.places.set('warehouse', { studio: this.studio, colliders: a.world.colliders }); this.props = new Props(this.ph, this.studio.propParts); scene.add(this.props.group);
+    this.assets = a; a.studio.updateMatrixWorld(true); a.world.colliders = abrePortal(a.studio, a.world.colliders, 'warehouse', 'casa'); this.ph = await Physics.create(a.world.colliders); this.studio = this.studioNow = new Studio(a, scene); registra(this.studio, cartel); this.places.set('warehouse', { studio: this.studio, colliders: a.world.colliders }); this.props = new Props(this.ph, this.studio.propParts); scene.add(this.props.group);
     this.player = new PlayerController(this.ph, this.props); this.spare = clone(a.crew); this.crewFx = dressCrew(a.crew, a.crewTex); this.ropa = new Vestuario(a.crew, this.crewFx); const viste = this.viste(org.get().aspecto); this.cara = new Cara(a.crew); this.crew = new CrewModel(a.crew); scene.add(this.crew.root); this.cam = new PlayerCamera(this.ph);
     this.anim = new Animator(this.crew, (x, y, z) => { const h = this.ph.world.castRay(new RAPIER.Ray({ x, y: y + 0.55, z }, { x: 0, y: -1, z: 0 }), 1.1, true, undefined, groups(G.PLAYER, G.WORLD | G.SOFT)); return h ? y + 0.55 - h.timeOfImpact : null; });
     this.wire(); this.applyQuality(); this.shoot = new Flow(this); await Promise.all([this.shoot.open(), viste]); ui.set({ progress: 0.9 });
@@ -122,10 +123,11 @@ export class Game {
   grab(on: boolean) { this.input.enabled = on; if (on) this.input.lock(); else this.input.release(); }
   private pre: ReturnType<typeof loadPueblo> | null = null;
   /** La calle se va trayendo mientras se está en casa. */
+  /** cuánta luz de día hay fuera */ get dia() { return this.pueblo ? 1 - this.pueblo.oscuro : 1; }
   precarga() { return (this.pre ??= loadPueblo(() => {}).then((p) => { this.mapa = p.world.plano; return p; })); }
   /** El plano del pueblo, en cuanto baja: el mapa del móvil no tiene que esperar a que salgas. */
   mapa: import('../play/mundo/Plano').Datos | null = null;
-  async fetchPlace(id: PlaceId, antes: () => void = () => {}) { if (this.places.has(id)) return; if (id === 'pueblo') { ui.set({ carga: 0.05 }); const p = await this.precarga(); ui.set({ carga: 0.2 }); await new Promise((r) => setTimeout(r, 30)); const s = this.pueblo = new Pueblo(this.assets, this.view.scene, p, this.studio); huecaLocales(s); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: s.data.colliders }); const old = this.at; this.goTo(id); antes(); s.refreshShadows([{ x: -74, y: 0, z: -4 }]); if (!this.manual) { await this.view.compile((k) => ui.set({ carga: 0.3 + k * 0.45 }), true); await this.view.calienta((k) => ui.set({ carga: 0.75 + k * 0.15 })); } this.goTo(old); return; } const p = await loadPlace(id, () => {}); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
+  async fetchPlace(id: PlaceId, antes: () => void = () => {}) { if (this.places.has(id)) return; if (id === 'pueblo') { ui.set({ carga: 0.05 }); const p = await this.precarga(); ui.set({ carga: 0.2 }); await new Promise((r) => setTimeout(r, 30)); const s = this.pueblo = new Pueblo(this.assets, this.view.scene, p, this.studio); huecaLocales(s); for (const k of ['trastienda', 'warehouse'] as const) s.data.colliders = abrePortal(s.escena, s.data.colliders, k, 'calle'); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: s.data.colliders }); const old = this.at; this.goTo(id); antes(); s.refreshShadows([{ x: -74, y: 0, z: -4 }]); if (!this.manual) { await this.view.compile((k) => ui.set({ carga: 0.3 + k * 0.45 }), true); await this.view.calienta((k) => ui.set({ carga: 0.75 + k * 0.15 })); } this.goTo(old); return; } const p = await loadPlace(id, () => {}); if (id === 'trastienda') p.world.colliders = abrePortal(p.studio, p.world.colliders, id, 'casa'); const s = new Studio(this.assets, this.view.scene, p, id === 'warehouse' ? undefined : LOOKS[id]); s.leave(); s.configure(TIERS[this.tierName()]); this.places.set(id, { studio: s, colliders: p.world.colliders }); const old = this.at; this.goTo(id); await this.view.compile(); this.goTo(old); }
   /** The turntable, made the first time something is looked at. */
   get table() { return (this.table_ ??= (this.view.other = new Showroom(this.studio, this.assets.probe))); } private table_: Showroom | null = null;
   hideTable() { this.table_?.hide(); }

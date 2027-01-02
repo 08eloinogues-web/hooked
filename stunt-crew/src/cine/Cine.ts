@@ -1,3 +1,4 @@
+import { CLAVE } from '../render/bombilla';
 import { voces } from '../audio/Voces';
 import * as THREE from 'three/webgpu';
 import { ui } from '../game/state';
@@ -51,7 +52,7 @@ export class Cine {
   /** Una luz de cara junto a la cámara: dentro, para que nadie hable en silueta; fuera, solo de noche. */
   /** Su luz entra en escena antes de preparar los materiales: una luz nueva obliga a rehacerlos todos. */
   cuelga() { if (!this.clave.parent) { this.clave.castShadow = false; this.g.view.scene.add(this.clave); } }
-  private clave = new THREE.PointLight('#ffdcb4', 0, 5, 1.1);
+  private clave = CLAVE;
   /** Quien juega camina hasta un punto. */
   camina(x: number, z: number, run = false) { this.anda = { x, z, run }; }
   get andando() { return !!this.anda; }

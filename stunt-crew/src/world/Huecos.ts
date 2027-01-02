@@ -9,8 +9,10 @@ function menos(a: Caja, b: Caja): Caja[] {
   if (a[0] >= b[1] || a[1] <= b[0] || a[2] >= b[3] || a[3] <= b[2] || a[4] >= b[5] || a[5] <= b[4]) return [a]; const out: Caja[] = [], c = [...a] as Caja;
   for (let e = 0; e < 3; e++) { const i = e * 2; if (c[i] < b[i]) { const q = [...c] as Caja; q[i + 1] = b[i]; out.push(q); c[i] = b[i]; } if (c[i + 1] > b[i + 1]) { const q = [...c] as Caja; q[i] = b[i + 1]; out.push(q); c[i + 1] = b[i + 1]; } } return out;
 }
+/** La misma caja sin girar, si su giro es de cuartos de vuelta. */
+function recta(c: WorldCollider): WorldCollider | null { const [a, b, d, w] = c.q; if (Math.abs(a) + Math.abs(d) > 1e-4) return null; const g = Math.abs(2 * Math.atan2(b, w)) % Math.PI; if (g < 1e-3 || Math.PI - g < 1e-3) return { ...c, q: [0, 0, 0, 1] } as WorldCollider; return Math.abs(g - Math.PI / 2) < 1e-3 ? ({ ...c, h: [c.h[2], c.h[1], c.h[0]], q: [0, 0, 0, 1] } as WorldCollider) : null; }
 export function vacia(cols: WorldCollider[], huecos: Caja[]): WorldCollider[] {
-  return cols.flatMap((c) => { if (Math.abs(c.q[0]) + Math.abs(c.q[1]) + Math.abs(c.q[2]) > 1e-4) return [c]; let L: Caja[] = [[c.p[0] - c.h[0], c.p[0] + c.h[0], c.p[1] - c.h[1], c.p[1] + c.h[1], c.p[2] - c.h[2], c.p[2] + c.h[2]]]; for (const b of huecos) L = L.flatMap((a) => menos(a, b)); if (L.length === 1 && Math.abs(L[0][1] - L[0][0] - 2 * c.h[0]) < 1e-6 && Math.abs(L[0][5] - L[0][4] - 2 * c.h[2]) < 1e-6) return [c]; return L.map((a) => ({ ...c, p: [(a[0] + a[1]) / 2, (a[2] + a[3]) / 2, (a[4] + a[5]) / 2], h: [(a[1] - a[0]) / 2, (a[3] - a[2]) / 2, (a[5] - a[4]) / 2] }) as WorldCollider); });
+  return cols.flatMap((c0) => { const c = recta(c0); if (!c) return [c0]; let L: Caja[] = [[c.p[0] - c.h[0], c.p[0] + c.h[0], c.p[1] - c.h[1], c.p[1] + c.h[1], c.p[2] - c.h[2], c.p[2] + c.h[2]]]; for (const b of huecos) L = L.flatMap((a) => menos(a, b)); if (L.length === 1 && Math.abs(L[0][1] - L[0][0] - 2 * c.h[0]) < 1e-6 && Math.abs(L[0][5] - L[0][4] - 2 * c.h[2]) < 1e-6) return [c0]; return L.map((a) => ({ ...c, p: [(a[0] + a[1]) / 2, (a[2] + a[3]) / 2, (a[4] + a[5]) / 2], h: [(a[1] - a[0]) / 2, (a[3] - a[2]) / 2, (a[5] - a[4]) / 2] }) as WorldCollider); });
 }
 
 /** Parte las mallas por una caja. Lo de dentro queda en mallas aparte, que se esconden cuando el local está a la vista; con `tira`, se quita del todo. */

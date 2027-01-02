@@ -1,5 +1,6 @@
 /** Lo que distingue a cada cual por fuera: el chaleco y el cinturón de la policía, el emblema de cada casa. Todo se corta de la propia ropa, así que se dobla con ella. */
 import * as THREE from 'three/webgpu';
+import type { DeMolde } from '../../render/plantilla';
 import { normalView, texture, uv } from 'three/tsl';
 import type { Actor } from '../Cast';
 import { pliegues } from '../../player/crewMaterials';
@@ -43,7 +44,7 @@ const talla = (a: Actor) => { const J = a.model.rest; return { cad: J.hips.y, ho
 const calzados = new WeakSet<Actor>();
 /** Zapato o bota oscura: nadie va de uniforme ni de traje con zapatillas blancas. */
 export function calza(a: Actor, k = 0.1) {
-  if (calzados.has(a)) return; calzados.add(a); a.model.root.traverse((o) => { const m = o as THREE.Mesh, q = m.material as THREE.MeshStandardNodeMaterial; if (!m.isMesh || q.name !== 'crew_shoes') return; const n = q.clone(); n.name = 'crew_shoes'; n.colorNode = (q.colorNode as N).rgb.mul(k).add(0.006); n.roughnessNode = null; n.roughness = 0.5; m.material = n; });
+  if (calzados.has(a)) return; calzados.add(a); a.model.root.traverse((o) => { const m = o as THREE.Mesh, q = m.material as THREE.MeshStandardNodeMaterial; if (!m.isMesh || q.name !== 'crew_shoes') return; const n = q.clone() as DeMolde; n.name = 'crew_shoes'; n._v = { ...(q as DeMolde)._v, k, o: 0.006 }; n.roughness = 0.5; m.material = n; });
 }
 export function uniforma(a: Actor) {
   if (hechos.has(a)) return; hechos.add(a); const r = ropaDe(a); if (!r) return; const t = talla(a), y0 = t.cad + 0.06, y1 = t.hom + 0.055, an = t.an * 1.03, alto = y1 - y0;

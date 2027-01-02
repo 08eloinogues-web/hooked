@@ -50,12 +50,22 @@ export class View {
    
   }
   /** Cada pieza se prepara con el tono con el que luego se dibuja, y fuera de eso no se toca: así la imagen puede seguir en marcha mientras tanto. */
+  /** Con esto puesto solo se dibuja el portal: lo demás se va montando y preparando detrás de sus puertas. */
+  solo(si: boolean) { const c = this.camera.layers; if (si) { this.scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(4); }); if (c.mask !== 16) this.capas = c.mask; c.set(4); } else if (c.mask === 16) c.mask = this.capas; }
+  private capas = 5;
+  /** Lo que ya se preparó una vez se guarda un tiempo: si no, cada paso de la calle a casa obligaría a prepararlo todo de nuevo. */
+  private guarda() {
+    const r = this.renderer as N, n = r._nodes, p = r._pipelines; if (!n || !p || n.guardado) return; n.guardado = true; const S: N[] = [], P: N[] = [], a = n.delete, b = p._releasePipeline, c = p._releaseProgram;
+    n.delete = function (o: N) { if (o.isRenderObject) { const q = this.get(o).nodeBuilderState; if (q && q.usedTimes === 1 && !q.fijo && this.nodeBuilderCache.get(this.getForRenderCacheKey(o)) === q) { q.fijo = true; q.usedTimes++; S.push([q, this.getForRenderCacheKey(o)]); if (S.length > 900) { const [v, k] = S.shift(); v.fijo = false; if (--v.usedTimes === 0) this.nodeBuilderCache.delete(k); } } } return a.call(this, o); };
+    const suelta = () => { while (P.length > 1400) { const [q, prog] = P.shift(); q.fijo = false; if (q.usedTimes === 0) (prog ? c : b).call(p, q); } };
+    p._releasePipeline = (q: N) => { if (!q.fijo) { q.fijo = true; P.push([q, false]); suelta(); } }; p._releaseProgram = (q: N) => { if (!q.fijo) { q.fijo = true; P.push([q, true]); suelta(); } };
+  }
   private tono() { const r = this.renderer as N; if (r.tonoPropio) return; r.tonoPropio = true; const a = r._beginPreCompile, b = r._finishPreCompile, P: [N, N][] = []; r._beginPreCompile = (q: N) => { P.push([r.toneMapping, r.outputColorSpace]); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.ColorManagement.workingColorSpace; a.call(r, q); }; r._finishPreCompile = () => { b.call(r); const t = P.pop(); if (t) [r.toneMapping, r.outputColorSpace] = t; }; }
   /** Prepara lo que hay en escena para el mismo destino en que se va a dibujar, a trozos y sin parar la página. Si la tarjeta deja de dar señales, sigue: lo que falte se prepara al dibujarlo. Con `solo`, nada más que lo que cuelga de ahí, aunque esté escondido. */
   async compile(paso: (p: number) => void = () => {}, todo = false, solo: THREE.Object3D | null = null) {
-    const r = this.renderer as N, orig = r.compileAsync, mio = Object.prototype.hasOwnProperty.call(r, 'compileAsync'), suelta: THREE.Object3D[] = []; if (r._isDeviceLost || !this.escena) return; this.tono(); let vivo = performance.now(), k = 0, listo = false;
+    const r = this.renderer as N, orig = r.compileAsync, mio = Object.prototype.hasOwnProperty.call(r, 'compileAsync'), suelta: THREE.Object3D[] = []; if (r._isDeviceLost || !this.escena) return; this.tono(); this.guarda(); const capas = this.camera.layers.mask; if (capas === 16) this.camera.layers.mask = this.capas; let vivo = performance.now(), k = 0, listo = false;
     if (todo || solo) (solo ?? this.scene).traverse((o) => { if (o.frustumCulled && (o as THREE.Mesh).isMesh) { o.frustumCulled = false; suelta.push(o); } }); const ve = solo?.visible; if (solo) solo.visible = true;
-    r.compileAsync = (s: N, c: N) => orig.call(r, solo ?? s, c, solo ? s : null, (e: ProgressEvent) => { vivo = performance.now(); k = e.loaded / Math.max(1, e.total); paso(k); }); let p: Promise<void>; try { p = this.escena.compileAsync(r); } finally { if (mio) r.compileAsync = orig; else delete r.compileAsync; for (const o of suelta) o.frustumCulled = true; if (solo) solo.visible = ve!; }
+    r.compileAsync = (s: N, c: N) => orig.call(r, solo ?? s, c, solo ? s : null, (e: ProgressEvent) => { vivo = performance.now(); k = e.loaded / Math.max(1, e.total); paso(k); }); let p: Promise<void>; try { p = this.escena.compileAsync(r); } finally { if (mio) r.compileAsync = orig; else delete r.compileAsync; this.camera.layers.mask = capas; for (const o of suelta) o.frustumCulled = true; if (solo) solo.visible = ve!; }
     void p.catch((e) => console.warn('compile', e)).finally(() => (listo = true)); while (!listo) { await new Promise((f) => setTimeout(f, 40)); if (performance.now() - vivo > 15000) { console.warn('compile: sin noticias, al', Math.round(k * 100), '%'); return; } }
   }
   private subido = new WeakSet<object>();

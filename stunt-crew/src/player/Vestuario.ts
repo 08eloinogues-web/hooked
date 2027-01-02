@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { float, mix, normalMap, positionGeometry, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { float, mix, normalMap, positionGeometry, uniform, vec2 } from 'three/tsl';
 import { Aspecto, PELO, prenda, TINTES } from '../org/ropa';
 import { loadPrenda } from '../world/assets';
 import { complemento, Medidas } from './Complementos';
+import { deMolde, valor } from '../render/plantilla';
 import { melena, pliegues, reposa, type dressCrew } from './crewMaterials';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -12,8 +13,9 @@ const BARBA: Record<string, [number, number]> = { '': [0, 0], sombra: [0.34, 0],
 const telas = new Map<string, THREE.MeshStandardNodeMaterial>();
 /** El tejido de una prenda, ya teñido. Se comparte entre todos los que la llevan. */
 function tela(id: string, color: string, tex: Record<string, THREE.Texture>) {
-  const k = id + '/' + color; let m = telas.get(k); if (m) return m; m = new THREE.MeshStandardNodeMaterial(); const c: N = texture(tex.c, uv()), t = new THREE.Color(TINTES[color]?.hex ?? 0x808080), luz: N = c.rgb.div(0.2122); m.colorNode = mix(c.rgb, luz.mul(vec3(t.r, t.g, t.b)), c.a); const piel = id === 'cuero', zap = prenda(id)?.ranura === 'pies', n: N = tex.n ? (normalMap as N)((texture(tex.n, uv()) as N).rgb, vec2(1, -1)) : undefined; if (!zap) m.normalNode = pliegues(n, tex.n ? 0.6 : 1); else if (n) m.normalNode = n;
-  m.roughnessNode = piel ? float(0.42).add(c.g.mul(0.5)).clamp(0.3, 0.75) : zap ? float(0.58).sub(c.g.mul(0.2)) : float(0.93); m.envMapIntensity = 0.9; m.name = 'ropa_' + id; telas.set(k, m); return m;
+  const k = id + '/' + color; let m = telas.get(k); if (m) return m; const t = new THREE.Color(TINTES[color]?.hex ?? 0x808080), piel = id === 'cuero', zap = prenda(id)?.ranura === 'pies';
+  m = deMolde(['tela', piel, zap, !!tex.n].join(), { c: tex.c, n: tex.n, t: new THREE.Vector3(t.r, t.g, t.b) }, (m) => { const c: N = valor('c', 'texture'), luz: N = c.rgb.div(0.2122); m.colorNode = mix(c.rgb, luz.mul(valor('t', 'vec3')), c.a); const n: N = tex.n ? (normalMap as N)((valor('n', 'texture') as N).rgb, vec2(1, -1)) : undefined; if (!zap) m.normalNode = pliegues(n, tex.n ? 0.6 : 1); else if (n) m.normalNode = n;
+    m.roughnessNode = piel ? float(0.42).add(c.g.mul(0.5)).clamp(0.3, 0.75) : zap ? float(0.58).sub(c.g.mul(0.2)) : float(0.93); m.envMapIntensity = 0.9; }); m.name = 'ropa_' + id; telas.set(k, m); return m;
 }
 /** Cada malla, recortada a los brazos. */
 const recortes = new WeakMap<THREE.BufferGeometry, { n: number; g: THREE.BufferGeometry }>();

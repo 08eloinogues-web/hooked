@@ -1,3 +1,4 @@
+import { bombilla } from '../../render/bombilla';
 import * as THREE from 'three/webgpu';
 import type { MachineId, ProductId, Quality } from '../../org/catalog';
 import { ensucia, estorbo } from '../../org/org';
@@ -59,7 +60,7 @@ export abstract class Modulo {
   }
   // --- la mesa se ensucia
   /** Luz de faena: la justa para verse las manos. La nave ya tiene luz de día. */
-  protected flexo(x: number, y: number, z: number, fuerza: number, color = '#ffdfb8') { if (this.b.doble > 1) return; const l = new THREE.PointLight(color, fuerza, 3.2, 1.5); l.position.copy(this.v(V(), x, y, z)); l.castShadow = false; this.h.fx.group.add(l); this.h.movers.push(l); }
+  protected flexo(x: number, y: number, z: number, fuerza: number, color = '#ffdfb8') { if (this.b.doble > 1) return; const l = bombilla(color, fuerza, 3.2, 1.5); l.position.copy(this.v(V(), x, y, z)); l.castShadow = false; this.h.fx.group.add(l); this.h.movers.push(l); }
   tablero: Mugre | null = null; /** cómo se llama el trabajo que se hace aquí, y hacia dónde se mira al empezar */ oficio = 'Trabajar con las manos'; encara: P3 = [0, 0.95, 0]; /** a qué distancia del mueble se trabaja */ lejos = 0.82; protected superficie(a: Zona) { this.tablero = new Mugre(this, this.id, a); }
   /** Trabajar deja rastro. Solo lo apunta quien lleva las cuentas. */
   ensucia(k: number) { if (this.b.manda) ensucia(this.id, k); }

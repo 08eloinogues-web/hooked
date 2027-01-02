@@ -1,3 +1,4 @@
+import { FOGONAZO } from '../../render/bombilla';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../../game/Game';
 import { ui } from '../../game/state';
@@ -26,7 +27,7 @@ export type Mano = 'guardada' | 'saca' | 'lista' | 'guarda' | 'recarga';
 /** Lo que se lleva en la mano por la calle: la pistola o la linterna. Se apunta con la cámara y con nada más: no hay ayuda ni objetivo fijado.
  *  Todo ficción: los gestos son de cine, no un manual. */
 export class Arma {
-  g = new THREE.Group(); private cuerpo: THREE.Object3D; private corredera: THREE.Object3D; private cargador: THREE.Object3D; private nuevo: THREE.Object3D; private linterna: THREE.Object3D; private llama: THREE.Sprite; private destello = new THREE.PointLight(0xffc98a, 0, 9, 1.8); private saca = 0; private cual: 'glock' | 'linterna' | '' = ''; apunta = 0; private tenso = 0; private frio = 0; private atras = 0; recarga = 0; private vacio = false; private seco = 0; private puesto_ = ''; private mirilla: THREE.Object3D; private salto = 0; restos: Restos; gatillo = 0;
+  g = new THREE.Group(); private cuerpo: THREE.Object3D; private corredera: THREE.Object3D; private cargador: THREE.Object3D; private nuevo: THREE.Object3D; private linterna: THREE.Object3D; private llama: THREE.Sprite; private destello = FOGONAZO; private saca = 0; private cual: 'glock' | 'linterna' | '' = ''; apunta = 0; private tenso = 0; private frio = 0; private atras = 0; recarga = 0; private vacio = false; private seco = 0; private puesto_ = ''; private mirilla: THREE.Object3D; private salto = 0; restos: Restos; gatillo = 0;
   private kb = new Muelle(420, 26); private kp = new Muelle(330, 21); private kr = new Muelle(260, 18); /** subir el arma: arranca despacio y llega sin pasarse */ private ka = new Muelle(150, 24.5); private sube = 0; private vuelve = 0; private yaw0 = 0; private pit0 = 0; private lagY = 0; private lagP = 0; private pared = 0; private alto = 0; private antesOn = false; private t = 0; /** el cuerpo que empuña: dónde está y hacia dónde mira en este fotograma */ private c0 = { x: 0, y: 0, z: 0, yaw: 0, agacha: 0 }; /** se está apuntando: la vista tiene que ir a las miras */ ojea = false;
   // desde los ojos: lo que pesa el arma. Cada eje es un muelle que llega tarde y se asienta solo
   private vg = new Muelle(118, 15); private vp = new Muelle(118, 15); private vx = new Muelle(90, 12.5); private vy = new Muelle(95, 12.5); private vz = new Muelle(95, 13); private ap = 0; private corre = 0; private ve = false;

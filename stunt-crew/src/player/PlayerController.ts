@@ -55,6 +55,9 @@ export class PlayerController {
     this.drop(0); Object.assign(this.s, { x, y, z, vx: 0, vy: 0, vz: 0, yaw, speed: 0, mode: 'ground', modeTime: 0, airTime: 0 }); this.dock = null; this.docked = false; this.col.setEnabled(true); this.prev = { x, y, z, yaw }; this.body.setTranslation({ x, y: y + FOOT, z }, true); this.body.setNextKinematicTranslation({ x, y: y + FOOT, z });
   }
 
+  /** El suelo que se pisa ha cambiado de sitio, y quien juega con él: sigue andando igual, girado `d`. */
+  muda(x: number, y: number, z: number, d: number) { const s = this.s, c = Math.cos(d), q = Math.sin(d), dx = x - s.x, dy = y - s.y, dz = z - s.z, r = { x: this.prev.x - s.x, z: this.prev.z - s.z }; void dx; void dz; this.prev = { x: x + r.x * c + r.z * q, y: this.prev.y + dy, z: z - r.x * q + r.z * c, yaw: this.prev.yaw + d }; const vx = s.vx * c + s.vz * q, vz = -s.vx * q + s.vz * c; Object.assign(s, { x, y, z, vx, vz, yaw: s.yaw + d, lookYaw: s.lookYaw + d }); if (this.face !== null) this.face += d; this.body.setTranslation({ x, y: y + FOOT, z }, true); this.body.setNextKinematicTranslation({ x, y: y + FOOT, z }); }
+
   /** Advance one fixed tick. */
   step(c: Command) {
     if (this.s.mode === 'seat') { Object.assign(this.prev, { x: this.s.x, y: this.s.y, z: this.s.z, yaw: this.s.yaw }); return; }

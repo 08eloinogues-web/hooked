@@ -1,3 +1,4 @@
+import { bombilla } from '../../render/bombilla';
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { ESPECIE_IDS, ESPECIES, Especie, PRODUCTS } from '../../org/catalog';
@@ -53,7 +54,7 @@ export class Vivero extends Modulo {
   private sobre(T: Tiesto, alto: number): [number, number] { const o = this.H.centro.mesa(T.y + alto), dx = o.x - this.s.x, dz = o.z - this.s.z, c = Math.cos(this.s.yaw), s = Math.sin(this.s.yaw); return [clamp(dx * c - dz * s - T.x, -0.36, 0.36), clamp(dx * s + dz * c, -0.16, 0.26)]; }
   build() {
     const h = this.h, H = this.H, l = Math.max(1, mach('bancal')); this.fix('bancal', 0, 0, 0); this.solid(0, 0.31, 0, 1.0, 0.31, 0.3); for (const [x, y, a] of [[-0.55, 0.28, 0.1], [-0.52, 0.4, -0.22], [0.3, 0.28, 0.35]]) { const k = this.fix('saco', x, y, 0.02, 0); k.rotation.set(-Math.PI / 2, 0, a + this.s.yaw); }
-    this.luna = this.fix('luna', 0, 1.735, 0.02); const br = halo('#f3e6ff', 1.3); br.position.copy(this.v(V(), 0, 1.49, 0.02)); (br.material as THREE.SpriteMaterial).opacity = 0.22; h.fx.group.add(br); this.luna.userData.halo = br; const lz = new THREE.PointLight('#f0dcff', 0.75, 3, 1.2); lz.position.copy(this.v(V(), 0, 1.4, 0.1)); lz.castShadow = false; h.fx.group.add(lz); this.luna.userData.lz = lz;
+    this.luna = this.fix('luna', 0, 1.735, 0.02); const br = halo('#f3e6ff', 1.3); br.position.copy(this.v(V(), 0, 1.49, 0.02)); (br.material as THREE.SpriteMaterial).opacity = 0.22; h.fx.group.add(br); this.luna.userData.halo = br; const lz = bombilla('#f0dcff', 0.75, 3, 1.2); lz.position.copy(this.v(V(), 0, 1.4, 0.1)); lz.castShadow = false; h.fx.group.add(lz); this.luna.userData.lz = lz;
     this.fix('taburete', CESTO[0], 0, CESTO[2]); this.solid(CESTO[0], 0.238, CESTO[2], 0.17, 0.238, 0.17); this.ceston = this.fix('cestillo', ...CESTO);
     H.socket({ id: this.id + '.cesta', label: 'A la cubeta', takes: ESPECIE_IDS.flatMap((e) => PRODUCTS[e].units), ghost: false, at: (o) => o.copy(this.ceston.position).setY(this.ceston.position.y + 0.12), quat: (q) => q.setFromAxisAngle(UP, this.llenas.length), r: 0.3, on: () => true, seated: (o, remote) => { const net = o.net ?? ''; this.echaEnCesta(o.kind); H.forget(o); if (!remote) H.cells.set('vc:' + net, 1); this.cuenta(net); } });
     const pieza = (k: string) => { const q = h.studio.make(k).children[0] as THREE.Mesh; return [q.geometry, q.material as THREE.Material] as const; }; this.terrones = new Trozos(canto(0.009, 0.8), pieza('tierra0')[1], 90); this.secas = new Trozos(...pieza('hojaseca'), 24); this.sanos = new Trozos(...pieza('brote'), 24); for (const q of [this.terrones, this.secas, this.sanos]) { h.fx.group.add(q.mesh); h.movers.push(q.mesh); }

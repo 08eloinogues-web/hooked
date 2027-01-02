@@ -1,3 +1,4 @@
+import { CLAVE, FOGONAZO } from '../render/bombilla';
 import { voces } from '../audio/Voces';
 import * as THREE from 'three/webgpu';
 import type { Game } from '../game/Game';
@@ -14,6 +15,7 @@ import { Actor, Gesture, invite, Who } from './Cast';
 import { Cine } from '../cine/Cine';
 import { Historia } from '../cine/Historia';
 import { puñado } from './Dinero';
+import { CAPA_PASO, Zaguan } from './Zaguan';
 import type { Musica } from '../audio/Audio';
 import { Ambiente } from '../audio/Ambiente';
 import { Fx } from './Fx';
@@ -42,7 +44,7 @@ export class Flow {
   cine = new Cine(this); historia = new Historia(this);
   private ambiente: Ambiente;
   constructor(public g: Game) {
-    this.ambiente = new Ambiente(g.audio); enchufa(); Contacto.reinicia(); Actor.movil = () => { const o = g.studio.make('movil'); g.view.scene.add(o); return o; }; Contacto.linea.timbre = () => (ui.get().llamada ? this.timbra() : g.audio.sting('message')); Contacto.linea.libre = () => !this.busy && !this.cine.on && !ui.get().dialogo && ['base', 'mundo'].includes(this.phase); Contacto.linea.descuelga = (l) => this.conversa.llamada(l); setAsk((a) => this.pedir(a)); const m = this.marcha; m.alTurno = (id, r) => !!this.base && this.phase === 'base' && this.base.turnos(id, r); m.dormido = (id) => !!this.base?.duerme(id); m.averia = (id) => this.base?.averia(id); m.visita = () => !!this.base && (this.base.visita || !!this.base.alerta); m.suena = () => g.audio.sting('message'); m.alFin = () => (this.agotado = true);
+    g.view.scene.add(FOGONAZO, CLAVE); this.ambiente = new Ambiente(g.audio); enchufa(); Contacto.reinicia(); Actor.movil = () => { const o = g.studio.make('movil'); g.view.scene.add(o); return o; }; Contacto.linea.timbre = () => (ui.get().llamada ? this.timbra() : g.audio.sting('message')); Contacto.linea.libre = () => !this.busy && !this.cine.on && !ui.get().dialogo && ['base', 'mundo'].includes(this.phase); Contacto.linea.descuelga = (l) => this.conversa.llamada(l); setAsk((a) => this.pedir(a)); const m = this.marcha; m.alTurno = (id, r) => !!this.base && this.phase === 'base' && this.base.turnos(id, r); m.dormido = (id) => !!this.base?.duerme(id); m.averia = (id) => this.base?.averia(id); m.visita = () => !!this.base && (this.base.visita || !!this.base.alerta); m.suena = () => g.audio.sting('message'); m.alFin = () => (this.agotado = true);
   }
   /** Todas las personas presentes, una sola vez cada una. */
   private get todos() { return [...new Set(Object.values(this.cast))] as Actor[]; }
@@ -63,8 +65,18 @@ export class Flow {
   private abandon() { this.cierra(true); if (this.base) this.guardado = { planta: this.obra, cells: this.h.hands.cells.all() }; this.mundo?.desmonta(); this.mundo = null; this.arma?.guarda(); this.arma?.restos.limpia(); this.h.strike(); this.base = null; this.set('travel'); this.g.audio.silence(); this.queue = []; this.lineT = 0; this.g.input.capture = false; this.g.player.face = null; if (this.g.player.s.mode === 'seat') this.g.player.seat(false); }
   /** Deja el escenario limpio antes de montar otro. */
   gestos = new Gestos(this);
-  private vacia(at: PlaceId) { const g = this.g; this.abandon(); this.gestos.recoge(); g.goTo(at); this.place = at; g.props.clear(); g.player.held = null; this.h.place = g.studioNow; this.h.hands.belt = owns('belt'); for (const a of this.todos) { a.suelo = false; a.hide(); } }
-  private aqui(x: number, y: number, z: number, yaw: number) { const g = this.g; g.player.teleport(x, y, z, yaw); g.cam.snap(yaw + Math.PI); g.anim.reset(); }
+  // ------------------------------------------------------------------ el portal
+  portales: Partial<Record<PlaceId, Zaguan>> = {}; /** se está cruzando el portal: se cambia de sitio sin dejar de andar */ cruzando = false;
+  private portal(id: 'trastienda' | 'warehouse') { return (this.portales[id] ??= (() => { const z = new Zaguan(this.g, this.g.ph, id, (a) => this.pasa_(id, a)); this.g.view.scene.add(z.grupo); return z; })()); }
+  /** Los dos portales, en la calle; en casa, solo el suyo. */
+  private plantaPortales(at: PlaceId) { for (const id of ['trastienda', 'warehouse'] as const) { const z = this.portal(id); z.coloca(at === id ? 'casa' : 'calle', this.cruzando && id === this.donde); z.se(at === 'pueblo' || at === id); } }
+  /** Con las dos puertas del portal cerradas: fuera lo de un lado, dentro lo del otro. Se sigue andando y dibujando. */
+  private async pasa_(id: PlaceId, a: 'calle' | 'casa') {
+    if (this.busy || id !== this.donde) return; if (!this.g.pueblo) { if (a === 'calle') this.sale(); return; } const g = this.g, v = g.view, L = [g.crew.root, this.handset].filter((o) => o && (!g.primera || ui.get().phone)) as THREE.Object3D[]; this.busy = true; this.cruzando = true; this.bolsa(false); for (const o of L) o.traverse((q) => q.layers.enable(CAPA_PASO)); v.solo(true);
+    try { if (a === 'calle') await this.calle(id === 'warehouse' ? 'nave' : 'casa'); else await this.local('puerta'); v.solo(true); await g.prepara(); } finally { v.solo(false); for (const o of L) o.traverse((q) => q.layers.disable(CAPA_PASO)); this.cruzando = false; this.busy = false; }
+  }
+  private vacia(at: PlaceId) { const g = this.g; this.abandon(); this.gestos.recoge(); g.goTo(at); this.plantaPortales(at); this.place = at; g.props.clear(); g.player.held = null; this.h.place = g.studioNow; this.h.hands.belt = owns('belt'); for (const a of this.todos) { a.suelo = false; a.hide(); } }
+  private aqui(x: number, y: number, z: number, yaw: number) { const g = this.g; if (this.cruzando) return; g.player.teleport(x, y, z, yaw); g.cam.snap(yaw + Math.PI); g.anim.reset(); }
 
   // ------------------------------------------------------------------ hablar
   say(who: PersonId, text: string, g?: Gesture, at?: P3 | null, now = false) { if (!this.cast[who]) return; if (now) { this.queue = []; this.lineT = 0; } if (this.queue.length < 5) this.queue.push({ who, text, g, at }); }
@@ -74,7 +86,7 @@ export class Flow {
   murmura(text: string, id?: PersonId, habla = true) { const si = 1.4 + text.length * 0.05, N = id && NAMES[id], A = id && habla ? this.cast[id] : null, hold = Math.max(si, (A ? this.g.audio.habla(A, id!, text, si * 0.8, A.s) : id ? voces.dura(id, text, 0) : 0) + 0.4); const anon = id && VECINOS.includes(id) && !ficha(id).s; this.queue = []; this.lineT = hold + 0.2; ui.set({ line: { id: ++this.lineId, who: N && !anon ? N.name : 'Alguien del pueblo', role: N && !anon ? N.nick : 'Alguien que pasaba', text, hold } }); }
   banner(text: string, hot = false) { ui.set({ banner: { id: ++this.bannerId, text, hot } }); }
   toast(title: string, text: string, top = 'Nuevo rango') { ui.set({ toast: { id: ++this.toastId, top, title, text } }); this.g.audio.sting('good'); }
-  private set(p: Phase) { this.phase = p; this.t = 0; ui.set({ phase: p, prompts: [], meter: null, alert: '', arma: null, coche: null, tasks: [] }); }
+  private set(p: Phase) { this.phase = p; this.t = 0; if (p === 'travel' && this.cruzando) { ui.set({ prompts: [], meter: null }); return; } ui.set({ phase: p, prompts: [], meter: null, alert: '', arma: null, coche: null, tasks: [] }); }
   sube(n: number) { if (n < 1) return; this.toast(LEVELS[n].name, LEVELS[n].opens); this.historia.sube(n); }
 
   // ------------------------------------------------------------------ conversaciones cara a cara
@@ -93,9 +105,9 @@ export class Flow {
   async local(donde: 'cama' | 'puerta' | 'quieto' = 'cama') {
     const g = this.g, at = this.donde, s = org.get(), pose = { ...g.player.s }, antes = this.obra; await g.fetchPlace(at); await invite(g.ph, g.view.scene, this.cast, [...s.staff.map((w) => w.id), ...(s.done > 0 ? (['ledesma'] as PersonId[]) : [])]); this.vacia(at); this.obra = this.planta(); const G = this.guardado, mismo = !!G && (donde === 'quieto' ? G.planta === antes : G.planta === this.obra) && G.planta.split(':')[1] === String(s.day);
     if (mismo) { for (const [id, v, n, by] of G!.cells) if (!/^(own|at|x:|gone|w:)/.test(id)) this.h.hands.cells.hear(id, v, n, by); } else if (s.hold && this.manda && ![...g.coop.friends.values()].some((f) => f.e === this.epoca())) act({ t: 'soltar' }); this.guardado = null;
-    const b = this.base = new Base(this.h, at, (id) => this.cast[id] ?? null, () => this.manda); b.sube = (n) => this.sube(n); b.guarda_ = (k, p) => { const o = this.g.studio.make(k); this.gestos.guarda(o, this.gestos.local(p.x, p.y, p.z)); }; b.socios = () => g.coop.here.map((f) => f.mate.s); b.dormir = () => this.noche(); b.luz = (on) => { this.g.claridad = on ? 1 : 0.16; }; b.salir = () => this.sale(); b.alInspector = (a) => this.historia.inspeccion(a); const P = b.P; b.build(); b.muebles.abre = (app, id) => this.phone(true, { app, id }); b.muebles.deja = (i) => this.deja(i); b.muebles.dinero = () => b.caudal.abre(true); b.caudal.charla = (w, r, t, ops) => this.charla(w, r, t, ops); b.caudal.cierra = () => this.cierra(); b.caudal.libro = () => this.phone(true, { app: 'finanzas' }); b.muebles.pasa = (min) => this.cabezada(min); this.h.hands.cells.on('x:e', (v, r) => { if (!r || this.t < 2) return; const pay = Number(String(v).split('|')[0]); share(Math.round(pay * 0.4), 4); this.g.audio.sting('good'); this.h.hands.pop(`Tu parte: +${Math.round(pay * 0.4)} €`); });
+    const b = this.base = new Base(this.h, at, (id) => this.cast[id] ?? null, () => this.manda); b.sube = (n) => this.sube(n); b.guarda_ = (k, p) => { const o = this.g.studio.make(k); this.gestos.guarda(o, this.gestos.local(p.x, p.y, p.z)); }; b.socios = () => g.coop.here.map((f) => f.mate.s); b.dormir = () => this.noche(); b.luz = (on) => { this.g.claridad = on ? 1 : 0.16; }; b.salir = () => (this.g.pueblo ? this.portal(at as 'trastienda').llama() : this.sale()); b.abierta = () => !!this.portales[at] && !this.portales[at]!.dentro.cerrada; b.alInspector = (a) => this.historia.inspeccion(a); const P = b.P; b.build(); b.muebles.abre = (app, id) => this.phone(true, { app, id }); b.muebles.deja = (i) => this.deja(i); b.muebles.dinero = () => b.caudal.abre(true); b.caudal.charla = (w, r, t, ops) => this.charla(w, r, t, ops); b.caudal.cierra = () => this.cierra(); b.caudal.libro = () => this.phone(true, { app: 'finanzas' }); b.muebles.pasa = (min) => this.cabezada(min); this.h.hands.cells.on('x:e', (v, r) => { if (!r || this.t < 2) return; const pay = Number(String(v).split('|')[0]); share(Math.round(pay * 0.4), 4); this.g.audio.sting('good'); this.h.hands.pop(`Tu parte: +${Math.round(pay * 0.4)} €`); });
     for (const [k, x, z, y] of at === 'warehouse' ? ([['jaba', 6.2, -1.6, 0.2], ['jaba', 7.1, -1.2, 0.8]] as const) : ([['jaba', 6.4, 4.3, 0.3]] as const)) this.h.prop(k, x, z, y);
-    const E = P.entrada, you = donde === 'quieto' ? pose : donde === 'puerta' ? { x: E.x + Math.sin(E.yaw) * 0.6, z: E.z + Math.cos(E.yaw) * 0.6, yaw: E.yaw } : P.you; this.aqui(you.x, 0.02, you.z, you.yaw); b.acomoda(true); this.set('base'); g.settle(); g.coop.start(this.epoca()); ui.set({ night: null, clock: '', zone: '' }); this.equip();
+    const E = P.entrada, you = donde === 'quieto' ? pose : donde === 'puerta' ? { x: E.x + Math.sin(E.yaw) * 0.6, z: E.z + Math.cos(E.yaw) * 0.6, yaw: E.yaw } : P.you; this.aqui(you.x, 0.02, you.z, you.yaw); b.acomoda(true); this.set('base'); if (!this.cruzando) g.settle(); g.coop.start(this.epoca()); ui.set({ night: null, clock: '', zone: '' }); this.equip();
   }
   /** Al entrar en la partida: la primera vez, la llegada a la ciudad. Después, a lo que se estaba. */
   saluda() { const P = this.g.portada; if (!this.base && (P.viva || P.montando)) { this.ready = true; this.busy = false; } else if (!this.base) return; if (!org.get().met && !isMirror()) void this.historia.llegada(); }
@@ -124,7 +136,7 @@ export class Flow {
   private empuña() { const g = this.g; if (this.arma) return; this.foco = g.pueblo!.foco; this.arma = new Arma(g, this.foco); this.arma.onTiro = (i) => this.mundo?.tiro(i); this.arma.gente = () => this.mundo?.cuerpos() ?? []; }
   /** La calle, entera. */
   private async calle(punto: string) {
-    const g = this.g; await g.portada.quita(); ui.set({ ciudad: false }); await g.fetchPlace('pueblo', () => { /* fuera lo del local y dentro las luces de la calle: los materiales se hacen para las luces que hay */ this.abandon(); this.cine.cuelga(); this.empuña(); }); this.empuña(); this.vacia('pueblo'); ui.set({ night: null, clock: '' }); const m = this.mundo = new Calle(this); ui.set({ carga: 0.92 }); await m.monta(punto); ui.set({ carga: 0.97 }); this.set('mundo'); g.settle(); g.coop.start('m'); this.equip();
+    const g = this.g; await g.portada.quita(); ui.set({ ciudad: false }); await g.fetchPlace('pueblo', () => { /* fuera lo del local y dentro las luces de la calle: los materiales se hacen para las luces que hay */ this.abandon(); this.cine.cuelga(); this.empuña(); }); this.empuña(); this.vacia('pueblo'); ui.set({ night: null, clock: '' }); const m = this.mundo = new Calle(this); ui.set({ carga: 0.92 }); await m.monta(punto); ui.set({ carga: 0.97 }); this.set('mundo'); if (!this.cruzando) g.settle(); g.coop.start('m'); this.equip();
   }
   /** Una obra pequeña: la compra aparece en su sitio. */
   private reforma(title: string, note: string) { if (this.busy) return; this.busy = true; this.phone(false); ui.set({ card: { top: 'Reforma', title, note } }); this.g.blackout(async () => { await this.local('quieto'); this.busy = false; this.g.grab(true); this.g.audio.clunk(1.6); }, 1.2); }
@@ -214,14 +226,14 @@ export class Flow {
   /** Algo en el suelo más cerca que cualquier otra cosa que hacer. */
   private get aMano() { const e = this.gestos.cerca, n = this.h.near; return e && (!n || this.h.dist(e.x, e.z) < this.h.dist(n.x, n.z) + 0.3) ? e : null; }
   before(c: Command): Command {
-    if (!this.ready) return c; const u = ui.get(); if (this.cine.on && !this.busy) return this.cine.manda(c); if (this.phase === 'travel' || this.phase === 'night' || this.busy) return still(c); if (u.dialogo || u.bolsa || u.recibo || u.parte || u.tienda || u.probador) { this.arma?.antes(still(c), false); return still(c); } if (this.gestos.on) { this.arma?.antes(still(c), false); return still(c); } if (u.phone) { this.arma?.antes(still(c), false); return { ...still(c), x: c.x * 0.55, z: c.z * 0.55, walk: true }; }
+    if (!this.ready) return c; const u = ui.get(); if (this.cine.on && !this.busy) return this.cine.manda(c); if (this.cruzando) return { ...c, interact: false, action: false, hold: false }; if (this.phase === 'travel' || this.phase === 'night' || this.busy) return still(c); if (u.dialogo || u.bolsa || u.recibo || u.parte || u.tienda || u.probador) { this.arma?.antes(still(c), false); return still(c); } if (this.gestos.on) { this.arma?.antes(still(c), false); return still(c); } if (u.phone) { this.arma?.antes(still(c), false); return { ...still(c), x: c.x * 0.55, z: c.z * 0.55, walk: true }; }
     if (this.g.coop.here.length) { c = { ...c }; this.g.coop.aside(c); } if (this.mundo && this.phase === 'mundo') { c = this.mundo.antes(c); c = this.arma.antes(c, !this.mundo.conduce && !this.g.player.held && this.g.player.s.mode !== 'recover'); return this.h.before(c, true); }
     if (this.phase === 'base' && c.interact && !this.h.at) { const e = this.aMano; if (e) { this.gestos.levanta(e); return still(c); } }
     return this.h.before(c, this.phase === 'base');
   }
   after(vivo = true) {
     if (!this.ready) return; const dt = 1 / 60, p = this.g.player.s; if (!vivo && this.t > 1.5) { for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.g.coop.on) { this.company(dt); if (this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); } return; }
-    this.suena(dt); this.t += dt; this.cine.tick(dt); if (vivo) this.historia.tick(dt); this.mano(dt); this.gestos.tick(dt); this.company(dt); for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.phase !== 'night' && this.phase !== 'travel') this.h.update(dt); if (this.mundo && this.phase === 'mundo') { this.mundo.despues(); this.mundo.tick(dt); this.arma.despues(dt); }
+    this.suena(dt); this.t += dt; if (this.phase === 'base' || this.phase === 'mundo' || this.cruzando) for (const id in this.portales) { const z = this.portales[id as PlaceId]!; if (z.grupo.visible) z.tick(dt, id === this.donde && (this.cruzando || !this.busy), this.mundo && !this.cruzando ? this.mundo.cerca3(z.grupo.position.x, z.grupo.position.z) : []); } this.cine.tick(dt); if (vivo) this.historia.tick(dt); this.mano(dt); this.gestos.tick(dt); this.company(dt); for (const a of this.todos) if (a.visible) a.tick(dt, p); if (this.phase !== 'night' && this.phase !== 'travel') this.h.update(dt); if (this.mundo && this.phase === 'mundo') { this.mundo.despues(); this.mundo.tick(dt); this.arma.despues(dt); }
     this.conversa.tick(dt); this.venta.tick(dt); if (vivo && !this.busy && !this.cine.on && ['base', 'mundo'].includes(this.phase) && (this.gente += dt) >= 1) { this.gente -= 1; if (org.get().min < DIA) Contacto.pasa(0.9); if (this.manda && !ui.get().dialogo && !ui.get().toast) { const r = cobraReto(); if (r) this.toast(r.name, `${euro(r.paga)} y ${r.rep} de reputación`, 'Objetivo cumplido'); } if (ui.get().llamada && Math.floor(this.t) % 3 === 0) this.timbra(); } if (this.cafe > 0 && (this.cafe -= dt) <= 0) this.equip(); if (vivo && !this.busy && !this.cine.on && this.manda && ['base', 'mundo'].includes(this.phase)) this.marcha.tick(dt); if (this.agotado && !this.busy && !this.cine.on && (this.phase === 'base' || this.phase === 'mundo') && !ui.get().dialogo) this.noche(true);
     if (this.phase === 'base') this.enBase();
   }

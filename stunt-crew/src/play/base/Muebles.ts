@@ -1,3 +1,4 @@
+import { bombilla } from '../../render/bombilla';
 import * as THREE from 'three/webgpu';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { PRODUCTS, QUALITY } from '../../org/catalog';
@@ -41,7 +42,7 @@ export class Muebles {
   private get h() { return this.b.h; }
   private get H() { return this.b.h.hands; }
   private rel(m: { k?: MuebleId; x: number; z: number; yaw: number; y?: number }, x: number, y: number, z: number): P3 { const c = Math.cos(m.yaw), n = Math.sin(m.yaw); return [m.x + x * c + z * n, y + base(m) + this.suelo, m.z - x * n + z * c]; }
-  build() { for (let i = 0; i < 2; i++) { const l = new THREE.PointLight('#ffb978', 0, 4.5, 1.6); l.castShadow = false; this.h.fx.group.add(l); this.lamp.push(l); } this.H.guarda = (o) => this.alBolso(o); this.mira(); }
+  build() { for (let i = 0; i < 2; i++) { const l = bombilla('#ffb978', 0, 4.5, 1.6); l.castShadow = false; this.h.fx.group.add(l); this.lamp.push(l); } this.H.guarda = (o) => this.alBolso(o); this.mira(); }
   /** Pone al día lo que se ve con lo que hay. */
   mira() {
     const L = org.get().muebles, vivos = new Set<number>(); for (const m of L) { if (m.b !== this.place || this.coloca?.m.id === m.id) continue; vivos.add(m.id); const f = `${m.k}|${m.x}|${m.z}|${m.yaw}|${m.y ?? 0}`, p = this.puestos.get(m.id); if (p && p.firma === f) { p.m = m; continue; } if (p) this.quita(m.id); this.monta(m, f); } for (const id of [...this.puestos.keys()]) if (!vivos.has(id)) this.quita(id);
