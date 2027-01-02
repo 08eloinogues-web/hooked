@@ -29,7 +29,7 @@ Todo arranca sin claves. Copia `.env.example` como `.env` y rellena lo que quier
 | Servicio | Qué aporta | Qué hace falta |
 |---|---|---|
 | Claude | Estilista conversacional y reconocimiento de prendas en fotos | `ANTHROPIC_API_KEY` en el servidor. En local: ver abajo |
-| Open-Meteo | Clima por ciudad | Nada para pruebas. Revisa su plan comercial antes de lanzar |
+| Open-Meteo | Clima por ciudad | Nada para pruebas. El uso comercial requiere su plan de pago |
 | Enlaces de tiendas | Leer la ficha de una prenda pegando su enlace | Nada. Hay tiendas que bloquean la lectura |
 | Shopify | Catálogo de marcas que venden con Shopify | `PUBLIC_URL`: dirección pública https |
 | Awin | Catálogos oficiales de marcas | Cuenta de editor y aprobación de cada marca |
@@ -74,4 +74,4 @@ npm run build:preview             # versión estática sin servidor en dist-prev
 
 ## Material de terceros
 
-Recorte: U²-Net (Apache-2.0) sobre ONNX Runtime (MIT). Imágenes de muestra: renders propios a partir de modelos CC0 de MakeHuman. Tipografías Instrument Serif y Manrope (OFL). Las prendas del catálogo de muestra son ficticias y se etiquetan como «Demo».
+Recorte: U²-Net (Apache-2.0) sobre ONNX Runtime (MIT). Fotografía editorial: Unsplash (licencia Unsplash), con los identificadores en `pipeline/photos.txt`; son ilustrativas y no representan productos a la venta. Prendas de muestra: renders propios a partir de modelos CC0 de MakeHuman. Tipografías Instrument Serif y Manrope (OFL). Las prendas del catálogo de muestra son ficticias y se etiquetan como «Demo».

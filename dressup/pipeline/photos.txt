@@ -1,0 +1,12 @@
+minimalista 1558769132-cb1aea458c5e entropy
+contemporaneo 1539109136881-3be0616acf4b faces
+urbano 1548624313-0396c75e4b1a faces
+clasico 1617137968427-85924c800a22 faces
+formal 1507679799987-c73779587ccf entropy
+deportivo 1515886657613-9f3515b0c78f faces
+elegante-informal 1552374196-1ab2a1c593e8 faces
+lujo-informal 1485968579580-b6d095142e6e faces
+vanguardista 1509631179647-0177331693ae entropy
+vintage 1525507119028-ed4c629a60a3 entropy
+maleta 1516762689617-e1cffcef479d entropy
+perchero 1551488831-00ddcb6c6bd3 entropy
