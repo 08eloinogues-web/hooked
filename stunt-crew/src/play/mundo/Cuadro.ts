@@ -1,0 +1,21 @@
+import * as THREE from 'three/webgpu';
+import type { Car } from '../Car';
+
+/** Lo que hay encendido en el salpicadero: velocidad y vueltas delante, hora y lugar en el centro. Sólo en el coche que se conduce. */
+export class Cuadro {
+  group = new THREE.Group(); private a = lienzo(512, 156); private b = lienzo(384, 208); private ta: THREE.CanvasTexture; private tb: THREE.CanvasTexture; private v = -1; private hz = 0; private rev = 0.12; private pie = '';
+  constructor() {
+    const mat = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return { t, m: new THREE.MeshBasicMaterial({ map: t, toneMapped: true, fog: false }) }; }, A = mat(this.a), B = mat(this.b); this.ta = A.t; this.tb = B.t; const p = new THREE.Mesh(new THREE.PlaneGeometry(0.285, 0.087), A.m), q = new THREE.Mesh(new THREE.PlaneGeometry(0.245, 0.133), B.m); p.name = 'marcador'; this.group.add(p, q);
+  }
+  monta(car: Car) { const d = car.auto.d, [vx, vy] = d.volante, [p, q] = this.group.children; for (const [o, x, y, z, g] of [[p, vx + 0.181, vy + 0.045, -d.asiento[2], 0.2], [q, vx + 0.166, vy + 0.04, 0, 0.15]] as const) { o.position.set(x, y, z); o.rotation.set(0, -Math.PI / 2, 0, 'YXZ'); o.rotateX(g); } car.auto.root.add(this.group); this.v = -1; this.pie = ''; }
+  quita() { this.group.removeFromParent(); }
+  tick(car: Car, dt: number, hora: string, sitio: string, gas: number) {
+    if ((this.hz += dt) < 0.07) return; this.hz = 0; const v = Math.abs(car.speed) * 3.6, caja = Math.min(5, Math.floor(v / 32)), want = v < 1.5 ? 0.12 + gas * 0.25 : 0.24 + ((v - caja * 32) / 32) * 0.5 + gas * 0.14; this.rev += (Math.min(0.95, want) - this.rev) * 0.3; const k = Math.round(v) + Math.round(this.rev * 60) * 1000; if (k !== this.v) { this.v = k; this.marca(v, car.speed < -0.5 ? 'R' : v < 1.5 ? 'N' : String(caja + 1)); } const t = hora + '|' + sitio; if (t !== this.pie) { this.pie = t; this.centro(hora, sitio); }
+  }
+  private marca(v: number, m: string) {
+    const c = this.a.getContext('2d')!, W = 512, H = 156; c.fillStyle = '#050607'; c.fillRect(0, 0, W, H); const esfera = (x: number, k: number, n: number, txt: (i: number) => string, rojo: number) => { const y = 92, R = 66, A = (q: number) => Math.PI * (0.8 + q * 1.4); c.lineWidth = 2; for (let i = 0; i <= n; i++) { const a = A(i / n), g = i % 2 === 0; c.strokeStyle = i / n >= rojo ? '#c23a2c' : '#c9cbc8'; c.globalAlpha = g ? 0.95 : 0.45; c.beginPath(); c.moveTo(x + Math.cos(a) * R, y + Math.sin(a) * R); c.lineTo(x + Math.cos(a) * (R - (g ? 11 : 6)), y + Math.sin(a) * (R - (g ? 11 : 6))); c.stroke(); if (g) { c.fillStyle = '#b9bbb7'; c.font = '500 13px "Archivo Variable", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt(i), x + Math.cos(a) * (R - 23), y + Math.sin(a) * (R - 23)); } } c.globalAlpha = 1; const a = A(Math.min(1, k)); c.strokeStyle = '#e04a34'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(x - Math.cos(a) * 12, y - Math.sin(a) * 12); c.lineTo(x + Math.cos(a) * (R - 8), y + Math.sin(a) * (R - 8)); c.stroke(); c.fillStyle = '#17191a'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); };
+    esfera(98, v / 200, 20, (i) => (i % 4 ? '' : String(i * 10)), 2); esfera(W - 98, this.rev, 14, (i) => String(i / 2), 0.84); c.fillStyle = '#e9eae6'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 50px "Archivo Variable", sans-serif'; c.fillText(String(Math.round(v)), W / 2, 64); c.font = '500 14px "Archivo Variable", sans-serif'; c.fillStyle = '#8f928e'; c.fillText('km/h', W / 2, 98); c.font = '600 20px "Archivo Variable", sans-serif'; c.fillStyle = '#c9cbc8'; c.fillText(m, W / 2, 128); this.ta.needsUpdate = true;
+  }
+  private centro(h: string, s: string) { const c = this.b.getContext('2d')!; c.fillStyle = '#07090a'; c.fillRect(0, 0, 384, 208); c.fillStyle = '#e9eae6'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = '600 72px "Archivo Variable", sans-serif'; c.fillText(h, 30, 104); c.font = '500 26px "Archivo Variable", sans-serif'; c.fillStyle = '#9a9d99'; c.fillText(s, 32, 148); c.fillStyle = '#26292a'; c.fillRect(30, 172, 324, 3); this.tb.needsUpdate = true; }
+}
+function lienzo(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }

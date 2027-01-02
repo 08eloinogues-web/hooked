@@ -1,0 +1,95 @@
+import * as THREE from 'three/webgpu';
+import { POLVOS, Polvo as PolvoId, PRODUCTS, Quality } from '../../org/catalog';
+import { mach, org, useRaw, working } from '../../org/org';
+import type { Prop } from '../../physics/Props';
+import type { Paso } from '../hands/Centro';
+import type { Point, Socket } from '../hands/Hands';
+import { clamp } from '../Stage';
+import { Guia, halo, Modulo, Q, V, P3 } from './Modulo';
+import { Resonancia } from './Resonancia';
+import { canto, Trozos } from './Trozos';
+
+const CARGA = { bruma: 'cargab', oxido: 'cargao', cobalto: 'cargac' } as const;
+const GRANO = { bruma: '#d8d2c6', oxido: '#a9502c', cobalto: '#3c62b4' } as const;
+const TAMBOR = [0.3, 1.52, -0.12] as const, FUGA = [-0.2, 1.36, 0.145] as const;
+/** Dosificadora de columna: meter un cartucho, afinar el grano en el tambor hasta que dibuja su figura, dar presión, abrir la válvula y parar en la marca, tapar y colocar. Una máquina inventada para un producto inventado. */
+export class Polvo extends Modulo {
+  oficio = 'Trabajar el polvo'; encara: P3 = [-0.05, 1.0, 0.1]; lejos = 0.85;
+  p_: PolvoId = 'bruma'; presion = 0; valvula!: Point; bomba!: Point; peana!: Socket; private rejilla: Socket[] = []; nivel_: Record<string, number> = {}; tapados: Record<string, boolean> = {}; private vista: Record<string, THREE.Object3D> = {}; private aguja!: THREE.Object3D; private piloto!: THREE.Sprite; private cerrando = false; private cartucho: THREE.Object3D | null = null; private sucio = ''; private derrames = 0; reso = new Resonancia(); private dial!: THREE.Object3D; perilla!: Point; /** tono clavado, de 0 a 1 */ private tono = 0.7; private limpio = 0; private tarda = 0; /** hay una fuga: por dónde va el arreglo */ fuga = 0; valv!: Point; private volante!: THREE.Object3D; private avisa = 0; private granos!: Trozos; private rota = false;
+  get banda(): [number, number] { return mach('dosificadora') >= 3 ? [0.68, 0.9] : [0.74, 0.87]; }
+  fases = ['Cartucho', 'Afinar', 'Presión', 'Llenar', 'Tapar']; private bombeo = 0; private abreV = 0;
+  protected reposo() { return this.fase === 'vacia'; }
+  protected paso(): Paso | null {
+    if (!working('dosificadora') || this.cerrando) return null; const s = org.get(), b = { pies: this.pies(-0.02) }, [a0, a1] = this.banda, v = this.valvula.v;
+    if (this.fase === 'vacia') return POLVOS.some((p) => s.raws[PRODUCTS[p].raw] > 0) ? { ...b, id: 'cartucho', i: 0, texto: 'Encaja un cartucho en lo alto de la columna', usa: /^(cart\.|b\.k)/, marco: this.marco(0.02, 1.34, 0.05, 1.12, 0.22, 54) } : null;
+    if (this.fuga) return { ...b, id: 'fuga', i: 2, texto: '¡Una fuga! Gira la junta hasta cerrarla', usa: /^b\.x/, marco: this.marco(FUGA[0], FUGA[1], FUGA[2], 0.5, 0.08, 44), medida: { label: 'Junta', v: this.valv.v } };
+    if (this.fase === 'afinar') return { ...b, id: 'afina', i: 1, texto: this.reso.fija > 0.05 ? 'Ahí. Aguanta' : 'Mantén apretado y mueve el dial hasta que el grano dibuje la figura', usa: /^b\.d/, marco: this.marco(TAMBOR[0], TAMBOR[1] - 0.13, TAMBOR[2], 0.78, -0.02, 48), medida: { label: 'Figura', v: this.reso.fija } };
+    const c = `${this.rejilla.filter((q) => q.by).length} / 4`, n = this.peana.by?.net, cerca = this.marco(0.08, 1.12, 0.22, 0.56, 0.16, 46); if (!n) return Object.keys(this.tapados).length < 4 ? { ...b, id: 'frasco', i: 3, texto: 'Pon un frasco bajo la boquilla', count: c, usa: new RegExp(`^(b\\.${this.n}\\.|b\\.s)`), marco: this.marco(0.2, 1.0, 0.16, 0.62, 0.32, 48) } : null;
+    if (this.tapados[n]) return null; const l = this.nivel_[n] ?? 0; if (l >= a0 && v < 0.05) return { ...b, id: 'tapon', i: 4, texto: 'Ponle un tapón', count: c, usa: /^(k\.|b\.c)/, marco: this.marco(0.12, 1.0, 0.08, 0.6, 0.36, 46) };
+    if (this.presion < 0.25 && v < 0.05) this.floja = true; if (this.presion > 0.5) this.floja = false; if (this.floja) return { ...b, id: 'bomba', i: 2, texto: 'Dale a la bomba hasta lo verde, sin pasarte', count: c, usa: /^b\.f/, marco: this.marco(-0.1, 1.28, 0.1, 0.72, 0.12, 48), medida: { label: 'Presión', v: this.presion, lo: 0.5, hi: 0.9 } };
+    return { ...b, id: 'llena', i: 3, texto: 'Mantén apretado y suelta cuando llegue a lo verde', count: c, usa: /^b\.(v|s)$/, marco: cerca, teclas: [{ key: 'hold', text: 'Abrir la válvula' }], medida: { label: 'Nivel', v: l, lo: a0, hi: a1 } };
+  }
+  private floja = true; private brazoF!: THREE.Object3D; private brazoV!: THREE.Object3D;
+  build() {
+    const H = this.H, h = this.h; this.fix('dosificadora', 0, 0, 0); this.solid(0, 0.43, 0, 0.52, 0.43, 0.33); this.solid(-0.2, 1.2, -0.12, 0.2, 0.34, 0.2); this.tapable = [0, 1.95, 0]; this.aguja = this.fix('aguja', -0.2, 1.06, 0.166); this.aguja.scale.setScalar(0.62); const caja = this.fix('cajatapones', 0.22, 0.862, -0.17); caja.scale.setScalar(0.75);
+    const v = this.fix('palanca', 0.26, 1.28, 0.24), f = this.fix('palanca', -0.2, 1.5, 0.12); v.scale.setScalar(0.7); f.scale.setScalar(1.1); this.piloto = halo('#cfe0d4', 0.35); h.fx.group.add(this.piloto); h.movers.push(this.piloto); this.piloto.position.set(...this.p(-0.2, 1.06, 0.2));
+    // el tambor: grano entre dos cristales, un dial y una figura grabada
+    const [tx, ty, tz] = TAMBOR; this.fix('tambor', tx, ty, tz); this.reso.group.position.copy(this.v(V(), tx, ty, tz)); this.q(this.reso.group.quaternion); h.fx.group.add(this.reso.group); h.movers.push(this.reso.group); this.dial = this.fix('dial', tx, ty - 0.225, tz + 0.03);
+    this.perilla = H.point({ id: 'b.d', label: () => (this.reso.fija > 0.05 ? 'Ahí: aguanta' : 'Dial del tambor'), prompt: 'Mantén y mueve de lado', tool: null, mode: 'trazo', mudo: true, libre: true, r: 3, manos: (d) => { this.v(d, tx + Math.sin(this.reso.f * 9) * 0.02 + 0.02, ty - 0.235, tz + 0.085); return false; }, at: (o) => this.v(o, tx, ty - 0.225, tz + 0.08), dir: (o) => this.d(o, 0, 0, -1), on: () => this.fase === 'afinar' && !this.b.visita && working('dosificadora'), work: (_h, _t, dt) => { const q = clamp(0.5 + H.centro.x * 0.62, 0.02, 0.98); this.reso.f += (q - this.reso.f) * Math.min(1, dt * 7); return this.reso.f; }, changed: (k, remote) => { if (remote) this.reso.f = k; } });
+    // la junta de la columna: con la presión pasada, o porque sí, salta
+    this.volante = this.fix('dial', ...FUGA); this.volante.scale.setScalar(0.62); this.valv = H.point({ id: 'b.x', label: 'Junta suelta', prompt: 'Mantén y gira', tool: null, mode: 'trazo', mudo: true, r: 0.16, at: (o) => this.v(o, FUGA[0], FUGA[1], FUGA[2] + 0.03), dir: (o) => this.d(o, 0, 0, -1), on: () => this.fuga > 0 && !this.b.visita, work: (_h, _t, dt) => { const v = Math.max(0, this.valv.v + Math.min(30, Math.hypot(H.dx, H.dy)) * 0.0016 - dt * 0.04); if (Math.floor(v * 9) !== Math.floor(this.valv.v * 9)) h.audio.ratchet(v); if (v >= 1) { H.cells.set('b:x', 0); H.pop('Junta apretada'); h.audio.clunk(1.2); return 0; } return v; }, rest: () => {} });
+    H.cells.on('b:x', (q) => { this.fuga = q as number; this.valv.v = 0; if (this.fuga) { h.audio.pop(); h.audio.hiss(2.4); h.cam.shake(0.12); } });
+    this.granos = new Trozos(canto(0.0028), new THREE.MeshStandardNodeMaterial({ color: 0xd8d2c6, roughness: 0.8 }), 70); h.fx.group.add(this.granos.mesh); h.movers.push(this.granos.mesh);
+    const brazo = (px: number, py: number, pz: number, L: number, a0: number, a1: number) => (k: number, o: THREE.Vector3) => { const a = a0 + k * (a1 - a0); return this.v(o, px, py + Math.cos(a) * L, pz + Math.sin(a) * L); };
+    const bomba = brazo(-0.2, 1.5, 0.12, 0.23, 0.35, 2.0), llave = brazo(0.26, 1.28, 0.24, 0.15, 0, 1.5);
+    H.socket({ id: 'b.k', label: 'Meter el cartucho', takes: Object.values(CARGA), at: (o) => this.v(o, -0.2, 1.79, 0.12), quat: (q) => this.q(q), r: 0.3, on: () => this.fase === 'vacia' && !this.b.visita && working('dosificadora'), locked: () => true, seated: (o, remote) => { const p = POLVOS.find((q) => CARGA[q] === o.kind)!; h.audio.clunk(1); H.forget(o); H.cells.set('s:b.k', ''); if (!remote) this.va('afinar', p); } });
+    this.brazoF = f; this.brazoV = v; f.rotation.x = 0.35;
+    this.bomba = this.boton('f', () => (this.presion > 0.85 ? 'Presión al máximo' : 'Bomba'), 'Bombear', (o) => bomba(Math.sin(this.bombeo * Math.PI), o), () => this.fase === 'llenar' && !this.fuga && !this.b.visita && working('dosificadora'), () => { this.bombeo = 1; if (this.presion > 0.93) this.revienta(); else { this.sube(0.17); h.audio.hiss(0.8); h.audio.clunk(0.4); } }, 0.2, 20);
+    this.valvula = H.point({ id: 'b.v', label: 'Válvula', prompt: 'Mantén para abrir', tool: null, mode: 'hold', mudo: true, r: 3, manos: (d) => { llave(this.abreV, d); return false; }, at: (o) => llave(this.abreV, o), dir: (o) => this.d(o, 0, 0, -1), on: () => this.fase === 'llenar' && !!this.peana.by && !this.tapados[this.peana.by.net!] && !this.b.visita, work: (_h, _t, dt) => Math.min(1, this.valvula.v + dt * 3), rest: () => H.setPoint(this.valvula, 0) });
+    H.cells.on('b:p', (q) => { this.presion = q as number; });
+    this.peana = H.socket({ id: 'b.s', label: 'Bajo la boquilla', takes: POLVOS.map((p) => 'frasco_' + p), at: (o) => this.v(o, 0, 0.963, 0.29), quat: (q) => this.q(q), r: 0.17, on: () => this.fase === 'llenar' && !this.tapados[H.held?.net ?? ''], locked: () => { const n = this.peana.by?.net; return !!n && (this.nivel_[n] ?? 0) > 0.04 && !this.tapados[n]; } });
+    H.socket({ id: 'b.c', label: 'Tapar', takes: ['tapon'], at: (o) => this.v(o, 0, 1.062, 0.29), quat: (q) => this.q(q), r: 0.12, on: () => { const n = this.peana.by?.net; return !!n && (this.nivel_[n] ?? 0) > 0.2 && !this.tapados[n] && this.valvula.v < 0.05; }, seated: (o, remote) => { const n = this.peana.by?.net; H.forget(o); if (n && !remote) { H.cells.set('b:k:' + n, 1); h.audio.pop(); H.pop(this.enMarca(n) ? 'En la marca' : 'Fuera de la marca', this.enMarca(n)); } } });
+    for (let i = 0; i < 4; i++) this.rejilla.push(H.socket({ id: 'b.r' + i, label: 'Frasco terminado', takes: POLVOS.map((p) => 'frasco_' + p), at: (o) => this.v(o, -0.45 + i * 0.1, 0.953, 0.27), quat: (q) => this.q(q), r: 0.13, shy: true, on: () => !!this.tapados[H.held?.net ?? ''], locked: () => true }));
+    this.superficie({ x: 0, z: 0.2, w: 1.0, d: 0.24, y: 0.865, trapo: [0.4, 0.3], tono: '#8f887a' }); this.abre('vacia'); this.surtir();
+  }
+  private enMarca(n: string) { const [a, b] = this.banda, l = this.nivel_[n] ?? 0; return l >= a && l <= b; }
+  /** Se ha pasado de presión, o la junta ha dicho basta. */
+  private revienta() { if (this.fuga || this.rota) return; this.rota = true; this.H.cells.set('b:x', 1); this.H.pop('¡Se ha soltado una junta!', false); this.b.heat(0.8); }
+  private sube(d: number) { this.H.cells.set('b:p', Math.round(clamp(this.presion + d) * 100) / 100); }
+  protected entra(f: string, dato: string) {
+    const H = this.H; if (this.cartucho) { this.h.fx.group.remove(this.cartucho); this.cartucho = null; }
+    this.fuga = 0; this.rota = false; if (f !== 'afinar') this.reso.vacia(); if (f === 'vacia') { for (const s of this.rejilla) { if (s.by) H.forget(s.by); H.cells.set('s:' + s.id, ''); } for (const k in this.vista) this.quita(k); for (const [k] of [...H.names]) if (k.startsWith('k.')) this.quita(k); this.nivel_ = {}; this.tapados = {}; this.vista = {}; this.surtir(); return; }
+    const [pp, tt] = dato.split('/'); this.p_ = POLVOS.includes(pp as PolvoId) ? (pp as PolvoId) : 'bruma'; this.derrames = 0; (this.granos.mesh.material as THREE.MeshStandardNodeMaterial).color.set(GRANO[this.p_]); this.cartucho = this.fix(CARGA[this.p_], -0.2, 1.79, 0.12); for (const [k] of [...H.names]) if (k.startsWith('cart.') && H.names.get(k) !== H.held) this.quita(k); if (f === 'afinar') { this.limpio = this.tarda = 0; this.reso.prepara(this.p_, () => this.rng(), Math.min(4, this.b.nivel)); if (this.b.manda) { useRaw(PRODUCTS[this.p_].raw, 1); this.b.wear('dosificadora'); } }
+    if (f !== 'llenar') return; this.tono = (+tt || 70) / 100; this.avisa = this.rng() < 0.5 ? 9 + this.rng() * 10 : 0;
+    for (let i = 0; i < 4; i++) { const n = `b.${this.n}.${i}`, o = this.thing(n, 'frasco_' + this.p_, 0.42 - (i % 2) * 0.1, 0.96, 0.24 - i * 0.12); this.nivel_[n] = 0; this.thing(`k.${this.n}.${i}`, 'tapon', 0.17 + i * 0.034, 0.9, -0.17); const m = this.h.studio.make('carga_' + this.p_); m.scale.set(1, 0.001, 1); this.vista[n] = H.attach(m, o, V(0, -0.084, 0), Q()); H.cells.on('b:l:' + n, (v) => { this.nivel_[n] = v as number; }); H.cells.on('b:k:' + n, (v) => { if (!v || this.tapados[n]) return; this.tapados[n] = true; const b = H.names.get(n); if (b) H.attach(this.h.studio.make('tapon'), b, V(0, 0.092, 0), Q()); }); }
+  }
+  /** Los cartuchos que haya, de pie en su bandeja. */
+  surtir() { if (this.fase !== 'vacia') return; const s = org.get(); POLVOS.forEach((p, i) => { const id = `cart.${this.n}.${CARGA[p]}`; if (s.raws[PRODUCTS[p].raw] > 0 && !this.H.names.has(id)) this.thing(id, CARGA[p], 0.18 + i * 0.13, 0.95, 0.1, i); }); }
+  tick(dt: number) {
+    this.t += dt; const h = this.h, H = this.H, C = H.cells;
+    this.bombeo = Math.max(0, this.bombeo - dt * 3.2); this.brazoF.rotation.x = 0.35 + Math.sin(this.bombeo * Math.PI) * 1.65; this.abreV += (this.valvula.v - this.abreV) * Math.min(1, dt * 14); this.brazoV.rotation.x = this.abreV * 1.5;
+    if (this.enMarcha && this.fase === 'llenar') { const o = this.peana.by, s = this.rejilla.find((q) => !q.by); if (o && s && this.tapados[o.net!]) H.centro.vuela(o, s, 0.5, 0.14); }
+    this.granos.tick(dt); if (this.fase === 'afinar') this.afina(dt); this.volante.rotation.z = -this.valv.v * 7 + (this.fuga ? Math.sin(this.t * 60) * 0.05 : 0);
+    if (this.avisa && this.fase === 'llenar' && this.b.manda && this.presion > 0.35 && (this.avisa -= dt) <= 0) { this.avisa = 0; this.revienta(); }
+    if (this.fuga) { const k = 1 - this.valv.v * 0.8; h.audio.loop('vapor', 0.16 * k * (0.3 + this.presion), this.presion); if (Math.floor(this.t * 14) !== Math.floor((this.t - dt) * 14)) { const o = this.v(V(), FUGA[0], FUGA[1], FUGA[2] + 0.04), d = this.d(V(), 0.25, 0.1, 1); h.fx.smoke(o.x + d.x * 0.08, o.y, o.z + d.z * 0.08, { n: 1, size: 0.16 + 0.2 * this.presion, spread: 0.06, rise: 0.25, life: 0.8, dark: 0.75, k: 0.5 * k }); if (this.presion > 0.05) this.granos.suelta(o, { v: [d.x * 2 + (Math.random() - 0.5), 0.6 + Math.random() * 0.8, d.z * 2 + (Math.random() - 0.5)], suelo: () => 0.01, t: 5 }); } if (this.b.manda) this.presion = clamp(this.presion - dt * 0.13 * k); } else h.audio.loop('vapor', 0);
+    if (this.b.manda && this.fase === 'llenar') { const pierde = mach('dosificadora') >= 2 ? 0.012 : 0.026; this.presion = clamp(this.presion - pierde * dt); if (Math.floor(this.t * 2) !== Math.floor((this.t - dt) * 2)) C.set('b:p', Math.round(this.presion * 100) / 100); }
+    this.aguja.rotation.z = (0.5 - this.presion) * 2.6 + Math.sin(this.t * 29) * 0.03 * this.presion; (this.piloto.material as THREE.SpriteMaterial).opacity = this.presion * 0.4;
+    const b = this.peana.by, n = b?.net ?? '', a = this.valvula.v; if (b && a > 0.12 && this.fase === 'llenar' && !this.tapados[n]) {
+      const mine = H.busy?.o === this.valvula, flujo = a * a * this.presion * (1 + Math.sin(this.t * 5) * 0.25) * 0.62; if (flujo > 0.01) h.audio.loop('water', 0.05 * a, 0.9); if (mine) { const l = (this.nivel_[n] ?? 0) + flujo * dt; this.nivel_[n] = l; this.sucio = n; this.presion = clamp(this.presion - flujo * dt * 0.35); if (l >= 1) this.rebosa(n, b); } 
+    } else if (this.sucio) { h.audio.loop('water', 0); C.set('b:l:' + this.sucio, Math.round(this.nivel_[this.sucio] * 1000) / 1000); this.sucio = ''; }
+    for (const k in this.vista) this.vista[k].scale.y = Math.max(0.001, this.nivel_[k] * 0.128);
+    if (this.fase === 'llenar' && this.rejilla.every((s) => s.by) && this.b.manda && !this.cerrando) { this.cerrando = true; h.after(1, () => { this.cerrando = false; const ks = Object.keys(this.nivel_), q = (ks.filter((k) => this.enMarca(k)).length / 4) * 0.7 + this.tono * 0.3 - (this.derrames ? 0.15 : 0) + (mach('dosificadora') - 1) * 0.06; this.b.produced(this.p_, this.nota(q) as Quality, 4 * this.b.doble, this.p(-0.3, 1.2, 0.2)); this.ensucia(0.16 + this.derrames * 0.14); this.va('vacia'); }); }
+  }
+  /** Girar el dial cambia el tono: el grano corre a otra figura. Clavarla y aguantar. */
+  private afina(dt: number) {
+    const h = this.h, R = this.reso, mano = this.H.busy?.t === 'point' && this.H.busy.o === this.perilla, ancho = mach('dosificadora') >= 3 ? 0.026 : 0.019, d = Math.abs(R.f - R.blanco); this.dial.rotation.z = -(R.f - 0.5) * 9; R.tick(dt, mano, ancho); if (mano) { this.tarda += dt; if (d < ancho) this.limpio += dt; h.audio.loop('tambor', 0.07 + R.acierto * 0.05, Math.min(0.999, R.f) + Math.floor(Math.min(14, d * 60))); } else h.audio.loop('tambor', 0);
+    if (R.fija >= 1 && this.b.manda) { h.audio.loop('tambor', 0); h.audio.clunk(0.9); h.audio.bell(523, 0.5); const q = clamp(1.05 - Math.max(0, this.tarda - 6) * 0.018, 0.45, 1); this.H.pop(q > 0.85 ? 'Grano afinado' : 'Afinado, aunque ha costado'); this.va('llenar', `${this.p_}/${Math.round(q * 100)}`); }
+  }
+  private rebosa(n: string, b: Prop) { this.derrames++; this.nivel_[n] = 0; this.H.cells.set('b:l:' + n, 0); this.sucio = ''; this.h.fx.smoke(b.pos.x, b.pos.y + 0.1, b.pos.z, { n: 12, size: 0.45, spread: 0.35, rise: 0.25, life: 2.6 }); this.h.audio.pop(); this.h.audio.hiss(2); this.H.pop('Se ha desbordado', false); this.b.heat(2.5); this.b.say('teo', ['Eso era dinero.', 'Voy a por la escoba.'][this.derrames % 2], 'shrug'); }
+  override get acabada() { return this.fase === 'llenar' && this.rejilla.length > 0 && this.rejilla.every((q) => q.by); }
+  guia(): Guia | null {
+    if (!working('dosificadora')) return null; const s = org.get(); if (this.fase === 'vacia') return POLVOS.some((p) => s.raws[PRODUCTS[p].raw]) ? { text: this.H.held?.kind.startsWith('carga') ? 'Encaja el cartucho en la columna' : 'Coge un cartucho', spot: this.H.held?.kind.startsWith('carga') ? this.p(-0.2, 2.1, 0.12) : this.p(0.3, 1.25, 0.1) } : { text: 'Compra cartuchos con el móvil', spot: null };
+    if (this.fase === 'afinar') return { text: this.reso.fija > 0.05 ? 'Aguanta el tono' : 'Gira el dial hasta que el grano dibuje la figura', spot: this.p(TAMBOR[0], TAMBOR[1] + 0.26, TAMBOR[2]) }; if (this.fuga) return { text: 'Aprieta la junta suelta', spot: this.p(FUGA[0], FUGA[1] + 0.2, FUGA[2]) };
+    const hechos = this.rejilla.filter((q) => q.by).length, c = `${hechos} / 4`, n = this.peana.by?.net; if (this.H.held && this.tapados[this.H.held.net ?? '']) return { text: 'Deja el frasco en la rejilla', spot: this.p(-0.3, 1.1, 0.27), count: c }; if (!n) return { text: 'Pon un frasco bajo la boquilla', spot: this.p(0, 1.2, 0.29), count: c }; if (this.tapados[n]) return { text: 'Guarda el frasco tapado', spot: this.p(0, 1.2, 0.29), count: c }; if ((this.nivel_[n] ?? 0) >= this.banda[0]) return { text: 'Ponle el tapón', spot: this.p(0.22, 1.05, -0.17), count: c }; return this.presion < 0.25 ? { text: 'Da presión con la bomba', spot: this.p(-0.2, 1.8, 0.12), count: c } : { text: 'Abre la válvula y para en la marca', spot: this.p(0.26, 1.5, 0.24), count: c };
+  }
+}

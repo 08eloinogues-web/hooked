@@ -1,0 +1,83 @@
+import * as THREE from 'three/webgpu';
+import { euro } from '../../org/org';
+import type { Command, P3 } from '../../player/PlayerController';
+import type { Hint } from '../Stage';
+import { apuesta, daFichas, fichas } from './fondo';
+import { limpio, monton, VALORES } from './Fichas3D';
+import { blackjack, carta, cobro, mazo, suma, vale } from './naipes';
+import { estampa, letra, lienzo } from './Obra';
+import { Mesa, Persona, Sala, Zona } from './Sala';
+
+const H = 0.96;
+interface Carta { c: number; o: THREE.Group; de: P3; a: P3; t: number; ve: boolean; giro: number }
+interface Mano { L: Carta[]; puesto: number; fin: boolean; doble: boolean; partida: boolean }
+type Paso = () => number;
+
+/** Mesa de blackjack: seis barajas, la banca se planta en 17, el blackjack paga 3 a 2, se dobla con dos cartas y se separa una vez. */
+export class Blackjack extends Mesa {
+  private g = new THREE.Group(); private caja = new THREE.Group(); private fichas3 = new THREE.Group(); mazo = mazo(); manos: Mano[] = []; banca: Carta[] = []; i = 0; fase: 'apuesta' | 'reparte' | 'juega' | 'banca' | 'paga' = 'apuesta'; puesto = 0; valor = 0; previa = 0; dijo = ''; private cola: Paso[] = []; private reloj = 0; persona: Persona | null = null; private tecla = false; private botones: { id: string; x: number; z: number; w: number; m: THREE.MeshStandardNodeMaterial }[] = []; private foco_: THREE.Mesh; cobrado = 0; private fin = 0;
+  constructor(S: Sala, public u: number, public v: number, public yaw = 0) {
+    super(S, 'Blackjack', [0, 0, 0], 'Jugar al blackjack'); const k = S.k, [x, z] = k.a(u, v); this.g.position.set(x, 0, z); this.g.rotation.y = yaw; this.g.add(this.caja, this.fichas3); S.group.add(this.g); const q = this.local(0, 0, 1.2); this.pies = [q[0] - k.L.x, k.L.z - q[2], yaw + Math.PI]; k.en(u, v, yaw / (Math.PI / 2), () => this.mueble());
+    this.foco_ = new THREE.Mesh(new THREE.RingGeometry(0.052, 0.06, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.9 })); this.foco_.visible = false; this.g.add(this.foco_);
+    ([['pedir', 'PEDIR', -0.315], ['planta', 'PLANTARSE', -0.105], ['dobla', 'DOBLAR', 0.105], ['separa', 'SEPARAR', 0.315]] as const).forEach(([id, t, bx]) => { const T = lienzo(320, 110, (c, W, Hh) => { c.fillStyle = '#17120d'; c.fillRect(0, 0, W, Hh); c.strokeStyle = '#c9a25c'; c.lineWidth = 6; c.strokeRect(6, 6, W - 12, Hh - 12); letra(c, t, W / 2, Hh / 2 + 3, 46, '#f3e3bd', { f: '800', esp: 2 }); }), m = estampa(T, 0.0, 0.4); const o = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.012, 0.064), m); o.position.set(bx, H + 0.007, 0.6); o.receiveShadow = true; this.g.add(o); this.botones.push({ id, x: bx, z: 0.6, w: 0.19, m }); });
+    VALORES.forEach((v, i) => { const c = new THREE.Group(); monton(c, v * 5, -0.26 + i * 0.056, H, 0.5); this.g.add(c); }); const B = new THREE.Group(); for (let i = 0; i < 4; i++) for (let q2 = 0; q2 < 2; q2++) monton(B, VALORES[i] * 12, -0.22 + i * 0.056 + q2 * 0.25, H, -0.46, 12); this.g.add(B);
+  }
+  local(x: number, y: number, z: number): P3 { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), [X, Z] = this.S.k.a(this.u, this.v); return [X + x * c + z * s, y, Z - x * s + z * c]; }
+  private mueble() {
+    const k = this.S.k, pa = 0x3a1c0e, oro = 0xa8843e, R = 1.16, media = (r: number, n = 40): [number, number][] => { const L: [number, number][] = [[-r, 0.5]]; for (let i = 0; i <= n; i++) { const a = Math.PI + (i / n) * Math.PI; L.push([Math.cos(a) * r, Math.sin(a) * r * 0.72 - 0.02]); } L.push([r, 0.5]); return L; };
+    // el tablero es una media luna: recto donde está la banca, curvo hacia quien juega
+    k.chapa(pa, media(R), 0.07, [0, H - 0.085, 0], [-Math.PI / 2, 0, 0], 0.7, 0, 0.004); k.chapa(oro, media(R + 0.012), 0.012, [0, H - 0.062, 0], [-Math.PI / 2, 0, 0], 0.8, 0.9); const P: P3[] = media(R - 0.02, 26).map(([a, b]) => [a, H + 0.012, -b] as P3); k.cable(0x1a1210, P, 0.05, 0.25, 0, 120, 12); for (const x of [-0.5, 0.5]) { k.torno(pa, [x, 0, 0], [[0, 0], [0.26, 0], [0.26, 0.05], [0.12, 0.12], [0.08, 0.35], [0.13, 0.6], [0.2, 0.88]], 28, [0, 0, 0], 0.7); k.aro(oro, [x, 0.06, 0], 0.255, 0.008, [Math.PI / 2, 0, 0], 0.8, 0.9); } k.caja(oro, [0, 0.26, 0.5], [1.4, 0.03, 0.05], [0, 0, 0], 0.8, 0.9);
+    const t = lienzo(2048, 1240, (c, W, Hh) => { const K = W / 2.2, X = (v: number) => W / 2 + v * K, Z = (v: number) => (v + 0.46) * K, g = c.createRadialGradient(W / 2, Hh * 0.4, 50, W / 2, Hh * 0.4, W * 0.6); g.addColorStop(0, '#5f1519'); g.addColorStop(1, '#3a0b0f'); c.fillStyle = g; c.fillRect(0, 0, W, Hh); for (let i = 0; i < 24000; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,.02)' : 'rgba(0,0,0,.06)'; c.fillRect(Math.random() * W, Math.random() * Hh, 2, 2); } const arco = (txt: string, r: number, px: number, col: string, abre: number) => { const n = txt.length; for (let i = 0; i < n; i++) { const a = (i / (n - 1) - 0.5) * abre; c.save(); c.translate(X(0) + Math.sin(a) * r * K, Z(-1.0) + Math.cos(a) * r * K); c.rotate(-a); letra(c, txt[i], 0, 0, px, col, { f: '800' }); c.restore(); } }; arco('EL BLACKJACK PAGA 3 A 2', 0.99, 62, '#e6c582', 1.0); arco('LA BANCA SE PLANTA EN 17', 1.075, 32, 'rgba(230,197,130,.75)', 0.62); c.strokeStyle = '#d9bd80'; c.lineWidth = 5; c.beginPath(); c.arc(X(0), Z(0.38), 0.062 * K, 0, 7); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.arc(X(s * 0.6), Z(0.2), 0.055 * K, 0, 7); c.stroke(); } c.strokeRect(X(-0.25), Z(-0.355), 0.56 * K, 0.17 * K); });
+    { const G = new THREE.ShapeGeometry(new THREE.Shape(media(R - 0.07).map((q) => new THREE.Vector2(...q))), 40), P2 = G.attributes.position, U = G.attributes.uv; for (let i = 0; i < P2.count; i++) U.setXY(i, P2.getX(i) / 2.2 + 0.5, 1 - (-P2.getY(i) + 0.46) / (2.2 * 1240 / 2048)); G.rotateX(-Math.PI / 2).translate(0, H, 0); this.tapete = [G, t]; }
+    // zapato de cartas y descartes
+    k.con([0.78, H, -0.2], -0.5, () => { k.caja(0x141416, [0, 0.05, -0.06], [0.1, 0.1, 0.24], [0, 0, 0], 0.7); k.caja(0x141416, [0, 0.03, 0.1], [0.1, 0.05, 0.09], [0.5, 0, 0], 0.7); k.caja(0xf0eadc, [0, 0.033, 0.115], [0.066, 0.03, 0.05], [0.5, 0, 0]); k.caja(oro, [0, 0.102, -0.06], [0.104, 0.005, 0.244], [0, 0, 0], 0.8, 0.9); }); k.con([-0.8, H, -0.2], 0.4, () => { k.caja(0x141416, [0, 0.006, 0], [0.09, 0.012, 0.12], [0, 0, 0], 0.7); k.caja(0xf0eadc, [0, 0.02, 0], [0.064, 0.022, 0.09]); }); k.ocupa([0, 0.1], [2.3, 1, 1.3]);
+  }
+  private tapete: [THREE.BufferGeometry, THREE.Texture] | null = null;
+  /** El tapete va aparte porque su forma no es un rectángulo. */
+  monta() { if (this.tapete) { const m = new THREE.Mesh(this.tapete[0], estampa(this.tapete[1], 0, 0.95)); m.receiveShadow = true; this.g.add(m); } }
+  // ------------------------------------------------------------------ la partida
+  private sitio(m: number, j: number): P3 { const n = this.manos.length, x = n > 1 ? (m ? 0.2 : -0.2) : 0; return [x - 0.02 + j * 0.036 - (this.manos[m]?.L.length ?? 0) * 0.012, H + 0.003 + j * 0.0012, 0.19 + j * 0.01]; }
+  private sale(a: P3, ve: boolean): Carta { if (this.mazo.length < 60) this.mazo = mazo(); const c = this.mazo.pop()!, o = carta(c); const de: P3 = [0.74, H + 0.05, -0.1]; o.position.set(...de); this.caja.add(o); this.S.audio.papel(0.6); this.persona?.a.gesture('da', 0.7, this.local(a[0], H, a[2])); return { c, o, de, a, t: 0, ve, giro: ve ? 1 : 0 }; }
+  private da(m: number) { const M = this.manos[m]; M.L.push(this.sale(this.sitio(m, M.L.length), true)); M.L.forEach((c, j) => { c.a = this.sitio(m, j); }); }
+  private daBanca(ve: boolean) { const n = this.banca.length; this.banca.push(this.sale([-0.18 + n * 0.108, H + 0.003 + n * 0.001, -0.27], ve)); }
+  private num(L: Carta[]) { return L.map((c) => c.c); }
+  reparte() {
+    if (this.fase !== 'apuesta') return; if (!this.puesto) { this.S.pop('Pon una ficha en el círculo', false); return; } this.recoge(); this.previa = this.puesto; this.manos = [{ L: [], puesto: this.puesto, fin: false, doble: false, partida: false }]; this.puesto = 0; this.i = 0; this.fase = 'reparte'; this.dijo = ''; const T = 0.5;
+    this.cola = [() => (this.da(0), T), () => (this.daBanca(true), T), () => (this.da(0), T), () => (this.daBanca(false), T + 0.2), () => { const M = this.manos[0]; this.fase = 'juega'; if (blackjack(this.num(M.L))) { this.dice('Blackjack'); M.fin = true; this.turnoBanca(); } else this.dice(String(suma(this.num(M.L)).n)); return 0.2; }]; this.reloj = 0.1; this.coloca();
+  }
+  private dice(t: string) { this.dijo = t; this.persona?.a.speak(1.1, t); }
+  get mano() { return this.manos[this.i]; }
+  puede(id: string) { const M = this.mano; if (this.fase !== 'juega' || this.cola.length || !M || M.fin) return false; const d = M.L.length === 2; return id === 'dobla' ? d && fichas() + this.S.plata >= M.puesto : id === 'separa' ? d && this.manos.length === 1 && vale(M.L[0].c) === vale(M.L[1].c) && fichas() + this.S.plata >= M.puesto : true; }
+  hace(id: string) {
+    if (!this.puede(id)) return false; const M = this.mano, tras = () => { const q = suma(this.num(M.L)); this.dice(q.n > 21 ? `${q.n}. Se pasa` : String(q.n)); if (q.n >= 21 || M.doble) this.sigue(); return 0.1; };
+    if (id === 'pedir') this.cola.push(() => (this.da(this.i), 0.55), tras); else if (id === 'planta') { this.persona?.a.gesture('asiente', 0.9); this.sigue(); } else if (id === 'dobla') { if (!apuesta(this.S, M.puesto)) return false; M.puesto *= 2; M.doble = true; this.coloca(); this.S.audio.bell(2400, 0.3); this.cola.push(() => (this.da(this.i), 0.6), tras); }
+    else { if (!apuesta(this.S, M.puesto)) return false; const b = M.L.pop()!; M.partida = true; this.manos.push({ L: [b], puesto: M.puesto, fin: false, doble: false, partida: true }); this.manos.forEach((m, i) => m.L.forEach((c, j) => { c.de = [c.o.position.x, c.o.position.y, c.o.position.z]; c.a = this.sitio(i, j); c.t = 0; })); this.coloca(); this.cola.push(() => 0.45, () => (this.da(0), 0.5), () => (this.da(1), 0.5), () => { if (suma(this.num(this.manos[0].L)).n === 21) this.sigue(); return 0.1; }); } this.reloj = 0.05; return true;
+  }
+  private sigue() { this.mano.fin = true; if (this.i + 1 < this.manos.length) { this.i++; if (suma(this.num(this.mano.L)).n === 21) this.sigue(); return; } this.turnoBanca(); }
+  private turnoBanca() {
+    this.fase = 'banca'; const vivas = this.manos.some((m) => suma(this.num(m.L)).n <= 21), solo = this.manos.length === 1 && blackjack(this.num(this.manos[0].L)); const saca: Paso = () => { const q = suma(this.num(this.banca)); if (vivas && !solo && q.n < 17) { this.daBanca(true); this.cola.unshift(saca); return 0.75; } this.cola.unshift(() => (this.paga(), 0.3)); return 0.5; };
+    this.cola.push(() => { this.banca[1].ve = true; this.S.audio.papel(0.5); return 0.8; }, () => { this.dice(`La banca tiene ${suma(this.num(this.banca)).n}`); return 0.5; }, saca);
+  }
+  private paga() { const B = this.num(this.banca), b = suma(B).n; let total = 0, puesto = 0; for (const M of this.manos) { total += cobro(this.num(M.L), B, M.puesto, M.partida); puesto += M.puesto; } this.cobrado = total; if (total) daFichas(total); this.fase = 'paga'; this.fin = 0; this.coloca(); const t = total > puesto ? `Ganas ${euro(total - puesto)}` : total === puesto ? 'Empate, recuperas lo tuyo' : total ? `Recuperas ${euro(total)}` : `Gana la banca con ${b}`; this.dice(b > 21 && total ? `La banca se pasa. ${t}` : t); if (total > puesto) this.S.audio.sting('good'); else this.S.audio.sting(total === puesto ? 'tick' : 'bad'); this.S.pop(t, total >= puesto); }
+  private recoge() { limpio(this.caja); this.manos = []; this.banca = []; this.cobrado = 0; }
+  private coloca() { limpio(this.fichas3); if (this.puesto) monton(this.fichas3, this.puesto, 0, H, 0.38); this.manos.forEach((M, i) => { const x = this.manos.length > 1 ? (i ? 0.2 : -0.2) : 0; if (this.fase !== 'paga') monton(this.fichas3, M.puesto, x, H, 0.38); }); if (this.fase === 'paga' && this.cobrado) monton(this.fichas3, this.cobrado, 0, H, 0.38); }
+  pon(n: number) { if (this.fase !== 'apuesta') return false; if (this.puesto + n > 1000) { this.S.pop('La mesa admite hasta 1.000', false); return false; } if (!apuesta(this.S, n)) return false; if (this.manos.length) this.recoge(); this.puesto += n; this.S.audio.bell(2300 + Math.random() * 400, 0.3); this.coloca(); return true; }
+  retira() { if (this.fase === 'apuesta' && this.puesto) { daFichas(this.puesto); this.puesto = 0; this.coloca(); this.S.audio.bell(2100, 0.3); } }
+  override tick(dt: number) {
+    if (this.cola.length && (this.reloj -= dt) <= 0) this.reloj = this.cola.shift()!(); for (const c of [...this.banca, ...this.manos.flatMap((m) => m.L)]) { c.t = Math.min(1, c.t + dt / 0.42); const e = 1 - (1 - c.t) ** 3, p = c.o.position; p.set(c.de[0] + (c.a[0] - c.de[0]) * e, c.de[1] + (c.a[1] - c.de[1]) * e + Math.sin(e * Math.PI) * 0.05, c.de[2] + (c.a[2] - c.de[2]) * e); const q = c.ve ? 1 : 0; c.giro += (q - c.giro) * Math.min(1, dt * 9); if (Math.abs(q - c.giro) < 0.004) c.giro = q; c.o.rotation.set(0, (1 - e) * 1.4, (1 - c.giro) * Math.PI); if (c.giro > 0 && c.giro < 1) p.y += Math.sin(c.giro * Math.PI) * 0.045; if (!c.giro) p.y += 0.0006; }
+    if (this.fase === 'paga' && (this.fin += dt) > 2.2) { this.fase = 'apuesta'; limpio(this.fichas3); this.coloca(); }
+    for (const b of this.botones) { const on = this.puede(b.id), m = b.m as THREE.MeshStandardNodeMaterial; m.opacity = 1; (m as THREE.MeshStandardNodeMaterial).emissive.setHex(0xffc978); (m as THREE.MeshStandardNodeMaterial).emissiveIntensity = on ? (this.foco?.id === b.id ? 0.3 : 0.1) : 0; }
+  }
+  // ------------------------------------------------------------------ mando
+  zonas(): Zona[] { const L: Zona[] = []; if (this.fase === 'apuesta') { VALORES.forEach((v, i) => L.push({ id: 'v:' + i, label: `Poner ${euro(v)}`, c: this.local(-0.26 + i * 0.056, H + 0.02, 0.5), r: 0.036 })); L.push({ id: 'circulo', label: this.puesto ? 'Repartir' : 'Apostar', c: this.local(0, H, 0.38), r: 0.07 }, { id: 'zapato', label: 'Repartir', c: this.local(0.76, H + 0.05, -0.18), r: 0.14 }); } for (const b of this.botones) for (const s of [-0.05, 0.05]) L.push({ id: b.id, label: { pedir: 'Pedir carta', planta: 'Plantarse', dobla: 'Doblar la apuesta', separa: 'Separar' }[b.id]!, c: this.local(b.x + s, H, b.z), r: 0.05, on: () => this.puede(b.id) }); return L; }
+  override apunta(r: THREE.Ray) { const z = super.apunta(r); this.foco_.visible = false; if (z?.id === 'circulo') { this.foco_.visible = true; this.foco_.position.set(0, H + 0.003, 0.37); } return z; }
+  clic(z: Zona | null) { if (!z) return; if (z.id.startsWith('v:')) { this.valor = +z.id.slice(2); this.pon(VALORES[this.valor]); } else if (z.id === 'zapato' || (z.id === 'circulo' && this.puesto)) this.reparte(); else if (z.id === 'circulo') this.pon(VALORES[this.valor]); else this.hace(z.id); }
+  override manda(c: Command) { if (c.tip || c.jump) { if (this.fase === 'apuesta') this.reparte(); else this.hace('planta'); } if (c.quarter && !this.tecla && this.fase === 'apuesta') { if (this.puesto) this.retira(); else if (this.previa) this.pon(this.previa); } this.tecla = c.quarter; }
+  toma() { return { p: this.local(0, 1.85, 1.16), f: this.local(0, 0.9, 0.24), fov: 50 }; }
+  texto() { const M = this.mano, q = M?.L.length ? suma(this.num(M.L)) : null; return this.fase === 'apuesta' ? (this.puesto ? 'Pincha en el círculo para que reparta' : 'Pincha en una ficha para apostar') : this.fase === 'juega' && q ? `Llevas ${q.n}${q.blanda ? ' blando' : ''}${this.manos.length > 1 ? `, mano ${this.i + 1} de 2` : ''}. La banca enseña ${vale(this.banca[0]?.c ?? 0) === 1 ? 'un as' : 'un ' + vale(this.banca[0]?.c ?? 0)}` : this.dijo || 'Repartiendo'; }
+  override cuenta() { const m = this.puesto || this.manos.reduce((a, q) => a + q.puesto, 0); return `Fichas: ${euro(fichas())}${m ? `   Mesa: ${euro(m)}` : ''}`; }
+  override teclas(): Hint[] { return this.fase === 'apuesta' ? [{ key: 'click', text: 'Apostar' }, { key: 'tip', text: 'Repartir' }, { key: 'quarter', text: this.puesto ? 'Retirar' : 'Repetir' }] : this.fase === 'juega' ? [{ key: 'click', text: 'Elegir' }, { key: 'tip', text: 'Plantarse' }] : []; }
+  override empieza() { this.persona?.a.watch(this.S.yo); }
+  /** Si se levanta a media mano, la mano se planta y se cobra lo que toque. */
+  override acaba() { this.foco_.visible = false; if (this.fase === 'apuesta') this.retira(); else if (this.fase !== 'paga') { while (this.fase === 'reparte' && this.cola.length) this.cola.shift()!(); let n = 0; while (this.fase === 'juega' && n++ < 20) { while (this.cola.length && this.fase === 'juega') this.cola.shift()!(); if (this.fase === 'juega') this.hace('planta'); } n = 0; while (this.cola.length && n++ < 60) this.cola.shift()!(); } }
+}

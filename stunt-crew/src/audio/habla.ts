@@ -1,0 +1,18 @@
+/** Cómo se lee una frase: números en letra, frases sueltas y trozos. Lo comparten el juego y la herramienta que graba las voces, para que las claves sean las mismas. */
+const U = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'], D = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'], C = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+export function numero(n: number): string { if (n < 30) return U[n]; if (n < 100) return D[Math.floor(n / 10)] + (n % 10 ? ' y ' + U[n % 10] : ''); if (n === 100) return 'cien'; if (n < 1000) return C[Math.floor(n / 100)] + (n % 100 ? ' ' + numero(n % 100) : ''); if (n < 1e6) { const k = Math.floor(n / 1000); return (k === 1 ? '' : corta(numero(k)) + ' ') + 'mil' + (n % 1000 ? ' ' + numero(n % 1000) : ''); } const m = Math.floor(n / 1e6); return (m === 1 ? 'un millón' : corta(numero(m)) + ' millones') + (n % 1e6 ? ' ' + numero(n % 1e6) : ''); }
+/** «Uno» delante de un nombre: un euro, veintiún días. */
+const corta = (t: string) => t.replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un');
+/** El texto tal y como se dice. */
+export const dicho = (t: string) => t.replace(/[«»"“”]/g, '').replace(/−/g, 'menos ').replace(/(\d)[.\s\u00a0\u202f](?=\d{3}(\D|$))/g, '$1').replace(/(\d{1,2}):(\d{2})/g, (_, h, m) => `${numero(+h)}${+m ? ' ' + numero(+m) : ' en punto'}`).replace(/(\d+)[\s\u00a0\u202f]*€/g, (_, n) => `${corta(numero(+n))} ${+n === 1 ? 'euro' : 'euros'}`).replace(/€/g, 'euros').replace(/(\d+)\s*%/g, (_, n) => `${numero(+n)} por ciento`).replace(/(\d+)(?=\s+[a-záéíóúñ])/gi, (_, n) => corta(numero(+n))).replace(/\d+/g, (n) => numero(+n)).replace(/\s*[;–—]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+/** Cada frase, con su puntuación. */
+export const frases = (t: string) => (dicho(t).match(/[^.!?…]+[.!?…]*/g) ?? []).map((q) => q.trim()).filter((q) => /[a-záéíóúñ]/i.test(q));
+export const palabras = (t: string) => t.toLowerCase().replace(/[^a-záéíóúüñ\s]/g, ' ').split(/\s+/).filter(Boolean);
+/** La clave de un trozo: `~` si la frase sigue, `?` si pregunta. */
+export const clave = (t: string, sigue = false) => palabras(t).join(' ') + (sigue ? '~' : /\?\s*$/.test(t) ? '?' : '');
+/** Parte una frase en los menos trozos grabados que se pueda. Lo que no está grabado sale como `null`. */
+export function parte(t: string, hay: (k: string) => boolean): { k: string[]; faltan: number } {
+  const w = palabras(t), n = w.length, fin = /\?\s*$/.test(t) ? '?' : ''; const entera = w.join(' ') + fin; if (hay(entera)) return { k: [entera], faltan: 0 }; const c = new Float64Array(n + 1).fill(Infinity), de = new Int32Array(n + 1), kk: string[] = []; c[0] = 0;
+  for (let i = 0; i < n; i++) { if (c[i] === Infinity) continue; if (c[i] + 50 < c[i + 1]) { c[i + 1] = c[i] + 50; de[i + 1] = i; kk[i + 1] = ''; } let s = ''; for (let j = i; j < n && j < i + 24; j++) { s += (s ? ' ' : '') + w[j]; const u = j === n - 1, op = u ? [s + fin, s, s + '~'] : [s + '~', s]; for (let o = 0; o < op.length; o++) if (hay(op[o])) { const v = c[i] + 1 + o * 0.2; if (v < c[j + 1]) { c[j + 1] = v; de[j + 1] = i; kk[j + 1] = op[o]; } break; } } }
+  const k: string[] = []; let faltan = 0; for (let j = n; j > 0; j = de[j]) { if (kk[j]) k.unshift(kk[j]); else faltan++; } return { k, faltan };
+}
