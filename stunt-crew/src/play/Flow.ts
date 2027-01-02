@@ -117,7 +117,6 @@ export class Flow {
   /** Mirar lo que se vende, o verse en el espejo. Sin nada, se vuelve a la tienda. */
   escaparate(t: { id: TiendaId | 'autos'; sel: string } | null, p: { mio: boolean; cat: string } | null = null) { const on = !!(t || p); if (on) { if (ui.get().phone) this.phone(false); this.bolsa(false); this.h.leave(); this.g.player.drop(0); this.queue = []; this.lineT = 0; } ui.set({ tienda: t, probador: p && { ...p, n: 0 }, ...(on ? { prompts: [], line: null } : {}) }); this.suave(on); }
   /** Un corte a negro, corto, para llegar a otro sitio de la misma calle. */
-  trans(f: () => void) { if (this.busy) return; this.busy = true; this.g.blackout(async () => { try { f(); this.g.settle(); } finally { this.busy = false; } }, 0.25); }
   /** Cruzar una puerta sin cambiar de sitio: a negro, lo que haga falta, y de vuelta. */
   pasaje(f: () => Promise<void>) { if (this.busy) return Promise.resolve(); this.busy = true; if (ui.get().phone) this.phone(false); this.bolsa(false); this.arma?.guarda(); this.g.player.drop(0); return new Promise<void>((ok) => this.g.blackout(async () => { try { await f(); } finally { this.busy = false; } ok(); }, 0.15)); }
   /** Todo lo que haya abierto se cierra: va a empezar una escena. */

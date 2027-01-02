@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { abs, float, floor, fract, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, normalWorld, positionWorld, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl';
+import { junta } from '../../world/compacta';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { acabados, Marco3, negro, Taller, V3 } from '../../world/taller';
-import { limpia } from '../../world/Piezas';
 import type { Studio } from '../../world/Studio';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
@@ -72,7 +72,7 @@ export class Obra extends Taller {
   /** Lo mismo, pero por partes, para no parar la imagen. */
   *vaCerrando(studio: Studio): Generator<void, THREE.Group> {
     const G = new THREE.Group(), A = acabados(), mesh = (g: THREE.BufferGeometry, m: THREE.Material, sombra: boolean, recibe: boolean, o = 0) => { const q = new THREE.Mesh(g, m); q.castShadow = sombra; q.receiveShadow = recibe; q.renderOrder = o; q.matrixAutoUpdate = false; G.add(q); return q; };
-    for (const [m, L] of this.panos) { mesh(mergeGeometries(L)!, m, false, true); yield; } if (this.solido.length) { const P: THREE.BufferGeometry[] = []; for (let i = 0; i < this.solido.length; i++) { P.push(limpia(this.solido[i])); if (i % 60 === 59) yield; } const Q: THREE.BufferGeometry[] = []; for (let i = 0; i < P.length; i += 260) { Q.push(mergeGeometries(P.slice(i, i + 260))!); yield; } for (const q of Q) { mesh(q, A.cuerpo, true, true); } yield; } if (this.luz.length) mesh(mergeGeometries(this.luz.map(limpia))!, A.luz, false, false); if (this.cristal.length) mesh(mergeGeometries(this.cristal.map(limpia))!, A.cristal, false, false, 5);
+    for (const [m, L] of this.panos) { mesh(mergeGeometries(L)!, m, false, true); yield; } if (this.solido.length) { const P = this.solido, Q: THREE.BufferGeometry[] = []; for (let i = 0; i < P.length; i += 260) { Q.push(junta(P.slice(i, i + 260))); yield; } for (const q of Q) { mesh(q, A.cuerpo, true, true); } yield; } if (this.luz.length) mesh(junta(this.luz), A.luz, false, false); if (this.cristal.length) mesh(junta(this.cristal), A.cristal, false, false, 5);
     for (const q of this.pintadas) mesh(q.g, q.m, false, true); let n = 0; for (const m of this.modelos) { if (++n % 12 === 0) yield; const o = studio.make(...m.k); o.matrixAutoUpdate = false; o.matrix.copy(m.m); G.add(o); }
     if (this.sombra.length) { const m: N = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0, polygonOffset: true, polygonOffsetFactor: -2 }), q: N = (uv as N)().sub(0.5).abs().mul(2); m.opacityNode = (smoothstep as N)(1, 0.4, q.x.max(q.y)).mul(0.34); mesh(mergeGeometries(this.sombra)!, m, false, false, 2); } return G;
   }

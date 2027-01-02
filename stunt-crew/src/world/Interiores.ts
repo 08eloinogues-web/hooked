@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { float, max, mix, normalWorld, positionWorld, smoothstep, texture, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { junta } from './compacta';
 import { acabados, CAJAS, fluor, Marco3, pulidoNodo, Taller, VIDRIO, madera, roble, negro, acero, laton, rojo, azul, goma } from './taller';
-import { limpia, registra } from './Piezas';
+import { registra } from './Piezas';
 import { MUEBLA, PARED } from './Locales';
 import type { Studio } from './Studio';
 import type { WorldCollider } from '../physics/Physics';
@@ -141,7 +142,7 @@ export class Interiores {
     registra(studio, cartel);
     for (const [id, f] of Object.entries({ bar, lavanderia, ultra, ferreteria, tiro, ...MUEBLA }) as [string, (k: Taller) => void][]) {
       const B = locales[id]; if (!B) continue; const y = Math.max(0, piso(B, col) - 0.014), L: Marco3 = { ...B, y, h: B.h - y }, k = new Taller({ ...L, d: id === 'tiro' ? 9 : L.d }, col), g = new THREE.Group(), D = k.L; f(k); const ciega = CIEGAS[id]; if (ciega) k.persiana(...ciega);
-      const monta = (c: Pick<Taller, 'solido' | 'luz' | 'cristal' | 'sombra' | 'carteles'>, g: THREE.Group) => { const pon = (l: THREE.BufferGeometry[], m: THREE.Material, o = 0) => { if (!l.length) return; const G = mergeGeometries(m === som ? l : l.map(limpia)); const s = new THREE.Mesh(G, m); s.receiveShadow = m === sol; s.renderOrder = o; s.matrixAutoUpdate = false; g.add(s); l.forEach((v) => v.dispose()); }; pon(c.solido, sol); pon(c.luz, luz); pon(c.cristal, cris, 5); pon(c.sombra, som, 2); for (const q of c.carteles) { const P0 = q.g.attributes.position, d = (a: number, b: number) => Math.hypot(P0.getX(a) - P0.getX(b), P0.getY(a) - P0.getY(b), P0.getZ(a) - P0.getZ(b)), o = new THREE.Mesh(q.g, this.lamina(q.id, d(0, 1), d(0, 2))); o.matrixAutoUpdate = false; g.add(o); } };
+      const monta = (c: Pick<Taller, 'solido' | 'luz' | 'cristal' | 'sombra' | 'carteles'>, g: THREE.Group) => { const pon = (l: THREE.BufferGeometry[], m: THREE.Material, o = 0) => { if (!l.length) return; const G = m === som ? mergeGeometries(l) : junta(l); const s = new THREE.Mesh(G, m); s.receiveShadow = m === sol; s.renderOrder = o; s.matrixAutoUpdate = false; g.add(s); l.forEach((v) => v.dispose()); }; pon(c.solido, sol); pon(c.luz, luz); pon(c.cristal, cris, 5); pon(c.sombra, som, 2); for (const q of c.carteles) { const P0 = q.g.attributes.position, d = (a: number, b: number) => Math.hypot(P0.getX(a) - P0.getX(b), P0.getY(a) - P0.getY(b), P0.getZ(a) - P0.getZ(b)), o = new THREE.Mesh(q.g, this.lamina(q.id, d(0, 1), d(0, 2))); o.matrixAutoUpdate = false; g.add(o); } };
       monta(k, g); for (const m of k.modelos) { const o = studio.make(...m.k); o.matrixAutoUpdate = false; o.matrix.copy(m.m); o.traverse((q) => { q.castShadow = false; }); g.add(o); }
       const S: Sala = (this.salas[id] = { id, g, x: L.x + Math.cos(L.yaw) * D.w / 2 - Math.sin(L.yaw) * D.d / 2, z: L.z - Math.sin(L.yaw) * D.w / 2 - Math.cos(L.yaw) * D.d / 2, L, capas: {}, col: {}, puestas: new Set() }); for (const [n, c] of Object.entries(k.capas)) { const h = new THREE.Group(); monta(c, h); h.visible = false; g.add(h); S.capas[n] = h; S.col[n] = c.col; }
       if (!PARED.has(id)) { const t = new THREE.Mesh(new THREE.BoxGeometry(D.w + 0.1, 0.5, D.d + 0.16).translate(D.w / 2, B.h + 0.17, -D.d / 2).applyMatrix4(new THREE.Matrix4().makeRotationY(L.yaw).setPosition(L.x, 0, L.z)), tapa); t.castShadow = true; t.matrixAutoUpdate = false; g.add(t); }
