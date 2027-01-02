@@ -6,6 +6,10 @@ import { euro, hora, org, why } from '../../org/org';
 import type { Pueblo } from '../../world/Pueblo';
 import type { Flow } from '../Flow';
 import type { Calle, Cosa } from '../mundo/Calle';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { dressCrew } from '../../player/crewMaterials';
+import { Vestuario } from '../../player/Vestuario';
+import { loadCast } from '../../world/assets';
 import { puntero } from '../hands/Centro';
 import { FICHAS } from './fichas';
 import { interior } from './Interior';
@@ -17,6 +21,7 @@ import type { Ficha, Mesa, Sala } from './Sala';
 
 /** Las plantas altas y los sótanos no dan a la calle: cada uno va en su solar, lejos. Los demás están detrás de su fachada. */
 const LEJOS = 900, PASO_ = 90;
+let ensayado = false;
 /** Un local ya levantado se guarda: volver a la calle no lo construye otra vez. */
 const HECHAS = new Map<string, { S: Sala; dia: number; listo: boolean; va: Promise<void> | null }>();
 /** «Abre de 17:00 a 04:00» */
@@ -52,7 +57,12 @@ export class Salas {
 
   // ------------------------------------------------------------------ levantar los locales sin que se note
   /** Todos, uno detrás de otro, a ratos de pocos milisegundos mientras el juego sigue. Primero el que pille más cerca. */
-  private async construye() { const L = FICHAS.filter((f) => !f.oculta); while (this.vivo && L.length) { const s = this.g.player.s; L.sort((a, b) => Math.hypot(b.x - s.x, b.z - s.z) - Math.hypot(a.x - s.x, a.z - s.z)); await this.levanta_(L.pop()!); } }
+  private async construye() { await this.ensaya(); const L = FICHAS.filter((f) => !f.oculta); while (this.vivo && L.length) { const s = this.g.player.s; L.sort((a, b) => Math.hypot(b.x - s.x, b.z - s.z) - Math.hypot(a.x - s.x, a.z - s.z)); await this.levanta_(L.pop()!); } }
+  /** Una persona cualquiera, vestida y con la luz de dentro, se prepara una vez antes de que haga falta: así nadie tarda en aparecer al entrar en un local. */
+  private async ensaya() {
+    const g = this.g; if (ensayado || g.manual || !this.vivo) return; ensayado = true; try { const C = [[clone(g.cuerpo), g.texturas] as const, ...(await Promise.all(['ines', 'marcos'].map((n) => loadCast(n)))).map((q) => [clone(q.scene), q.tex] as const)];
+    for (const [i, [c, tex]] of C.entries()) { const fx = dressCrew(c as THREE.Group, tex); if (!i) { const v = new Vestuario(c, fx); await v.pon(org.get().aspecto); } interior.viste(c); c.visible = false; g.view.scene.add(c); try { await g.view.texturas(c); await g.view.compile(() => {}, false, c); } finally { c.removeFromParent(); } } } catch (e) { console.warn('ensayo', e); }
+  }
   private levanta_(F: Ficha): Promise<void> {
     const dia = org.get().day, ya = HECHAS.get(F.id); if (ya && ya.dia === dia) { ya.S.S = this; return ya.va ?? Promise.resolve(); } if (ya && ya.S === this.viva) return Promise.resolve(); if (ya) { HECHAS.delete(F.id); ya.S.group.removeFromParent(); ya.S.quita(); }
     this.haciendo = F; const S = F.hace(this), e = { S, dia, listo: false, va: null as Promise<void> | null }; this.haciendo = null; HECHAS.set(F.id, e); S.despierta = false; S.group.visible = false; const g = this.g;
