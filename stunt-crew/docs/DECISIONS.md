@@ -108,3 +108,20 @@
 - Una partida nueva va de esa calle a la llegada sin pasar por la trastienda.
 - `View.calienta` sube modelos y texturas por tandas mientras algo tapa la escena. Antes iban todos en el primer fotograma y el juego se quedaba parado.
 - De pie, las rodillas iban a unos 30 grados y al andar la pierna de apoyo a 35. `gait.ts` se ajustó contra la curva de una marcha humana: 7 al apoyar, 19 al cargar, recta a medio paso, 57 en el aire.
+
+## Puertas y mundo continuo
+- **Casa y calle** no caben en el mismo sitio, así que se unen con un zaguán que se anda (`play/Zaguan.ts`): dos puertas, y el mundo cambia detrás de ellas con las dos cerradas. No hay negro ni se mueve a quien juega.
+- **Locales nuevos**: puerta física con hojas (`play/Puerta.ts`) sobre huecos abiertos en la fachada (`Huecos.ts`). El interior se levanta antes de llegar. Las tiendas antiguas ya eran parte de la calle y siguen teniendo el hueco abierto, sin hoja.
+- **Ascensor** (`salas/Ascensor.ts`): cada planta tiene su cabina idéntica. Con las puertas cerradas se pasa de una a otra conservando posición y mirada.
+- **Reforma**: la casa se vuelve a montar en la misma tarea, alrededor de quien juega (unos 45 ms).
+- **Prueba de coche**: el coche espera en la explanada; al acabar se frena, se baja uno y el coche se retira cuando nadie lo ve.
+- Siguen con fundido: dormir, descansar una hora, mudarse, la detención y las escenas de la historia, porque ahí pasa el tiempo. También la primera salida en el arranque ligero, que solo se activa si el navegador ha cortado los gráficos.
+
+## De dónde salían los parones
+- Cada persona fabricaba sus propios materiales y cada uno pedía su programa a la tarjeta. Ahora salen de un molde común con valores por persona (`render/plantilla.ts`).
+- En cada viaje a casa se quedaban cinco luces en la escena. Cambiar el número de luces obliga a recompilar todo, y se acumulaba. Ahora las luces son fijas y se prestan (`render/bombilla.ts`).
+- La calle se vestía entera de golpe en cada salida. Ahora va a trozos de 7 ms y se guarda.
+- La gente de dentro de los locales se ensaya una vez al llegar a la calle (`Salas.ensaya`).
+- La puerta y el volante se separan de la carrocería al montar la calle, no al subirse.
+- El tope de vecinos cercanos impedía traer más, pero no retiraba a nadie: en el centro se juntaban casi cuarenta personas.
+- Los muebles se guardaban sin índice y en coma flotante. `world/compacta.ts` suelda vértices y usa enteros normalizados: de 657 a 305 MB de geometría en la calle. No se usa media precisión porque el motor solo la admite en navegadores con `Float16Array`.

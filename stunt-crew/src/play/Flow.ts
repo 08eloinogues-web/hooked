@@ -116,7 +116,6 @@ export class Flow {
   saluda() { const P = this.g.portada; if (!this.base && (P.viva || P.montando)) { this.ready = true; this.busy = false; } else if (!this.base) return; if (!org.get().met && !isMirror()) void this.historia.llegada(); }
   /** Mirar lo que se vende, o verse en el espejo. Sin nada, se vuelve a la tienda. */
   escaparate(t: { id: TiendaId | 'autos'; sel: string } | null, p: { mio: boolean; cat: string } | null = null) { const on = !!(t || p); if (on) { if (ui.get().phone) this.phone(false); this.bolsa(false); this.h.leave(); this.g.player.drop(0); this.queue = []; this.lineT = 0; } ui.set({ tienda: t, probador: p && { ...p, n: 0 }, ...(on ? { prompts: [], line: null } : {}) }); this.suave(on); }
-  /** Un corte a negro, corto, para llegar a otro sitio de la misma calle. */
   /** Cruzar una puerta sin cambiar de sitio: a negro, lo que haga falta, y de vuelta. */
   pasaje(f: () => Promise<void>) { if (this.busy) return Promise.resolve(); this.busy = true; if (ui.get().phone) this.phone(false); this.bolsa(false); this.arma?.guarda(); this.g.player.drop(0); return new Promise<void>((ok) => this.g.blackout(async () => { try { await f(); } finally { this.busy = false; } ok(); }, 0.15)); }
   /** Todo lo que haya abierto se cierra: va a empezar una escena. */
@@ -141,7 +140,8 @@ export class Flow {
     const g = this.g; await g.portada.quita(); ui.set({ ciudad: false }); await g.fetchPlace('pueblo', () => { /* fuera lo del local y dentro las luces de la calle: los materiales se hacen para las luces que hay */ this.abandon(); this.cine.cuelga(); this.empuña(); }); this.empuña(); this.vacia('pueblo'); ui.set({ night: null, clock: '' }); const m = new Calle(this); ui.set({ carga: 0.92 }); await m.monta(punto); /* hasta que está entera, para los demás no existe */ this.mundo = m; ui.set({ carga: 0.97 }); this.set('mundo'); if (!this.cruzando) g.settle(); g.coop.start('m'); this.equip();
   }
   /** Una obra pequeña: la compra aparece en su sitio. */
-  private reforma(title: string, note: string) { if (this.busy) return; this.busy = true; this.phone(false); ui.set({ card: { top: 'Reforma', title, note } }); this.g.blackout(async () => { await this.local('quieto'); this.busy = false; this.g.grab(true); this.g.audio.clunk(1.6); }, 1.2); }
+  /** Llega algo nuevo a casa: se monta alrededor de quien juega, sin moverle ni quitarle la vista. */
+  private reforma(title: string, note: string) { if (this.busy) return; this.busy = true; const c = this.g.cam, v = [c.yaw, c.pitch] as const; void this.local('quieto').then(() => { c.snap(v[0]); c.pitch = v[1]; this.g.audio.clunk(1.6); this.toast(title, `Ya está montado en ${note}`, 'Reforma'); }).finally(() => { this.busy = false; }); }
   /** Algo que despierta: se corre más durante un rato. */
   espabila(s: number) { this.cafe = Math.max(this.cafe, s); this.equip(); }
   /** Dormir, donde sea. */
