@@ -13,6 +13,7 @@ import type { Command, P3 } from '../../player/PlayerController';
 import type { PersonId } from '../../org/catalog';
 import { interior } from './Interior';
 import { Obra } from './Obra';
+import type { RAPIER } from '../../physics/Physics';
 import type { Salas } from './Salas';
 import type { Cosa } from '../mundo/Calle';
 
@@ -89,8 +90,12 @@ export abstract class Sala {
     }
   }
   dibuja(dt: number) { const c = this.g.view.camera.position; for (const p of this.gente) { { const o = p.manos, s = p.a.s; if (o && !p.a.golpe.activo) { const q = Math.sin(s.yaw), e = Math.cos(s.yaw); if (!o.parent) this.group.add(o); o.position.set(s.x + q * 0.36 - e * 0.1, s.y + 1.13, s.z + e * 0.36 + q * 0.1); o.rotation.y = s.yaw; s.handR = [o.position.x - e * 0.04, o.position.y - 0.03, o.position.z + q * 0.04]; } } p.a.draw(dt, 1); /* nadie tapa la mesa en la que se juega */ if (this.mesa && Math.hypot(p.a.s.x - c.x, p.a.s.z - c.z) < 0.8) p.a.model.root.visible = false; } this.pinta(dt); }
+  private propios: RAPIER.RigidBody[] = [];
+  /** Un estorbo que puede quitarse: una cuerda, una verja. */
+  solido(x: number, y: number, z: number, a: number, b: number, c: number) { const q = this.g.ph.addSolid([x, y, z], [a, b, c]); q.setEnabled(this.despierta); this.propios.push(q); return q; }
+  sinSolido(q: RAPIER.RigidBody) { const i = this.propios.indexOf(q); if (i >= 0) { this.propios.splice(i, 1); this.g.ph.world.removeRigidBody(q); } }
   /** Cuando nadie mira, el local se queda como está y no gasta nada; al volver, sigue por donde iba. */
-  duerme(si: boolean) { this.despierta = !si; this.group.visible = !si; for (const p of this.gente) { p.a.model.root.visible = !si; if (p.a.prop && si) p.a.prop.visible = false; p.a.cuerpo.setEnabled(!si); } }
-  quita() { this.viva = false; for (const p of this.gente) { p.a.hide(); p.a.model.root.visible = false; p.a.model.root.removeFromParent(); p.a.prop?.removeFromParent(); this.g.ph.world.removeRigidBody(p.a.cuerpo); } this.gente = []; this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.propia !== false) m.geometry.dispose(); }); }
+  duerme(si: boolean) { this.despierta = !si; this.group.visible = !si; for (const p of this.gente) { p.a.model.root.visible = !si; if (p.a.prop && si) p.a.prop.visible = false; p.a.cuerpo.setEnabled(!si); } for (const q of this.propios) q.setEnabled(!si); }
+  quita() { this.viva = false; for (const q of [...this.propios]) this.sinSolido(q); for (const p of this.gente) { p.a.hide(); p.a.model.root.visible = false; p.a.model.root.removeFromParent(); p.a.prop?.removeFromParent(); this.g.ph.world.removeRigidBody(p.a.cuerpo); } this.gente = []; this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.propia !== false) m.geometry.dispose(); }); }
   /** Hay algo encima de la pantalla y no se puede tocar nada. */ get tapado() { const u = ui.get(); return !!u.dialogo || u.phone || u.bolsa; }
 }

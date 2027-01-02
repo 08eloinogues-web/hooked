@@ -25,7 +25,7 @@ export class Puerta {
   private estorba(o: Hoja, d: number, gente: P[]) { const x = this.x + o.s * this.ancho / 2, an = o.a * o.s, l = -o.s, ux = Math.cos(an) * l, uz = -Math.sin(an) * l, da = d * o.s, vx = -Math.sin(an) * l * da, vz = -Math.cos(an) * l * da; for (const p of gente) { const px = p.x - x, pz = p.z - this.z, t = px * ux + pz * uz, e = px * vx + pz * vz; if (t > -0.1 && t < this.ancho / 2 + 0.26 && e > -0.05 && e < 0.37) return true; } return false; }
   /** `gente`: quien anda cerca. Los que van a pie la abren solos al llegar; quien juega decide. */
   paso(dt: number, gente: (P & { va?: boolean })[], yo: P) {
-    let cerca = false; const todos = [yo, ...gente]; for (const p of todos) { const dx = Math.abs(p.x - this.x), dz = Math.abs(p.z - this.z); if (dx < this.ancho / 2 + 0.5 && dz < 1.5) { cerca = true; if (p !== yo && (p as { va?: boolean }).va && dz < 1.3) this.abre(p); } }
+    let cerca = false; const todos = [yo, ...gente]; for (const p of todos) { const dx = Math.abs(p.x - this.x), dz = Math.abs(p.z - this.z); if (dx < this.ancho / 2 + 0.5 && dz < 1.5 && (p === yo || (p as { va?: boolean }).va)) { cerca = true; if (p !== yo && dz < 1.3) this.abre(p); } }
     if (this.quiere) { this.nadie = cerca ? 0 : this.nadie + dt; if (this.nadie > 0.9) this.cierra(); }
     for (const o of this.hojas) {
       const meta = this.quiere * TOPE, e = meta - o.a; if (Math.abs(e) < 0.002 && Math.abs(o.v) < 0.01) { if (o.a !== meta) { o.a = meta; this.pone(o); } o.v = 0; continue; }
