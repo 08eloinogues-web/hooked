@@ -68,7 +68,13 @@ export class View {
     r.compileAsync = (s: N, c: N) => orig.call(r, solo ?? s, c, solo ? s : null, (e: ProgressEvent) => { vivo = performance.now(); k = e.loaded / Math.max(1, e.total); paso(k); }); let p: Promise<void>; try { p = this.escena.compileAsync(r); } finally { if (mio) r.compileAsync = orig; else delete r.compileAsync; this.camera.layers.mask = capas; for (const o of suelta) o.frustumCulled = true; if (solo) solo.visible = ve!; }
     void p.catch((e) => console.warn('compile', e)).finally(() => (listo = true)); while (!listo) { await new Promise((f) => setTimeout(f, 40)); if (performance.now() - vivo > 15000) { console.warn('compile: sin noticias, al', Math.round(k * 100), '%'); return; } }
   }
-  private subido = new WeakSet<object>();
+  private subido = new WeakSet<object>(); private subidas = new WeakSet<THREE.Texture>();
+  /** Las texturas de lo que hay en escena, de una en una y cediendo el paso: se puede estar jugando mientras tanto. */
+  async texturas(raiz: THREE.Object3D = this.scene) {
+    const L: THREE.Texture[] = [], ya = new Set<THREE.Material>(), pon = (t: unknown) => { const q = t as THREE.Texture; if (q?.isTexture && !(q as N).isRenderTargetTexture && !(q as N).isVideoTexture && q.image && !this.subidas.has(q)) { this.subidas.add(q); L.push(q); } };
+    raiz.traverse((o) => { const m = (o as THREE.Mesh).material; for (const q of (Array.isArray(m) ? m : m ? [m] : []) as N[]) { if (ya.has(q)) continue; ya.add(q); for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'lightMap', 'emissiveMap', 'alphaMap']) pon(q[k]); if (q._v) for (const k in q._v) pon(q._v[k]); } });
+    let t = performance.now(); for (const q of L) { if (this.perdida) return; try { this.renderer.initTexture(q); } catch (e) { console.warn('textura', e); } if (performance.now() - t > 5) { await new Promise((f) => setTimeout(f, 0)); t = performance.now(); } }
+  }
   /** Sube modelos y texturas a la tarjeta por tandas, con un respiro entre una y otra: si fuese todo en el primer fotograma, el juego se quedaría parado. Solo con algo delante que tape la escena. */
   async calienta(paso: (p: number) => void = () => {}) {
     const L: { m: THREE.Mesh; l: number; c: boolean; peso: number }[] = []; this.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.geometry) return; let peso = 0; if (!this.subido.has(m.geometry)) { this.subido.add(m.geometry); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a) peso += ((a as THREE.BufferAttribute).array ?? (a as THREE.InterleavedBufferAttribute).data?.array)?.byteLength ?? 0; } for (const q of Array.isArray(m.material) ? m.material : [m.material]) if (q && !this.subido.has(q)) { this.subido.add(q); peso += 2.5e6; } if (peso > 0) L.push({ m, l: m.layers.mask, c: m.frustumCulled, peso }); });

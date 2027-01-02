@@ -113,7 +113,7 @@ export class Game {
   /** ¿Hay ciudad en el menú? En las pruebas a mano, solo si se pide. */ get conCiudad() { return !this.manual || /[?&]portada/.test(location.search); }
   /** Lo que acaba de entrar en escena, listo antes de abrir el ojo. */
   /** el reflejo de serie, para lo que no tiene el suyo */ get reflejo() { return this.assets.probe; }
-  async prepara() { if (!this.manual) await this.view.compile(() => {}, true); }
+  async prepara() { if (this.manual) return; await this.view.texturas(); await this.view.compile(() => {}, true); }
   settle() { for (let i = 0; i < 45; i++) this.tick(idleCommand()); }
   private pending: (() => void) | null = null;
   private black_ = false; private hold = 0;

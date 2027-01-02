@@ -36,8 +36,8 @@ export class Salas {
   solar() { const F = this.haciendo!; return F.oculta ? { x: LEJOS, z: FICHAS.indexOf(F) * PASO_ } : { x: F.x + vano(F) - F.umbral!, z: F.z - 0.2 }; }
 
   // ------------------------------------------------------------------ desde la calle
-  monta() {
-    this.portales(); interior.prepara(this.g.reflejo); for (const F of FICHAS) { if (F.oculta) continue; const o = portada(F); this.fachadas.add(o.g, ...o.hojas); if (o.pinta) this.neones.push(o.pinta); for (const q of o.col) this.cuerpos.push(this.f.h.solid(q[0], q[1], q[2], q[3], q[4], q[5], F.yaw)); const p = new Puerta(this.g, o.paso[0], o.paso[1], PASO, ALTURA, o.hojas, 0.19); this.puertas.set(F.id, { F, p, telon: o.telon }); const d = { x: 0, z: 0 }; this.c.cosas.push({ at: () => { const s = this.g.player.s; d.x = p.x; d.z = p.z + (s.z > p.z ? 0.5 : -0.5); return p.quiere ? null : d; }, r: 1.9, label: () => (this.sala || abierto(F) ? `Abrir la puerta · ${this.sala ? 'Calle' : F.nombre}` : `${F.nombre}, abre a las ${reloj(F.abre[0])}`), f: () => this.llama(F) }); }
+  async monta(aire: () => Promise<void> | null = () => null) {
+    this.portales(); interior.prepara(this.g.reflejo); for (const F of FICHAS) { if (F.oculta) continue; await aire(); const o = portada(F); this.fachadas.add(o.g, ...o.hojas); if (o.pinta) this.neones.push(o.pinta); for (const q of o.col) this.cuerpos.push(this.f.h.solid(q[0], q[1], q[2], q[3], q[4], q[5], F.yaw)); const p = new Puerta(this.g, o.paso[0], o.paso[1], PASO, ALTURA, o.hojas, 0.19); this.puertas.set(F.id, { F, p, telon: o.telon }); const d = { x: 0, z: 0 }; this.c.cosas.push({ at: () => { const s = this.g.player.s; d.x = p.x; d.z = p.z + (s.z > p.z ? 0.5 : -0.5); return p.quiere ? null : d; }, r: 1.9, label: () => (this.sala || abierto(F) ? `Abrir la puerta · ${this.sala ? 'Calle' : F.nombre}` : `${F.nombre}, abre a las ${reloj(F.abre[0])}`), f: () => this.llama(F) }); }
     this.g.view.scene.add(this.fachadas); void this.construye();
   }
   /** Una mano en la puerta. */
