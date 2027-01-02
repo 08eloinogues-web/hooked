@@ -17,7 +17,7 @@ function useNotices() {
   const d = useData(); const t = today(), lim = today(new Date(Date.now() + 3 * 864e5)); const out: { id: string; text: string; to: [string, string?] }[] = []
   for (const e of d.events.filter((e) => e.date >= t && e.date <= lim && !e.worn)) out.push({ id: e.id, text: e.outfitId ? `${e.title}: tu look está listo.` : `${e.title} es ${e.date === t ? 'hoy' : 'en los próximos días'} y aún no tienes look.`, to: ['calendario'] })
   const idle = d.garments.filter((g) => g.wearCount === 0 && Date.now() - Date.parse(g.createdAt) > 14 * 864e5).length; if (idle) out.push({ id: 'idle' + idle, text: `${idle} ${idle === 1 ? 'prenda lleva' : 'prendas llevan'} dos semanas sin estrenar.`, to: ['retos'] })
-  if (d.user.guest && d.garments.some((g) => g.origin !== 'muestra')) out.push({ id: 'cuenta', text: 'Estás como invitado. Crea una cuenta para no perder tu armario.', to: ['perfil'] })
+  if (import.meta.env.MODE !== 'preview' && d.user.guest && d.garments.some((g) => g.origin !== 'muestra')) out.push({ id: 'cuenta', text: 'Estás como invitado. Crea una cuenta para no perder tu armario.', to: ['perfil'] })
   const photos = d.products.filter((p) => p.source === 'verificado' && p.checkedAt && Date.now() - Date.parse(p.checkedAt) > 7 * 864e5).length; if (photos) out.push({ id: 'precio' + photos, text: 'Algún precio guardado tiene más de una semana. Vuelve a comprobarlo.', to: ['descubrir'] })
   return d.profile?.notifications === false ? [] : out
 }

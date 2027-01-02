@@ -19,6 +19,7 @@ import type { Product, BodyProfile, Conversation, Garment, Integrations, LookCon
 export interface Deps {
   store: Store; blobs: Blobs; crypto: Crypto; weather: WeatherProvider | null; ai: AiClient | null; catalog?: Catalog | null
   readProduct: ((url: string) => Promise<PageProduct>) | null; fetchImage: ((url: string) => Promise<{ body: Uint8Array; type: string } | null>) | null
+  /** sustituye a la cookie cuando la API corre dentro del navegador */ session?: { get(): string | undefined; set(v: string): void }
   secure: boolean; integrations: Integrations; /** comprobación en vivo: true responde, false falla, null sin probar */ health?: () => Record<string, boolean | null>; now?: () => Date; /** minutos */ bodyRetentionDays?: number; aiPerDay?: number
 }
 const live = (d: Deps): Integrations => { const h = d.health?.() ?? {}; return d.integrations.map((i) => (i.status === 'conectado' && i.id in h && h[i.id] !== true ? { ...i, status: h[i.id] === false ? ('sin-respuesta' as const) : ('sin-probar' as const) } : i)) }
@@ -70,8 +71,8 @@ export function createApp(d: Deps) {
     if (!['GET', 'HEAD'].includes(c.req.method)) { const o = c.req.header('origin'); const site = c.req.header('sec-fetch-site'); if (site === 'cross-site' || (o && o !== 'null' && new URL(o).host !== (c.req.header('x-forwarded-host') ?? c.req.header('host') ?? new URL(c.req.url).host))) throw new Fail(403, 'Origen no permitido'); if (o === 'null') throw new Fail(403, 'Origen no permitido') }
     await next()
   })
-  const cookie = (c: Context) => c.req.header('cookie')?.match(new RegExp(`(?:^|; )${COOKIE}=([\\w-]+)`))?.[1]
-  const setCookie = (c: Context, v: string, age: number) => c.header('Set-Cookie', `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${d.secure ? '; Secure' : ''}`)
+  const cookie = (c: Context) => d.session ? d.session.get() : c.req.header('cookie')?.match(new RegExp(`(?:^|; )${COOKIE}=([\\w-]+)`))?.[1]
+  const setCookie = (c: Context, v: string, age: number) => d.session ? d.session.set(v) : c.header('Set-Cookie', `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${d.secure ? '; Secure' : ''}`)
   const open = async (c: Context, user: string) => { const old = cookie(c); if (old) await d.store.dropSession(await d.crypto.digest(old)); const t = d.crypto.token(); await d.store.addSession(await d.crypto.digest(t), user, new Date(Date.now() + 30 * 864e5).toISOString()); setCookie(c, t, 30 * 86400) }
   const creds = z.object({ email: z.string().trim().toLowerCase().email().max(200), password: z.string().min(10, 'La contraseña necesita al menos 10 caracteres').max(200) })
   const readCreds = async (c: Context) => { const r = creds.safeParse(await c.req.json().catch(() => null)); if (!r.success) throw new Fail(400, r.error.issues[0]?.path[0] === 'password' ? 'La contraseña necesita al menos 10 caracteres.' : 'Ese correo no parece válido.'); return r.data }

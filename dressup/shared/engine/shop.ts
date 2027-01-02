@@ -33,6 +33,7 @@ export function buildBudget(products: Product[], budget: number, occasion: Occas
   const pool = products.filter((p) => p.price !== null && p.price <= budget && !exclude.includes(p.id) && p.availability !== 'agotado'); const ctx = defaultContext(occasion, MILD, 12)
   const inp: EngineInput<Product> = { pool, ctx, dna }; let best: BudgetLook | null = null
   for (const plan of need(occasion, budget)) {
+    if (best && !plan.includes('shoes')) break // sin calzado solo si no hay otra forma de llegar
     const lists = plan.map((s) => { const k = keep.filter((p) => slotOf(p.category) === s); return k.length ? k : pool.filter((p) => slotOf(p.category) === s).sort((a, b) => garmentAffinity(b, dna) - Math.abs(b.formality - ctx.formality) * 0.25 - (garmentAffinity(a, dna) - Math.abs(a.formality - ctx.formality) * 0.25)).slice(0, 9) })
     if (lists.some((l) => !l.length)) continue
     const walk = (i: number, acc: Product[], sum: number) => {
