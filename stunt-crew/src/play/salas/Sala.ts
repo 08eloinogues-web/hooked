@@ -1,3 +1,4 @@
+import type { Ascensor } from './Ascensor';
 import * as THREE from 'three/webgpu';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { org } from '../../org/org';
@@ -50,7 +51,7 @@ export abstract class Mesa {
 const MODELOS = new Map<string, Promise<{ scene: THREE.Group; tex: Record<string, THREE.Texture> }>>();
 /** Un interior al que se entra por una puerta de la calle: su obra, su gente y lo que se puede hacer dentro. */
 export abstract class Sala {
-  k: Obra; group = new THREE.Group(); gente: Persona[] = []; huecos: Hueco[] = []; mesas: Mesa[] = []; mesa: Mesa | null = null; /** donde se aparece al entrar */ entrada: [number, number, number] = [0, 0, Math.PI]; t = 0; protected viva = true; /** se ve y se mueve */ despierta = true; /** ya ha llegado su gente */ poblada = false; va: Promise<void> | null = null; /** lo que se puede tocar dentro */ suyas: Cosa[] = []; /** cómo se oye */ eco: 'tienda' | 'nave' | 'cuarto' = 'tienda';
+  k: Obra; group = new THREE.Group(); gente: Persona[] = []; huecos: Hueco[] = []; mesas: Mesa[] = []; mesa: Mesa | null = null; /** donde se aparece al entrar */ entrada: [number, number, number] = [0, 0, Math.PI]; t = 0; protected viva = true; /** se ve y se mueve */ despierta = true; /** ya ha llegado su gente */ poblada = false; va: Promise<void> | null = null; /** lo que se puede tocar dentro */ suyas: Cosa[] = []; /** el ascensor, si lo hay */ lift: Ascensor | null = null; /** cómo se oye */ eco: 'tienda' | 'nave' | 'cuarto' = 'tienda';
   constructor(public S: Salas, L: Omit<Marco3, 'x' | 'z' | 'yaw'>) { this.k = new Obra({ ...L, ...S.solar(), yaw: 0 }); }
   /** lo que se lleva en la cartera */ get plata() { return Math.max(0, Math.floor(org.get().money)); }
   get g() { return this.S.f.g; } get h(): Stage { return this.S.f.h; } get audio() { return this.g.audio; } get yo() { return this.g.player.s; }

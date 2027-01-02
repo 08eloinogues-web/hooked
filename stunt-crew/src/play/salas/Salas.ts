@@ -11,6 +11,7 @@ import { FICHAS } from './fichas';
 import { interior } from './Interior';
 import { portada } from './Portadas';
 import { ALTURA, PASO, Puerta, vano } from './Puerta';
+import type { Ascensor } from './Ascensor';
 import type { Ficha, Mesa, Sala } from './Sala';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -82,9 +83,16 @@ export class Salas {
 
   /** Dentro sin pasar por la puerta: al despertar, al cambiar de planta y en las pruebas. */
   async entra(F: Ficha, ya = false) { if (this.sala || this.f.ocupado || (!abierto(F) && !ya)) return; await this.mete(F); }
-  private async mete(F: Ficha) { const e = await this.corre(F); this.acerca(F); const g = this.g, S = e.S; await S.va; const [u, v, yaw] = S.entrada, p = S.xz(u, v); g.player.teleport(p.x, 0.03, p.z, yaw); g.cam.snap(yaw + Math.PI); g.anim.reset(); g.settle(); this.pasa(F); }
+  private async mete(F: Ficha) { const e = await this.corre(F); this.acerca(F); const g = this.g, S = e.S; await S.va; /* mientras llegaba su gente pudo quedar lejos */ this.acerca(F); const [u, v, yaw] = S.entrada, p = S.xz(u, v); g.player.teleport(p.x, 0.03, p.z, yaw); g.cam.snap(yaw + Math.PI); g.anim.reset(); g.settle(); this.pasa(F); }
   /** De una planta a otra, en el ascensor. */
   pasaA(id: string) { const F = this.fichas[id]; if (!F || !this.sala || this.f.ocupado) return; const S0 = this.sala; void S0; return this.f.pasaje(async () => { this.levanta(); const v = this.ficha!.oculta ? this.vuelta : ([this.g.player.s.x, this.g.player.s.z, this.g.player.s.yaw] as [number, number, number]); this.sale(); this.aleja(); this.vuelta = v; await this.mete(F); }); }
+  /** Que la planta se vaya levantando mientras se cierran las puertas. */
+  reserva(id: string) { void this.levanta_(this.fichas[id]); }
+  /** Con la cabina cerrada, quien va en ella pasa a la de la otra planta sin moverse ni un dedo. */
+  async llega_(id: string, de: Ascensor): Promise<Ascensor | null> {
+    const F = this.fichas[id], e = await this.corre(F); if (!this.sala || !de.dentro) return null; const g = this.g, s = g.player.s, v = this.ficha!.oculta ? this.vuelta : ([s.x, s.z, s.yaw] as [number, number, number]), dx = s.x - de.x, dz = s.z - de.z;
+    this.sale(); this.aleja(); this.vuelta = v; this.acerca(F); const L = e.S.lift!; g.player.muda(L.x + dx, s.y, L.z + dz, 0); g.cam.muda(0); this.pasa(F); this.tapa(true); await e.S.va; return L;
+  }
   /** Despertar en un local. */
   async amanece(id: string, puerta: string) { const P = this.fichas[puerta]; this.vuelta = [P.x + vano(P), P.z + 1.6, P.yaw + Math.PI]; await this.mete(this.fichas[id]); }
   /** A la acera, sin más. */
@@ -103,7 +111,7 @@ export class Salas {
     const s = this.g.player.s, yo = { x: s.x, z: s.z }; let m: Ficha | null = null, l = 15; for (const q of this.puertas.values()) { const d = Math.hypot(q.p.x - s.x, q.p.z - s.z); if (d < l && s.z > q.p.z - 0.5) { l = d; m = q.F; } }
     const P = this.deViva && this.puertas.get(this.deViva.id); if (!this.sala) { const d = P ? Math.hypot(P.p.x - s.x, P.p.z - s.z) : 99; if (m && m !== this.deViva && (!P || (P.p.cerrada && l < d - 1.5))) this.acerca(m); else if (P && d > 22 && P.p.cerrada) this.aleja(); if (this.deViva && P && s.mode !== 'seat' && s.z < P.p.z - 0.45 && Math.abs(s.x - P.p.x) < 1.6) this.pasa(this.deViva); } else if (P && s.z > P.p.z - 0.25) this.sale();
     const S = this.viva; for (const q of this.puertas.values()) { const d = Math.hypot(q.p.x - s.x, q.p.z - s.z); if (!q.p.cerrada || d < 20) q.p.paso(dt, q.F === this.deViva && S ? [...S.gente.map((p) => ({ x: p.a.s.x, z: p.a.s.z, va: p.va })), ...this.c.cerca3(q.p.x, q.p.z)] : this.c.cerca3(q.p.x, q.p.z), yo); }
-    if (this.sala) this.tapa(!P || P.p.cerrada); if (!S) return; S.t += dt; if (!this.f.ocupado) S.vive(dt); for (const q of S.mesas) { q.t += dt; q.tick(dt); } S.tick(dt); if (this.sala && !this.avisa && !abierto(this.ficha!) && !this.fuerza) { this.avisa = true; this.f.h.hands.pop('Están cerrando. La puerta queda abierta para salir', true); } else if (!this.sala) this.avisa = false;
+    if (this.sala) this.tapa(!P || P.p.cerrada); if (!S) return; S.t += dt; S.lift?.tick(dt); if (!this.f.ocupado) S.vive(dt); for (const q of S.mesas) { q.t += dt; q.tick(dt); } S.tick(dt); if (this.sala && !this.avisa && !abierto(this.ficha!) && !this.fuerza) { this.avisa = true; this.f.h.hands.pop('Están cerrando. La puerta queda abierta para salir', true); } else if (!this.sala) this.avisa = false;
   }
   private avisa = false;
   /** para las pruebas: no mirar el horario */ fuerza = false;
