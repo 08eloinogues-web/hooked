@@ -30,7 +30,7 @@ export interface Persona { a: Actor; nombre: string; oficio: string; fija: boole
 export interface Zona { id: string; label: string; c: P3; r: number; on?: () => boolean }
 /** Una actividad con la cámara puesta: el ratón señala y un clic hace. */
 export abstract class Mesa {
-  t = 0; x = 0; y = 0; foco: Zona | null = null; /** la mano del jugador ocupa la mesa */ on = false; protected ray = new THREE.Ray(); private cam: THREE.PerspectiveCamera | null = null;
+  t = 0; x = 0; y = 0; foco: Zona | null = null; /** la mano del jugador ocupa la mesa */ on = false; /** quien se cruce entre los ojos y la mesa no se dibuja */ despeja = true; protected ray = new THREE.Ray(); private cam: THREE.PerspectiveCamera | null = null;
   constructor(public S: Sala, public oficio: string, public pies: [number, number, number], public label: string) {}
   /** dónde va la cámara y a dónde mira */ abstract toma(): { p: P3; f: P3; fov: number };
   abstract zonas(): Zona[]; abstract texto(): string; abstract clic(z: Zona | null, p: THREE.Ray): void;
@@ -90,7 +90,9 @@ export abstract class Sala {
       if (p.t <= 0 && !a.hablando) { const g = p.h?.gestos; if (Math.random() < (p.h?.baila ? 0.8 : 0.55) && p.h?.baila) p.t = 6 + Math.random() * 12; else if (Math.random() < 0.55 && g?.length) { a.gesture(g[Math.floor(Math.random() * g.length)], 1.8 + Math.random()); p.t = 3 + Math.random() * 7; } else { const L = this.huecos.filter((h) => !h.de); if (!L.length) { p.t = 8; continue; } const h = L[Math.floor(Math.random() * L.length)]; this.ocupa(p, h); a.sentado = false; a.baile = null; a.postura = ''; a.watch(null); a.s.y = 0; p.va = true; p.t = 0; a.ruta(this.S.nav.ruta(a.s, this.xz(h.u, h.v))); } }
     }
   }
-  dibuja(dt: number) { const c = this.g.view.camera.position; for (const p of this.gente) { { const o = p.manos, s = p.a.s; if (o && !p.a.golpe.activo) { const q = Math.sin(s.yaw), e = Math.cos(s.yaw); if (!o.parent) this.group.add(o); o.position.set(s.x + q * 0.36 - e * 0.1, s.y + 1.13, s.z + e * 0.36 + q * 0.1); o.rotation.y = s.yaw; s.handR = [o.position.x - e * 0.04, o.position.y - 0.03, o.position.z + q * 0.04]; } } p.a.draw(dt, 1); /* nadie tapa la mesa en la que se juega */ if (this.mesa && Math.hypot(p.a.s.x - c.x, p.a.s.z - c.z) < 0.8) p.a.model.root.visible = false; } this.pinta(dt); }
+  /** Está entre los ojos y la mesa, o pegado a la cámara. */
+  private estorba(c: THREE.Vector3, [x, , z]: P3, s: { x: number; z: number }) { const dx = x - c.x, dz = z - c.z, L = Math.hypot(dx, dz) || 1, k = this.mesa!.despeja ? Math.max(0, Math.min(0.8 * L, ((s.x - c.x) * dx + (s.z - c.z) * dz) / L)) / L : 0; return Math.hypot(s.x - c.x - dx * k, s.z - c.z - dz * k) < 0.8; }
+  dibuja(dt: number) { const c = this.g.view.camera.position, T = this.mesa?.toma().f, suya = (this.mesa as { persona?: Persona | null } | null)?.persona; for (const p of this.gente) { { const o = p.manos, s = p.a.s; if (o && !p.a.golpe.activo) { const q = Math.sin(s.yaw), e = Math.cos(s.yaw); if (!o.parent) this.group.add(o); o.position.set(s.x + q * 0.36 - e * 0.1, s.y + 1.13, s.z + e * 0.36 + q * 0.1); o.rotation.y = s.yaw; s.handR = [o.position.x - e * 0.04, o.position.y - 0.03, o.position.z + q * 0.04]; } } p.a.draw(dt, 1); /* nadie tapa la mesa en la que se juega */ if (T && p !== suya && this.estorba(c, T, p.a.s)) p.a.model.root.visible = false; } this.pinta(dt); }
   private propios: RAPIER.RigidBody[] = [];
   /** Un estorbo que puede quitarse: una cuerda, una verja. */
   solido(x: number, y: number, z: number, a: number, b: number, c: number) { const q = this.g.ph.addSolid([x, y, z], [a, b, c]); q.setEnabled(this.despierta); this.propios.push(q); return q; }

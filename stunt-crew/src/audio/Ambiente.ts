@@ -5,11 +5,11 @@ const lim = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 /** Lo que se oye sin que nadie haga nada: cambia con la calle, la hora, el interior y lo que pasa cerca. */
 export class Ambiente {
   private t = 0; private suelto = 4; private dentro = ''; private musica: Musica = ''; private rato = 25;
-  /** La música va y viene: un rato según dónde estés y luego silencio, para que se oiga el sitio. Si hay peligro entra al momento y se queda hasta que pasa. */
+  /** La música acompaña casi siempre: según dónde estés, unos minutos de una pieza, un respiro corto y otra con rueda, tono y melodía nuevos. Si hay peligro entra al momento y se queda hasta que pasa. */
   private orquesta(p: number, d: Donde | null) {
     const a = this.a; if (d?.escena) { this.musica = ''; this.rato = 20; return; } if (!d) { if (this.musica) { a.musica(''); this.musica = ''; this.rato = 12; } return; }
     if (d.peligro) { if (this.musica !== 'caza') a.musica((this.musica = 'caza')); this.rato = 7; return; } if (d.sala?.musica) { if (this.musica !== d.sala.musica) a.musica((this.musica = d.sala.musica)); this.rato = 2; return; } if ((this.rato -= p) > 0) return;
-    if (this.musica) { a.musica(''); this.musica = ''; this.rato = 45 + Math.random() * 60; } else { const n = d.hora < 6.5 || d.hora > 20.5; a.musica((this.musica = !d.calle ? 'taller' : n ? 'noche' : 'dia')); this.rato = 70 + Math.random() * 40; }
+    if (this.musica) { a.musica(''); this.musica = ''; this.rato = 7 + Math.random() * 7; } else { const n = d.hora < 6.5 || d.hora > 20.5; a.musica((this.musica = !d.calle ? 'taller' : n ? 'noche' : 'dia')); this.rato = 150 + Math.random() * 60; }
   }
   constructor(private a: Audio) {}
   tick(dt: number, d: Donde | null) {

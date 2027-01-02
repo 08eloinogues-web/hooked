@@ -31,12 +31,14 @@ export const madera = 0x4a3020, roble = 0x7a5638, negro = 0x17181a, acero = 0x8d
 export const CAJAS = [0x8a3b2a, 0xa8853e, 0x35506b, 0x4d6344, 0xc2b79d, 0x6b3a4b, 0x9a6a3c, 0x2f3338, 0x7d8a8c], VIDRIO = [0x1f3a24, 0x3a2412, 0x5a4a1c, 0x24363a, 0x4a1b16];
 
 /** Una pieza se va montando con formas sencillas y acaba en una sola malla por material. */
+/** Lo que levanta del suelo todo lo que se construye con `en`. Lo que se mueve encima tiene que sumarlo. */
+export const ALZA = 0.014;
 export class Taller {
   solido: THREE.BufferGeometry[] = []; luz: THREE.BufferGeometry[] = []; cristal: THREE.BufferGeometry[] = []; sombra: THREE.BufferGeometry[] = []; carteles: { g: THREE.BufferGeometry; id: string }[] = []; /** modelos ya hechos que se ponen tal cual */ modelos: { k: string[]; m: THREE.Matrix4 }[] = []; M = new THREE.Matrix4(); s = 11; 
   constructor(public L: Marco3 = { x: 0, z: 0, yaw: 0, w: 1, d: 1, h: 3.35 }, public col: WorldCollider[] = []) {}
   az() { return (this.s = (this.s * 16807) % 2147483647) / 2147483647; } de<T>(l: readonly T[]) { return l[Math.floor(this.az() * l.length)]; }
   /** Lo que se haga dentro queda en ese sitio, mirando a la calle (0), a la derecha (1), al fondo (2) o a la izquierda (3). */
-  en(u: number, v: number, giro: number, f: () => void) { const L = this.L, was = this.M; this.M = new THREE.Matrix4().makeRotationY(L.yaw).setPosition(L.x, 0.014 + (L.y ?? 0), L.z).multiply(new THREE.Matrix4().makeRotationY(giro * Math.PI / 2).setPosition(u, 0, -v)); f(); this.M = was; }
+  en(u: number, v: number, giro: number, f: () => void) { const L = this.L, was = this.M; this.M = new THREE.Matrix4().makeRotationY(L.yaw).setPosition(L.x, ALZA + (L.y ?? 0), L.z).multiply(new THREE.Matrix4().makeRotationY(giro * Math.PI / 2).setPosition(u, 0, -v)); f(); this.M = was; }
   mete(g: THREE.BufferGeometry, c: number, L: THREE.BufferGeometry[], p: V3, r: V3, brillo = 0.3, metal = 0) { const q = g.index ? g.clone() : suelda(g); q.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r)).setPosition(...p)); q.applyMatrix4(this.M); const n = q.attributes.position.count, C = new Float32Array(n * 3), A = new Float32Array(n * 2), k = new THREE.Color(c); for (let i = 0; i < n; i++) { C.set([k.r, k.g, k.b], i * 3); A.set([1 - brillo, metal], i * 2); } q.setAttribute('color', new THREE.BufferAttribute(C, 3)); q.setAttribute('pulido', new THREE.BufferAttribute(A, 2)); L.push(q); }
   caja(c: number, p: V3, s: V3, r: V3 = [0, 0, 0], brillo = 0.3, metal = 0) { const m = Math.min(...s); this.mete(m > 0.05 ? biselada(...s, Math.min(0.012, m * 0.2)) : new THREE.BoxGeometry(...s), c, this.solido, p, r, brillo, metal); }
   tubo(c: number, p: V3, r: number, h: number, g: V3 = [0, 0, 0], r2 = r, seg = 10, brillo = 0.45, metal = 0) { this.mete(new THREE.CylinderGeometry(r2, r, h, seg), c, this.solido, p, g, brillo, metal); }

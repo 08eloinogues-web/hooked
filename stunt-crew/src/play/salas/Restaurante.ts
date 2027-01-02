@@ -29,6 +29,8 @@ export class Pase extends Puesto {
   override empieza() { this.fase = 'lista'; this.n = this.bien = this.cobro = 0; this.ultimo = ''; this.limpio(); this.rotula(); }
   private limpio() { this.P.clear(); this.plato = []; const g = comida('ensalada').B.length ? comida('filete') : comida('filete'); for (const b of g.B) b.removeFromParent(); this.P.add(g.g); }
   private nueva() { this.limpio(); this.pide = Math.floor(Math.random() * PLATOS.length); this.queda = this.tope = Math.max(11, 20 - this.n * 1.6); this.rotula(); this.S.audio.papel(0.5); }
+  /** Responde la bandeja entera, no solo su centro. */
+  override apunta(r: THREE.Ray): Zona | null { const q = this.corta(r, 'y', 0.96); if (!q || this.fase !== 'turno') return super.apunta(r); const [x, z] = q, Z = this.zonas(); if (Math.hypot(x - 0.62, z - 0.3) < 0.13) return Z.find((o) => o.id === 'campana') ?? null; if (Math.hypot(x, z - 0.26) < 0.19 && z > 0.1) return Z.find((o) => o.id === 'tirar') ?? null; const i = Math.round((x + 0.78) / 0.52), j = z > -0.14 ? 1 : 0; return i >= 0 && i < 4 && Math.abs(x + 0.78 - i * 0.52) < 0.25 && z > -0.42 && z < 0.12 ? Z[j * 4 + i] : null; }
   zonas(): Zona[] { if (this.fase !== 'turno') return []; return [...ORDEN.map((c, i) => ({ id: c, label: COMP[c].n, c: this.at(-0.78 + (i % 4) * 0.52, 0.98, -0.26 + (i >> 2) * 0.24), r: 0.16 })), { id: 'campana', label: 'Tocar la campana', c: this.at(0.62, 0.96, 0.32), r: 0.1 }, { id: 'tirar', label: this.plato.length ? 'Vaciar el plato' : 'Plato', c: this.at(0, 0.95, 0.24), r: 0.12 }]; }
   clic(z: Zona | null) {
     if (this.fase !== 'turno') { if (this.fase === 'fin') { this.S.S.levanta(); return; } this.fase = 'turno'; this.nueva(); return; } if (!z) return; const L = PLATOS[this.pide][1];

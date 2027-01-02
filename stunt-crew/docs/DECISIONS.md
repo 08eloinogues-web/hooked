@@ -126,3 +126,15 @@
 - La puerta y el volante se separan de la carrocería al montar la calle, no al subirse.
 - El tope de vecinos cercanos impedía traer más, pero no retiraba a nadie: en el centro se juntaban casi cuarenta personas.
 - Los muebles se guardaban sin índice y en coma flotante. `world/compacta.ts` suelda vértices y usa enteros normalizados: de 657 a 305 MB de geometría en la calle. No se usa media precisión porque el motor solo la admite en navegadores con `Float16Array`.
+
+## Abierto a todas horas
+Ningún local ni tienda cierra: `abre` es `[0, 24]` en todas las fichas y quien atiende (`PUESTO` en `Rutina.ts`) está en su puesto el día entero. Tampoco se «duerme» al teléfono. Lo que sigue cerrado lo está por progreso (proveedores sin presentar, carné del reservado), nunca por la hora.
+
+## Mesas del casino
+- El lienzo del tapete tiene las proporciones exactas del paño (`ALTO`): antes salía estirado y el clic no caía en la casilla pintada. `test/mundo.mjs casino` proyecta el centro y las esquinas de las 49 casillas y comprueba que cada una responde.
+- Lo que se construye con `Taller.en` queda `ALZA` (1,4 cm) por encima del suelo; lo que se mueve encima lo suma. Sin eso, fichas y resaltado quedaban bajo el paño.
+- `Vuelos` y `Monedas` (`Fichas3D.ts`) mueven fichas, pagos y premios; las cuentas se hacen al instante y la animación solo las enseña.
+- Los sonidos de una mesa ajena van situados en la sala; los bucles solo los toca la mesa en la que se juega.
+
+## Música
+`src/audio/Banda.ts` toca cada pieza al momento (batería, bajo, acordes, melodía) con tempo, tono, rueda y frases nuevas cada vez. Las escenas de la historia conservan sus acordes largos.

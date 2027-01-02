@@ -25,7 +25,7 @@ let ensayado = false;
 /** Un local ya levantado se guarda: volver a la calle no lo construye otra vez. */
 const HECHAS = new Map<string, { S: Sala; dia: number; listo: boolean; va: Promise<void> | null }>();
 /** «Abre de 17:00 a 04:00» */
-export const horario = (f: Ficha) => `de ${reloj(f.abre[0])} a ${reloj(f.abre[1])}`;
+export const horario = (f: Ficha) => f.abre[1] - f.abre[0] >= 24 ? 'abierto a todas horas' : `de ${reloj(f.abre[0])} a ${reloj(f.abre[1])}`;
 export const abierto = (f: Ficha, h = hora()) => (f.abre[0] < f.abre[1] ? h >= f.abre[0] && h < f.abre[1] : h >= f.abre[0] || h < f.abre[1]);
 const reloj = (h: number) => `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 

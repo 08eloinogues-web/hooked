@@ -13,3 +13,20 @@ export const limpio = (g: THREE.Object3D) => { for (const c of [...g.children]) 
 /** Un tirador sencillo de mallas que se mueven. */
 export const pieza = (g: THREE.BufferGeometry, c: number, r = 0.4, metal = 0) => { const k = [c, r, metal].join(); let m = CACHE.get(k); if (!m) { m = liso(c, r) as THREE.MeshStandardNodeMaterial; (m as THREE.MeshStandardNodeMaterial).metalness = metal; CACHE.set(k, m); } const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 const CACHE = new Map<string, THREE.Material>();
+
+/** Algo que va de un sitio a otro por el aire y avisa al llegar. */
+interface Va { o: THREE.Object3D; de: THREE.Vector3; a: THREE.Vector3; t: number; dura: number; alto: number; gira: number; fin?: () => void }
+export class Vuelos {
+  private L: Va[] = [];
+  manda(o: THREE.Object3D, a: [number, number, number], dura = 0.32, alto = 0.12, espera = 0, fin?: () => void, gira = 0) { this.L = this.L.filter((v) => v.o !== o); this.L.push({ o, de: o.position.clone(), a: new THREE.Vector3(...a), t: -espera, dura, alto, gira, fin }); }
+  tick(dt: number) { if (!this.L.length) return; const H: Va[] = []; for (const v of this.L) { v.t += dt; if (v.t <= 0) continue; const k = Math.min(1, v.t / v.dura), e = k * k * (3 - 2 * k); v.o.position.lerpVectors(v.de, v.a, e); v.o.position.y += Math.sin(k * Math.PI) * v.alto; if (v.gira) v.o.rotation.y = e * v.gira; if (k >= 1) H.push(v); } if (H.length) { this.L = this.L.filter((v) => !H.includes(v)); for (const v of H) v.fin?.(); } }
+  get n() { return this.L.length; }
+  /** Lo que estuviera en el aire llega ya. */ acaba() { const L = this.L; this.L = []; for (const v of L) { v.o.position.copy(v.a); v.fin?.(); } }
+}
+/** Un chorro de monedas que salta, rebota y se queda. */
+export class Monedas {
+  private m: THREE.InstancedMesh; private P: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: number; vivo: number }[] = []; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private U = new THREE.Vector3(1, 1, 1); private k = 0;
+  constructor(g: THREE.Object3D, private suelo: number, private n = 40) { const o = pieza(new THREE.CylinderGeometry(0.017, 0.017, 0.003, 18), 0xe2b24a, 0.25, 0.95); this.m = new THREE.InstancedMesh(o.geometry, o.material as THREE.Material, n); this.m.frustumCulled = false; this.m.count = 0; g.add(this.m); }
+  suelta(k: number, x: number, y: number, z: number, vz: number, vy = 1.3) { for (let i = 0; i < k; i++) { const q = { p: new THREE.Vector3(x + (Math.random() - 0.5) * 0.16, y, z), v: new THREE.Vector3((Math.random() - 0.5) * 0.9, vy * (0.6 + Math.random() * 0.7), vz * (0.5 + Math.random() * 0.8)), r: new THREE.Euler(Math.random() * 6, Math.random() * 6, 0), w: 6 + Math.random() * 12, vivo: -i * 0.035 }; if (this.P.length < this.n) this.P.push(q); else this.P[this.k++ % this.n] = q; } }
+  tick(dt: number) { if (!this.P.length) return; dt = Math.min(dt, 0.04); let n = 0; for (const q of this.P) { q.vivo += dt; if (q.vivo < 0) continue; if (q.p.y > this.suelo || q.v.y > 0) { q.v.y -= 9.8 * dt; q.p.addScaledVector(q.v, dt); q.r.x += q.w * dt; if (q.p.y < this.suelo) { q.p.y = this.suelo; if (q.v.y < -0.7) { q.v.y *= -0.35; q.v.x *= 0.6; q.v.z *= 0.6; } else { q.v.set(0, 0, 0); q.r.set(0, q.r.y, 0); } } } this.m.setMatrixAt(n++, this.M.compose(q.p, this.Q.setFromEuler(q.r), this.U)); } this.m.count = n; this.m.instanceMatrix.needsUpdate = true; if (this.P.every((q) => q.vivo > 4.5)) { this.P = []; this.m.count = 0; } }
+}
